@@ -62,4 +62,14 @@ int udb_i2c_write_reg16(const udb_i2c_bus_t *bus, uint8_t addr7, uint8_t reg,
 int udb_i2c_read_reg16(const udb_i2c_bus_t *bus, uint8_t addr7, uint8_t reg,
                        uint16_t *value);
 
+/* 24-bit and 40-bit big-endian register convenience functions (INA228). */
+int udb_i2c_write_reg24(const udb_i2c_bus_t *bus, uint8_t addr7, uint8_t reg,
+                        uint32_t value);
+int udb_i2c_read_reg24(const udb_i2c_bus_t *bus, uint8_t addr7, uint8_t reg,
+                       uint32_t *value);
+int udb_i2c_write_reg40(const udb_i2c_bus_t *bus, uint8_t addr7, uint8_t reg,
+                        uint64_t value);
+int udb_i2c_read_reg40(const udb_i2c_bus_t *bus, uint8_t addr7, uint8_t reg,
+                       uint64_t *value);
+
 #endif /* UDB_I2C_H */

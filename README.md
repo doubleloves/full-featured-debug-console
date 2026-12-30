@@ -62,7 +62,7 @@
 
 ## 控制固件与主机工具（首个里程碑）
 
-- **RP2040 固件骨架**：[firmware/README.md](firmware/README.md)。Pico SDK 2.3.1 工程可构建 `firmware.elf` / `firmware.uf2`；与主机测试共用同一份 UDB-CTL JSONL 核心（`udb_core.c`），并有 63 项协议测试 + 37 项 C 驱动用例（Python 合计 102 项）。已实现 `info`、目标/外供电源控制、`measure.read`、GPIO 与遥测的核心状态机和安全互锁；新增宿主可测的 **INA226 与 MCP23017 I²C 驱动**（假总线 37 项用例、ASan/UBSan 通过），但**尚未接入 RP2040 HAL**——真实电源级、INA228、按键/显示与 CMSIS-DAP 仍未实现。
+- **RP2040 固件骨架**：[firmware/README.md](firmware/README.md)。Pico SDK 2.3.1 工程可构建 `firmware.elf` / `firmware.uf2`；与主机测试共用同一份 UDB-CTL JSONL 核心（`udb_core.c`），并有 63 项协议测试 + 66 项 C 驱动用例（Python 合计 131 项）。已实现 `info`、目标/外供电源控制、`measure.read`、GPIO 与遥测的核心状态机和安全互锁；新增宿主可测的 **INA226、INA228 与 MCP23017 I²C 驱动**（假总线 66 项用例、ASan/UBSan 通过），但**尚未接入 RP2040 HAL**——真实电源级、按键/显示与 CMSIS-DAP 仍未实现。
 - **主机 `udbctl`**：[software/udbctl/README.md](software/udbctl/README.md)。Python 包 + CLI、JSONL 客户端/串口/外部进程传输、内置设备模拟器、CSV 遥测记录和 YAML 配方运行器；215 项 `unittest` 通过（含 12 项直接驱动固件宿主核心的互操作测试）。当前为宿主机/模拟器验证，未在 UDB-1 硬件上运行。
 - **协议对齐**：主机 CLI/模拟器已按固件 `udb_core.c` 校准：`measure.read` 采样数、`pd` 遥测通道、cycle 默认时间、错误帧 `id`、未知参数忽略等；可通过 `udbctl --device process --process-cmd firmware/build-host/udb_host` 直接驱动固件宿主核心。`sim.set`、`fault.clear`、输入源模型等为模拟器扩展；串口硬件链路仍未验证。
 
@@ -110,7 +110,7 @@ PDF 由 HTML 用 Microsoft Edge headless 打印 A4，再用 PyMuPDF 加页眉/�
 固件与主机工具：
 
 ```bash
-# 固件宿主测试（102 项，含 37 项 INA226/MCP23017 驱动用例；无需 Pico SDK）
+# 固件宿主测试（131 项，含 66 项 INA226/INA228/MCP23017 驱动用例；无需 Pico SDK）
 make -C firmware test
 
 # RP2040 构建（需要 Pico SDK 2.3.1 + 带 newlib 的 Arm GNU Toolchain）
@@ -129,7 +129,7 @@ python3 -m udbctl demo
 一键自检（宿主机）：
 
 ```bash
-make test      # 固件宿主测试 + udbctl 215 项测试（含固件互操作）+ S0 spec 校验
+make test      # 固件 131 项测试 + udbctl 215 项测试（含固件互操作）+ S0 spec 校验
 make check     # 再跑一遍 git diff --check
 ```
 
@@ -141,7 +141,7 @@ make check     # 再跑一遍 git diff --check
 1. **器件冻结**：2.0″ TFT（带 4 安装孔）/ 30W 模块 / 5V/8A / TPS22975 / ADM3491 / TXU + TCA39306 / 内部模式开关。
 2. **原理图与网表**：继续完成 POWER_INPUT、TARGET_POWER、EXT_POWER、USB_ISOLATION、USB_HUB_BRIDGE、TARGET_IO；逐页自检并消除跨页告警。
 3. **PCB / 结构**：按 v0.9.2 机械接口布线/装配；验证 RP2040 引脚预算、屏下器件 ≤8mm、顶面 <32mm。
-4. **固件/主机联调**：接入已实现的 INA226/MCP23017 驱动，补 INA228/电源级/显示按键等真实 HAL 驱动与 CMSIS-DAP；串口/I²C 总线地址和引脚需以冻结原理图为准。
+4. **固件/主机联调**：接入已实现的 INA226/INA228/MCP23017 驱动，补电源级/显示按键等真实 HAL 驱动与 CMSIS-DAP；串口/I²C 总线地址和引脚需以冻结原理图为准。
 5. **EVT**：30W/5V/8A 热、目标 2A 连续/3A 限流、5A 外供、1.2V TXU 时序、全双工/半双工、显示/UI、4×M3 外壳装配。
 
 ## 版本与许可

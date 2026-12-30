@@ -57,7 +57,7 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 - 三页均通过 `sch check`（0 finding）、`sch bridge-check`（0 bridge）与 `sch gate`（非严格 PASS），`sch clusters` 为 0 重叠/0 出图纸/0 过近。
 - 工程级 `sch drc` 目前共 **22 条 WARN，全部是 `SHOWDANDLING` 跨页单端网络**：UI 页 12 条 + CHC_* 8 条 + CHD_TXD/CHD_RXD 2 条。它们在 USB_HUB_BRIDGE 页接上 FT4232H 后消除；因此当前 `sch gate --strict` 仍会因这些工程级 DRC 告警失败，不能宣称严格 gate 已通过。
 - 串口页连接清单：[serial-rs232-connect.json](../.easyeda/serial-rs232-connect.json)、[serial-rs485-connect.json](../.easyeda/serial-rs485-connect.json)、[serial-bus-connect.json](../.easyeda/serial-bus-connect.json)。
-- **图签持久化 caveat**：EasyEDA 的图签 `Name`/`Drawed`/`Description` 由 CLI 写入后仅在当前会话生效，磁盘导出的 `.esch2` 中这些字段仍为空（UI 页同样如此）。分区框、说明文字、网络与页面本身已落盘；重新打开工程后需用 `sch titleblock` 重放图签补丁，`sch check` 会再次提示 `missing-titleblock`。此外本轮结束时 EasyEDA 连接窗口异常断开，重新打开后应先 `doc reload` 并复核这三页与 UI 页的 `sch check`。
+- **图签持久化**：CLI `sch titleblock` 写入只在当前会话生效，磁盘 `.esch2` 的字段原为空；现已直接把四个已完成页（UI 与三张串口页）的 `Name`/`Drawed`/`Description` 回填到各自图签 ATTR（每页 3 条，共 12 条；见 `git show` 中对应 `.esch2` 的 6 行 diff）。分区框、说明、网络与页面本身此前已落盘。**待 EasyEDA 窗口恢复后重开工程验证图签读取；如被平台覆盖，需重放 `sch titleblock`。** 当前 EasyEDA 连接窗口异常断开且桌面锁屏，重开后的 `sch check` 复核尚未完成。
 
 ## PCB 机械基础
 

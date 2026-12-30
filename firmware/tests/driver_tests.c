@@ -21,6 +21,7 @@
 
 #include "fake_i2c.h"
 #include "udb_i2c.h"
+#include "udb_ina228.h"
 #include "udb_ina226.h"
 #include "udb_mcp23017.h"
 
@@ -117,6 +118,42 @@ static bool txn_matches_hex(const fake_i2c_t *bus, size_t index, uint8_t addr7,
             return;                                                               \
         }                                                                         \
     } while (0)
+
+/* INA228 20-bit results live in bits 23:4 of the 24-bit register. These
+ * helpers build the raw register values the device would return. */
+static uint32_t ina228_raw20(int32_t code) {
+    return (((uint32_t)code) & 0xFFFFFu) << 4;
+}
+
+static uint32_t ina228_raw20_with_reserved_bits(int32_t code) {
+    return ((((uint32_t)code) & 0xFFFFFu) << 4) | 0x0Fu;
+}
+
+static uint64_t ina228_raw40(int64_t code) {
+    return ((uint64_t)code) & 0xFFFFFFFFFFull;
+}
+
+/*
+ * Init a default-configured INA228 (range 0, AVG_16, 1052 us, continuous
+ * shunt+bus) on a fresh fake bus. Returns the attached device via *chip and
+ * the initialized driver via *dev. Used by the read/scaling tests.
+ */
+static bool ina228_prepare(fake_i2c_t *fake, fake_i2c_device_t **chip,
+                           udb_ina228_t *dev, uint8_t addr7, uint32_t shunt_uohm,
+                           uint32_t max_current_ma) {
+    fake_i2c_init(fake);
+    *chip = fake_i2c_attach(fake, addr7, FAKE_I2C_DEV_INA228);
+    if (*chip == NULL) {
+        return false;
+    }
+    const udb_i2c_bus_t *bus = fake_i2c_interface(fake);
+    udb_ina228_config_t config;
+    if (udb_ina228_default_config(&config, shunt_uohm, max_current_ma) !=
+        UDB_INA228_OK) {
+        return false;
+    }
+    return udb_ina228_init(dev, bus, addr7, &config) == UDB_INA228_OK;
+}
 
 /* -------------------------------------------------------------------------- */
 /* udb_i2c helper tests                                                       */
@@ -1590,6 +1627,1071 @@ static void test_mcp23017_read_error_paths(void) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* udb_i2c 24-bit / 40-bit helper tests (INA228 additions)                    */
+/* -------------------------------------------------------------------------- */
+
+static void test_i2c_reg24_and_reg40_byte_order(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+
+    fake_i2c_set_ina228_reg(chip, 0x04u, 0x123456u);
+    uint32_t value24 = 0;
+    T_REQUIRE_EQ_INT(udb_i2c_read_reg24(bus, 0x40, 0x04, &value24), UDB_I2C_OK);
+    T_REQUIRE_EQ_INT(value24, 0x123456);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, 0x40, false, "04");
+    T_REQUIRE_TXN(&fake, 1, 0x40, true, "12 34 56");
+
+    fake_i2c_set_ina228_reg(chip, 0x09u, 0x0102030405ull);
+    uint64_t value40 = 0;
+    T_REQUIRE_EQ_INT(udb_i2c_read_reg40(bus, 0x40, 0x09, &value40), UDB_I2C_OK);
+    T_REQUIRE_EQ_INT(value40, 0x0102030405LL);
+    T_REQUIRE_EQ_INT(fake.log_count, 4);
+    T_REQUIRE_TXN(&fake, 2, 0x40, false, "09");
+    T_REQUIRE_TXN(&fake, 3, 0x40, true, "01 02 03 04 05");
+
+    T_REQUIRE_EQ_INT(udb_i2c_write_reg24(bus, 0x40, 0x08u, 0xABCDEFu), UDB_I2C_OK);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x08u), 0xABCDEF);
+    T_REQUIRE_EQ_INT(fake.log_count, 5);
+    T_REQUIRE_TXN(&fake, 4, 0x40, false, "08 AB CD EF");
+
+    value24 = 0;
+    T_REQUIRE_EQ_INT(udb_i2c_read_reg24(bus, 0x40, 0x08, &value24), UDB_I2C_OK);
+    T_REQUIRE_EQ_INT(value24, 0xABCDEF);
+    T_REQUIRE_TXN(&fake, 5, 0x40, false, "08");
+    T_REQUIRE_TXN(&fake, 6, 0x40, true, "AB CD EF");
+
+    T_REQUIRE_EQ_INT(udb_i2c_write_reg40(bus, 0x40, 0x0Au, 0x0102030405ull), UDB_I2C_OK);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x0Au), 0x0102030405LL);
+    T_REQUIRE_EQ_INT(fake.log_count, 8);
+    T_REQUIRE_TXN(&fake, 7, 0x40, false, "0A 01 02 03 04 05");
+}
+
+static void test_i2c_reg24_40_arg_validation(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    uint32_t value24 = 0;
+    uint64_t value40 = 0;
+
+    T_REQUIRE_EQ_INT(udb_i2c_write_reg24(NULL, 0x40, 0x00, 0x123456u), UDB_I2C_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_i2c_write_reg24(bus, 0x80, 0x00, 0x123456u), UDB_I2C_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_i2c_write_reg40(NULL, 0x40, 0x00, 0x0102030405ull),
+                     UDB_I2C_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_i2c_write_reg40(bus, 0x80, 0x00, 0x0102030405ull),
+                     UDB_I2C_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_i2c_read_reg24(NULL, 0x40, 0x00, &value24), UDB_I2C_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_i2c_read_reg24(bus, 0x80, 0x00, &value24), UDB_I2C_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_i2c_read_reg24(bus, 0x40, 0x00, NULL), UDB_I2C_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_i2c_read_reg40(NULL, 0x40, 0x00, &value40), UDB_I2C_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_i2c_read_reg40(bus, 0x80, 0x00, &value40), UDB_I2C_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_i2c_read_reg40(bus, 0x40, 0x00, NULL), UDB_I2C_ERR_ARG);
+    T_REQUIRE_EQ_INT(fake.write_calls, 0);
+    T_REQUIRE_EQ_INT(fake.read_calls, 0);
+    T_REQUIRE_EQ_INT(value24, 0);
+    T_REQUIRE_EQ_INT(value40, 0);
+}
+
+/* -------------------------------------------------------------------------- */
+/* INA228 tests                                                               */
+/* -------------------------------------------------------------------------- */
+
+static void test_ina228_default_config(void) {
+    udb_ina228_config_t config;
+    memset(&config, 0, sizeof(config));
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 1000000u, 50u), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(config.shunt_uohm, 1000000);
+    T_REQUIRE_EQ_INT(config.max_current_ma, 50);
+    T_REQUIRE_EQ_INT(config.adc_range, UDB_INA228_ADC_RANGE_163_84MV);
+    T_REQUIRE_EQ_INT(config.averaging, UDB_INA228_AVG_16);
+    T_REQUIRE_EQ_INT(config.bus_conversion_time, UDB_INA228_CONV_1052US);
+    T_REQUIRE_EQ_INT(config.shunt_conversion_time, UDB_INA228_CONV_1052US);
+    T_REQUIRE_EQ_INT(config.temp_conversion_time, UDB_INA228_CONV_1052US);
+    T_REQUIRE_EQ_INT(config.mode, UDB_INA228_MODE_CONTINUOUS_SHUNT_BUS);
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(NULL, 10000u, 5000u), UDB_INA228_ERR_ARG);
+}
+
+/*
+ * External-supply high range baseline: 10 mOhm, 5 A, ADCRANGE=0.
+ * CURRENT_LSB = ceil(5,000,000 uA / 524287) = 10 uA.
+ * SHUNT_CAL = round(131072 * 10 * 10000 / 1e7) = 1311 (0x051F).
+ * CONFIG = 0x0000, ADC_CONFIG = 0xBB6A (AVG_16, 1052 us, continuous shunt+bus).
+ */
+static void test_ina228_init_sequence_high_range_5a(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 10000u, 5000u), UDB_INA228_OK);
+    udb_ina228_t dev;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_OK);
+
+    T_REQUIRE(dev.initialized);
+    T_REQUIRE_EQ_INT(dev.addr7, 0x40);
+    T_REQUIRE_EQ_INT(dev.config, 0x0000);
+    T_REQUIRE_EQ_INT(dev.adc_config, 0xBB6A);
+    T_REQUIRE_EQ_INT(dev.shunt_cal, 1311);
+    T_REQUIRE_EQ_INT(dev.current_lsb_ua, 10);
+    T_REQUIRE_EQ_INT(dev.shunt_uohm, 10000);
+    T_REQUIRE_EQ_INT(dev.max_current_ma, 5000);
+    T_REQUIRE_EQ_INT(dev.adc_range, UDB_INA228_ADC_RANGE_163_84MV);
+
+    /* IDs first, then CONFIG, ADC_CONFIG, SHUNT_CAL. */
+    T_REQUIRE_EQ_INT(fake.log_count, 7);
+    T_REQUIRE_TXN(&fake, 0, 0x40, false, "3E");
+    T_REQUIRE_TXN(&fake, 1, 0x40, true, "54 49");
+    T_REQUIRE_TXN(&fake, 2, 0x40, false, "3F");
+    T_REQUIRE_TXN(&fake, 3, 0x40, true, "22 81");
+    T_REQUIRE_TXN(&fake, 4, 0x40, false, "00 00 00");
+    T_REQUIRE_TXN(&fake, 5, 0x40, false, "01 BB 6A");
+    T_REQUIRE_TXN(&fake, 6, 0x40, false, "02 05 1F");
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x00u), 0x0000);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x01u), 0xBB6A);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x02u), 1311);
+    T_REQUIRE_EQ_INT(chip->write_attempts, 5);
+    T_REQUIRE_EQ_INT(chip->read_attempts, 2);
+}
+
+/*
+ * External-supply low range baseline: 1 Ohm, 50 mA, ADCRANGE=0.
+ * CURRENT_LSB = ceil(50,000 / 524287) = 1 uA.
+ * SHUNT_CAL = round(131072 * 1 * 1,000,000 / 1e7) = 13107 (0x3333).
+ * 50 mA x 1 Ohm = 50 mV, inside the +/-163.84 mV range 0.
+ */
+static void test_ina228_init_sequence_low_range_1ohm(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x4F, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 1000000u, 50u), UDB_INA228_OK);
+    udb_ina228_t dev;
+    /* 0x4F is the top of the INA228 address range. */
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x4F, &config), UDB_INA228_OK);
+    T_REQUIRE(dev.initialized);
+    T_REQUIRE_EQ_INT(dev.current_lsb_ua, 1);
+    T_REQUIRE_EQ_INT(dev.shunt_cal, 13107);
+    T_REQUIRE_EQ_INT(dev.config, 0x0000);
+    T_REQUIRE_EQ_INT(dev.adc_config, 0xBB6A);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x02u), 13107);
+    T_REQUIRE_EQ_INT(fake.log_count, 7);
+    T_REQUIRE_TXN(&fake, 0, 0x4F, false, "3E");
+    T_REQUIRE_TXN(&fake, 1, 0x4F, true, "54 49");
+    T_REQUIRE_TXN(&fake, 2, 0x4F, false, "3F");
+    T_REQUIRE_TXN(&fake, 3, 0x4F, true, "22 81");
+    T_REQUIRE_TXN(&fake, 4, 0x4F, false, "00 00 00");
+    T_REQUIRE_TXN(&fake, 5, 0x4F, false, "01 BB 6A");
+    T_REQUIRE_TXN(&fake, 6, 0x4F, false, "02 33 33");
+}
+
+static void test_ina228_init_calibration_3a(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 10000u, 3000u), UDB_INA228_OK);
+    udb_ina228_t dev;
+    /* CURRENT_LSB = ceil(3,000,000 / 524287) = 6 uA; CAL = 786 (0x0312). */
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(dev.current_lsb_ua, 6);
+    T_REQUIRE_EQ_INT(dev.shunt_cal, 786);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x02u), 786);
+    T_REQUIRE_TXN(&fake, 6, 0x40, false, "02 03 12");
+}
+
+/*
+ * ADCRANGE=1 (+/-40.96 mV): 10 mOhm, 4 A fits exactly at 40 mV.
+ * CURRENT_LSB = 8 uA; base CAL = round(131072*8*10000/1e7) = 1049;
+ * register value = base x 4 = 4196 (0x1064); CONFIG.ADCRANGE bit 4 = 0x0010.
+ */
+static void test_ina228_init_adcrange1_calibration(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 10000u, 4000u), UDB_INA228_OK);
+    config.adc_range = UDB_INA228_ADC_RANGE_40_96MV;
+    udb_ina228_t dev;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_OK);
+    T_REQUIRE(dev.initialized);
+    T_REQUIRE_EQ_INT(dev.current_lsb_ua, 8);
+    T_REQUIRE_EQ_INT(dev.config, 0x0010);
+    T_REQUIRE_EQ_INT(dev.shunt_cal, 4196);
+    T_REQUIRE_EQ_INT(dev.adc_range, UDB_INA228_ADC_RANGE_40_96MV);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x00u), 0x0010);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x01u), 0xBB6A);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x02u), 4196);
+    T_REQUIRE_TXN(&fake, 4, 0x40, false, "00 00 10");
+    T_REQUIRE_TXN(&fake, 5, 0x40, false, "01 BB 6A");
+    T_REQUIRE_TXN(&fake, 6, 0x40, false, "02 10 64");
+}
+
+/*
+ * 1 uOhm at 1 A: the max-current LSB would be 2 uA, but SHUNT_CAL would round
+ * to zero; the driver raises CURRENT_LSB to 39 uA so base CAL is 1.
+ */
+static void test_ina228_init_calibration_floor(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 1u, 1000u), UDB_INA228_OK);
+    udb_ina228_t dev;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(dev.current_lsb_ua, 39);
+    T_REQUIRE_EQ_INT(dev.shunt_cal, 1);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x02u), 1);
+    T_REQUIRE_TXN(&fake, 6, 0x40, false, "02 00 01");
+}
+
+static void test_ina228_init_full_scale_boundary(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    udb_ina228_t dev;
+
+    /* 10 mOhm x 16,384 mA = 163.84 mV exactly: accepted. */
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 10000u, 16384u), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(dev.current_lsb_ua, 32);
+    T_REQUIRE_EQ_INT(dev.shunt_cal, 4194);
+    T_REQUIRE_TXN(&fake, 6, 0x40, false, "02 10 62");
+
+    /* One mA more exceeds +/-163.84 mV: rejected before any bus traffic. */
+    fake_i2c_reset_log(&fake);
+    udb_ina228_config_t too_big;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&too_big, 10000u, 16385u), UDB_INA228_OK);
+    udb_ina228_t rejected;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&rejected, bus, 0x40, &too_big),
+                     UDB_INA228_ERR_RANGE);
+    T_REQUIRE(!rejected.initialized);
+    T_REQUIRE_EQ_INT(fake.log_count, 0);
+    T_REQUIRE_EQ_INT(fake.write_calls, 0);
+    T_REQUIRE_EQ_INT(fake.read_calls, 0);
+
+    /* ADCRANGE=1: 10 mOhm x 4096 mA = 40.96 mV exactly: accepted. */
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 10000u, 4096u), UDB_INA228_OK);
+    config.adc_range = UDB_INA228_ADC_RANGE_40_96MV;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(dev.current_lsb_ua, 8);
+    T_REQUIRE_EQ_INT(dev.shunt_cal, 4196);
+    T_REQUIRE_EQ_INT(dev.config, 0x0010);
+
+    /* 4097 mA and 5000 mA both exceed +/-40.96 mV. */
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&too_big, 10000u, 4097u), UDB_INA228_OK);
+    too_big.adc_range = UDB_INA228_ADC_RANGE_40_96MV;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&rejected, bus, 0x40, &too_big),
+                     UDB_INA228_ERR_RANGE);
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&too_big, 10000u, 5000u), UDB_INA228_OK);
+    too_big.adc_range = UDB_INA228_ADC_RANGE_40_96MV;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&rejected, bus, 0x40, &too_big),
+                     UDB_INA228_ERR_RANGE);
+    T_REQUIRE(!rejected.initialized);
+    T_REQUIRE_EQ_INT(fake.log_count, 0);
+    T_REQUIRE_EQ_INT(fake.write_calls, 0);
+    T_REQUIRE_EQ_INT(fake.read_calls, 0);
+}
+
+static void test_ina228_init_shunt_cal_limits(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    udb_ina228_t dev;
+
+    /* 131072 * 1 * 2,499,900 / 1e7 = 32766.7 -> 32767, the 15-bit maximum. */
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 2499900u, 65u), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(dev.current_lsb_ua, 1);
+    T_REQUIRE_EQ_INT(dev.shunt_cal, 32767);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x02u), 32767);
+    T_REQUIRE_TXN(&fake, 6, 0x40, false, "02 7F FF");
+
+    /* 2,500,000 uOhm would need 32768: rejected, no bus traffic. */
+    fake_i2c_reset_log(&fake);
+    udb_ina228_config_t bad;
+    udb_ina228_t rejected;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&bad, 2500000u, 65u), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(udb_ina228_init(&rejected, bus, 0x40, &bad), UDB_INA228_ERR_RANGE);
+    T_REQUIRE(!rejected.initialized);
+
+    /* 1 Ohm with ADCRANGE=1: base 13107 x 4 = 52428 > 32767: rejected. */
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&bad, 1000000u, 40u), UDB_INA228_OK);
+    bad.adc_range = UDB_INA228_ADC_RANGE_40_96MV;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&rejected, bus, 0x40, &bad), UDB_INA228_ERR_RANGE);
+    T_REQUIRE_EQ_INT(fake.log_count, 0);
+    T_REQUIRE_EQ_INT(fake.write_calls, 0);
+    T_REQUIRE_EQ_INT(fake.read_calls, 0);
+}
+
+static void test_ina228_init_rejects_bad_args(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 10000u, 5000u), UDB_INA228_OK);
+    udb_ina228_t dev;
+
+    T_REQUIRE_EQ_INT(udb_ina228_init(NULL, bus, 0x40, &config), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, NULL, 0x40, &config), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, NULL), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x3F, &config), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x50, &config), UDB_INA228_ERR_ARG);
+
+    udb_i2c_bus_t partial = *bus;
+    partial.write = NULL;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, &partial, 0x40, &config), UDB_INA228_ERR_ARG);
+    partial = *bus;
+    partial.read = NULL;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, &partial, 0x40, &config), UDB_INA228_ERR_ARG);
+
+    udb_ina228_config_t bad = config;
+    bad.adc_range = (udb_ina228_adc_range_t)2;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &bad), UDB_INA228_ERR_ARG);
+    bad = config;
+    bad.averaging = (udb_ina228_avg_t)8;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &bad), UDB_INA228_ERR_ARG);
+    bad = config;
+    bad.bus_conversion_time = (udb_ina228_conv_time_t)8;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &bad), UDB_INA228_ERR_ARG);
+    bad = config;
+    bad.shunt_conversion_time = (udb_ina228_conv_time_t)8;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &bad), UDB_INA228_ERR_ARG);
+    bad = config;
+    bad.temp_conversion_time = (udb_ina228_conv_time_t)8;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &bad), UDB_INA228_ERR_ARG);
+    bad = config;
+    bad.mode = (udb_ina228_mode_t)16;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &bad), UDB_INA228_ERR_ARG);
+
+    T_REQUIRE(!dev.initialized);
+    T_REQUIRE_EQ_INT(fake.write_calls, 0);
+    T_REQUIRE_EQ_INT(fake.read_calls, 0);
+    T_REQUIRE_EQ_INT(fake.log_count, 0);
+}
+
+static void test_ina228_init_rejects_out_of_range_config(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t base;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&base, 10000u, 5000u), UDB_INA228_OK);
+    udb_ina228_t dev;
+
+    udb_ina228_config_t bad = base;
+    bad.shunt_uohm = 0;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &bad), UDB_INA228_ERR_RANGE);
+    bad = base;
+    bad.max_current_ma = 0;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &bad), UDB_INA228_ERR_RANGE);
+    bad = base;
+    bad.shunt_uohm = UDB_INA228_SHUNT_UOHM_MAX + 1u;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &bad), UDB_INA228_ERR_RANGE);
+    bad = base;
+    bad.max_current_ma = UDB_INA228_MAX_CURRENT_MA_MAX + 1u;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &bad), UDB_INA228_ERR_RANGE);
+    bad = base;
+    bad.max_current_ma = 20000u; /* 200 mV across 10 mOhm > 163.84 mV */
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &bad), UDB_INA228_ERR_RANGE);
+
+    T_REQUIRE(!dev.initialized);
+    T_REQUIRE_EQ_INT(fake.write_calls, 0);
+    T_REQUIRE_EQ_INT(fake.read_calls, 0);
+    T_REQUIRE_EQ_INT(fake.log_count, 0);
+}
+
+static void test_ina228_id_verification(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 10000u, 5000u), UDB_INA228_OK);
+    udb_ina228_t dev;
+
+    /* Wrong manufacturer ID: rejected before any write. */
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_MANUFACTURER_ID, 0x1234u);
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_ERR_ID);
+    T_REQUIRE(!dev.initialized);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, 0x40, false, "3E");
+    T_REQUIRE_TXN(&fake, 1, 0x40, true, "12 34");
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x00u), 0x0000);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x01u), 0xFB68);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x02u), 0x1000);
+
+    /* Wrong die ID (DIEID 0x229): rejected before any write. */
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_MANUFACTURER_ID, 0x5449u);
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_DEVICE_ID, 0x2290u);
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_ERR_ID);
+    T_REQUIRE(!dev.initialized);
+    T_REQUIRE_EQ_INT(fake.log_count, 4);
+    T_REQUIRE_TXN(&fake, 2, 0x40, false, "3F");
+    T_REQUIRE_TXN(&fake, 3, 0x40, true, "22 90");
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x01u), 0xFB68);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x02u), 0x1000);
+
+    /* Device ID 0x2280 (revision 0) is accepted as well as reset 0x2281. */
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_DEVICE_ID, 0x2280u);
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_OK);
+    T_REQUIRE(dev.initialized);
+    T_REQUIRE_EQ_INT(fake.log_count, 7);
+    T_REQUIRE_TXN(&fake, 3, 0x40, true, "22 80");
+    T_REQUIRE_TXN(&fake, 4, 0x40, false, "00 00 00");
+    T_REQUIRE_TXN(&fake, 5, 0x40, false, "01 BB 6A");
+    T_REQUIRE_TXN(&fake, 6, 0x40, false, "02 05 1F");
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x02u), 1311);
+
+    uint16_t id = 0;
+    T_REQUIRE_EQ_INT(udb_ina228_read_manufacturer_id(&dev, &id), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(id, 0x5449);
+    T_REQUIRE_EQ_INT(udb_ina228_read_device_id(&dev, &id), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(id, 0x2280);
+}
+
+static void test_ina228_init_read_nack_paths(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 10000u, 5000u), UDB_INA228_OK);
+    udb_ina228_t dev;
+
+    /* Fail the first read (manufacturer ID, register 0x3E). */
+    chip->fail_read_number = 1;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_ERR_NACK);
+    T_REQUIRE(!dev.initialized);
+    T_REQUIRE_EQ_INT(chip->write_attempts, 1);
+    T_REQUIRE_EQ_INT(chip->read_attempts, 1);
+    T_REQUIRE_EQ_INT(fake.log_count, 1);
+    T_REQUIRE_TXN(&fake, 0, 0x40, false, "3E");
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x01u), 0xFB68);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x02u), 0x1000);
+
+    /* Fail the second read (device ID, register 0x3F). */
+    chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    fake_i2c_reset_log(&fake);
+    chip->fail_read_number = 2;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_ERR_NACK);
+    T_REQUIRE(!dev.initialized);
+    T_REQUIRE_EQ_INT(chip->write_attempts, 2);
+    T_REQUIRE_EQ_INT(chip->read_attempts, 2);
+    T_REQUIRE_EQ_INT(fake.log_count, 3);
+    T_REQUIRE_TXN(&fake, 0, 0x40, false, "3E");
+    T_REQUIRE_TXN(&fake, 1, 0x40, true, "54 49");
+    T_REQUIRE_TXN(&fake, 2, 0x40, false, "3F");
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x02u), 0x1000);
+}
+
+static void test_ina228_init_write_nack_paths(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 10000u, 5000u), UDB_INA228_OK);
+    udb_ina228_t dev;
+
+    /* Write attempts: #1 pointer 3E, #2 pointer 3F, #3 CONFIG, #4 ADC_CONFIG,
+     * #5 SHUNT_CAL. NACK CONFIG: only the two ID reads were logged. */
+    chip->fail_write_number = 3;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_ERR_NACK);
+    T_REQUIRE(!dev.initialized);
+    T_REQUIRE_EQ_INT(chip->write_attempts, 3);
+    T_REQUIRE_EQ_INT(fake.log_count, 4);
+    T_REQUIRE_TXN(&fake, 0, 0x40, false, "3E");
+    T_REQUIRE_TXN(&fake, 1, 0x40, true, "54 49");
+    T_REQUIRE_TXN(&fake, 2, 0x40, false, "3F");
+    T_REQUIRE_TXN(&fake, 3, 0x40, true, "22 81");
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x00u), 0x0000);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x01u), 0xFB68);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x02u), 0x1000);
+
+    /* NACK ADC_CONFIG: CONFIG was written, ADC_CONFIG and SHUNT_CAL were not. */
+    chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    fake_i2c_reset_log(&fake);
+    chip->fail_write_number = 4;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_ERR_NACK);
+    T_REQUIRE(!dev.initialized);
+    T_REQUIRE_EQ_INT(chip->write_attempts, 4);
+    T_REQUIRE_EQ_INT(fake.log_count, 5);
+    T_REQUIRE_TXN(&fake, 4, 0x40, false, "00 00 00");
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x01u), 0xFB68);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x02u), 0x1000);
+
+    /* NACK SHUNT_CAL: CONFIG and ADC_CONFIG were written, calibration was not. */
+    chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    fake_i2c_reset_log(&fake);
+    chip->fail_write_number = 5;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_ERR_NACK);
+    T_REQUIRE(!dev.initialized);
+    T_REQUIRE_EQ_INT(chip->write_attempts, 5);
+    T_REQUIRE_EQ_INT(fake.log_count, 6);
+    T_REQUIRE_TXN(&fake, 5, 0x40, false, "01 BB 6A");
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x01u), 0xBB6A);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x02u), 0x1000);
+
+    /* Re-attached device and removed injection: init succeeds. */
+    chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    (void)chip;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_OK);
+    T_REQUIRE(dev.initialized);
+}
+
+static void test_ina228_init_absent_and_forced_errors(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 10000u, 5000u), UDB_INA228_OK);
+    udb_ina228_t dev;
+
+    /* Valid INA228 address, but no device on the bus. */
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x41, &config), UDB_INA228_ERR_NACK);
+    T_REQUIRE(!dev.initialized);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x01u), 0xFB68);
+
+    chip->nack_write = true;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_ERR_NACK);
+    T_REQUIRE(!dev.initialized);
+    chip->nack_write = false;
+
+    chip->forced_error = UDB_I2C_ERR_TIMEOUT;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_ERR_I2C);
+    T_REQUIRE(!dev.initialized);
+    chip->forced_error = UDB_I2C_ERR_BUS;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_ERR_I2C);
+    chip->forced_error = UDB_I2C_ERR_NACK;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_ERR_NACK);
+    chip->forced_error = 99;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_ERR_I2C);
+    chip->forced_error = 0;
+
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_OK);
+    T_REQUIRE(dev.initialized);
+}
+
+static void test_ina228_adc_config_encoding(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 10000u, 5000u), UDB_INA228_OK);
+    config.mode = UDB_INA228_MODE_CONTINUOUS_ALL;           /* 1111 << 12 = 0xF000 */
+    config.bus_conversion_time = UDB_INA228_CONV_50US;      /* 000 << 9 */
+    config.shunt_conversion_time = UDB_INA228_CONV_4120US;  /* 111 << 6 = 0x01C0 */
+    config.temp_conversion_time = UDB_INA228_CONV_280US;    /* 011 << 3 = 0x0018 */
+    config.averaging = UDB_INA228_AVG_1024;                 /* 111 */
+    /* ADC_CONFIG = 0xF000 | 0x01C0 | 0x0018 | 0x0007 = 0xF1DF. */
+    udb_ina228_t dev;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(dev.adc_config, 0xF1DF);
+    T_REQUIRE_EQ_INT(dev.config, 0x0000);
+    T_REQUIRE_EQ_INT(dev.shunt_cal, 1311);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(chip, 0x01u), 0xF1DF);
+    T_REQUIRE_EQ_INT(fake.log_count, 7);
+    T_REQUIRE_TXN(&fake, 5, 0x40, false, "01 F1 DF");
+    T_REQUIRE_TXN(&fake, 6, 0x40, false, "02 05 1F");
+}
+
+static void test_ina228_read_bus_voltage(void) {
+    fake_i2c_t fake;
+    fake_i2c_device_t *chip = NULL;
+    udb_ina228_t dev;
+    T_REQUIRE(ina228_prepare(&fake, &chip, &dev, 0x40, 10000u, 5000u));
+    fake_i2c_reset_log(&fake);
+
+    uint32_t mv = 0;
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_VBUS, ina228_raw20(245760));
+    T_REQUIRE_EQ_INT(udb_ina228_read_bus_voltage_mv(&dev, &mv), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(mv, 48000);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, 0x40, false, "05");
+    T_REQUIRE_TXN(&fake, 1, 0x40, true, "3C 00 00");
+
+    static const struct {
+        int32_t code;
+        uint32_t expected_mv;
+    } cases[] = {
+        {435200, 85000},  /* 85 V */
+        {0, 0},
+        {1, 0},          /* 0.1953 mV -> 0 */
+        {3, 1},          /* 0.5859 mV -> 1 */
+        {8, 2},          /* 1.5625 mV -> 2 */
+        {1048575, 204800} /* full 20-bit code: 204,799.8 mV */
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_VBUS, ina228_raw20(cases[i].code));
+        T_REQUIRE_EQ_INT(udb_ina228_read_bus_voltage_mv(&dev, &mv), UDB_INA228_OK);
+        T_REQUIRE_EQ_INT(mv, cases[i].expected_mv);
+    }
+}
+
+static void test_ina228_read_shunt_voltage_range0(void) {
+    fake_i2c_t fake;
+    fake_i2c_device_t *chip = NULL;
+    udb_ina228_t dev;
+    T_REQUIRE(ina228_prepare(&fake, &chip, &dev, 0x40, 10000u, 5000u));
+    fake_i2c_reset_log(&fake);
+
+    int32_t uv = 0;
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_VSHUNT, ina228_raw20(400));
+    T_REQUIRE_EQ_INT(udb_ina228_read_shunt_voltage_uv(&dev, &uv), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(uv, 125);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, 0x40, false, "04");
+    T_REQUIRE_TXN(&fake, 1, 0x40, true, "00 19 00");
+
+    static const struct {
+        int32_t code;
+        int32_t expected_uv;
+    } cases[] = {
+        {400, 125},      /* 400 * 312.5 nV = 125 uV */
+        {-400, -125},
+        {0, 0},
+        {1, 0},          /* 0.3125 uV -> 0 */
+        {3, 1},          /* 0.9375 uV -> 1 */
+        {-3, -1},
+        {8, 3},          /* 2.5 uV -> 3 (half away from zero) */
+        {-8, -3},
+        {24, 8},         /* 7.5 uV -> 8 */
+        {-24, -8},
+        {524287, 163840},  /* +full scale 163.84 mV */
+        {-524288, -163840} /* -full scale */
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_VSHUNT, ina228_raw20(cases[i].code));
+        T_REQUIRE_EQ_INT(udb_ina228_read_shunt_voltage_uv(&dev, &uv), UDB_INA228_OK);
+        T_REQUIRE_EQ_INT(uv, cases[i].expected_uv);
+    }
+}
+
+static void test_ina228_read_shunt_voltage_range1(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 10000u, 4000u), UDB_INA228_OK);
+    config.adc_range = UDB_INA228_ADC_RANGE_40_96MV;
+    udb_ina228_t dev;
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_OK);
+    fake_i2c_reset_log(&fake);
+
+    static const struct {
+        int32_t code;
+        int32_t expected_uv;
+    } cases[] = {
+        {400, 31},       /* 400 * 78.125 nV = 31.25 uV -> 31 */
+        {-400, -31},
+        {3, 0},          /* 0.234375 uV -> 0 */
+        {8, 1},          /* 0.625 uV -> 1 */
+        {-8, -1},
+        {24, 2},         /* 1.875 uV -> 2 */
+        {32, 3},         /* 2.5 uV -> 3 */
+        {524287, 40960},   /* +40.96 mV */
+        {-524288, -40960}  /* -40.96 mV */
+    };
+    int32_t uv = 0;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_VSHUNT, ina228_raw20(cases[i].code));
+        T_REQUIRE_EQ_INT(udb_ina228_read_shunt_voltage_uv(&dev, &uv), UDB_INA228_OK);
+        T_REQUIRE_EQ_INT(uv, cases[i].expected_uv);
+    }
+}
+
+static void test_ina228_read_current_scaling(void) {
+    fake_i2c_t fake;
+    fake_i2c_device_t *chip = NULL;
+    udb_ina228_t dev;
+    T_REQUIRE(ina228_prepare(&fake, &chip, &dev, 0x40, 10000u, 5000u));
+    T_REQUIRE_EQ_INT(dev.current_lsb_ua, 10);
+    fake_i2c_reset_log(&fake);
+
+    int32_t ma = 0;
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_CURRENT, ina228_raw20(500000));
+    T_REQUIRE_EQ_INT(udb_ina228_read_current_ma(&dev, &ma), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(ma, 5000);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, 0x40, false, "07");
+    T_REQUIRE_TXN(&fake, 1, 0x40, true, "7A 12 00");
+
+    static const struct {
+        int32_t code;
+        int32_t expected_ma;
+    } cases[] = {
+        {500000, 5000},   /* 500000 * 10 uA = 5 A */
+        {-500000, -5000},
+        {0, 0},
+        {125, 1},         /* 1.25 mA -> 1 */
+        {150, 2},         /* 1.5 mA -> 2 (half away from zero) */
+        {-150, -2},
+        {524287, 5243},   /* 5,242,870 uA -> 5243 mA */
+        {-524288, -5243}
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_CURRENT, ina228_raw20(cases[i].code));
+        T_REQUIRE_EQ_INT(udb_ina228_read_current_ma(&dev, &ma), UDB_INA228_OK);
+        T_REQUIRE_EQ_INT(ma, cases[i].expected_ma);
+    }
+}
+
+static void test_ina228_read_current_low_range(void) {
+    fake_i2c_t fake;
+    fake_i2c_device_t *chip = NULL;
+    udb_ina228_t dev;
+    T_REQUIRE(ina228_prepare(&fake, &chip, &dev, 0x4F, 1000000u, 50u));
+    T_REQUIRE_EQ_INT(dev.current_lsb_ua, 1);
+    fake_i2c_reset_log(&fake);
+
+    static const struct {
+        int32_t code;
+        int32_t expected_ma;
+    } cases[] = {
+        {50000, 50},      /* 50 mA at 1 uA/LSB */
+        {-12345, -12},    /* 12.345 mA -> 12 */
+        {500, 1},         /* 0.5 mA -> 1 (half away from zero) */
+        {-500, -1},
+        {0, 0}
+    };
+    int32_t ma = 0;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_CURRENT, ina228_raw20(cases[i].code));
+        T_REQUIRE_EQ_INT(udb_ina228_read_current_ma(&dev, &ma), UDB_INA228_OK);
+        T_REQUIRE_EQ_INT(ma, cases[i].expected_ma);
+    }
+    T_REQUIRE_TXN(&fake, 0, 0x4F, false, "07");
+}
+
+static void test_ina228_read_power_scaling(void) {
+    fake_i2c_t fake;
+    fake_i2c_device_t *chip = NULL;
+    udb_ina228_t dev;
+    T_REQUIRE(ina228_prepare(&fake, &chip, &dev, 0x40, 10000u, 5000u));
+    T_REQUIRE_EQ_INT(dev.current_lsb_ua, 10);
+    fake_i2c_reset_log(&fake);
+
+    uint32_t mw = 0;
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_POWER, 1000000u);
+    T_REQUIRE_EQ_INT(udb_ina228_read_power_mw(&dev, &mw), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(mw, 32000);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, 0x40, false, "08");
+    T_REQUIRE_TXN(&fake, 1, 0x40, true, "0F 42 40");
+
+    static const struct {
+        uint32_t raw;
+        uint32_t expected_mw;
+    } cases[] = {
+        {0, 0},
+        {1, 0},            /* 0.032 mW -> 0 */
+        {15, 0},           /* 0.48 mW -> 0 */
+        {16, 1},           /* 0.512 mW -> 1 */
+        {0xFFFFFFu, 536871} /* unsigned 24-bit maximum */
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_POWER, cases[i].raw);
+        T_REQUIRE_EQ_INT(udb_ina228_read_power_mw(&dev, &mw), UDB_INA228_OK);
+        T_REQUIRE_EQ_INT(mw, cases[i].expected_mw);
+    }
+}
+
+static void test_ina228_read_power_low_range(void) {
+    fake_i2c_t fake;
+    fake_i2c_device_t *chip = NULL;
+    udb_ina228_t dev;
+    T_REQUIRE(ina228_prepare(&fake, &chip, &dev, 0x4F, 1000000u, 50u));
+    T_REQUIRE_EQ_INT(dev.current_lsb_ua, 1);
+
+    static const struct {
+        uint32_t raw;
+        uint32_t expected_mw;
+    } cases[] = {
+        {1000000u, 3200}, /* power LSB = 3.2 uW per uA */
+        {15625u, 50},
+        {16u, 0},         /* 0.0512 mW -> 0 */
+        {0xFFFFFFu, 53687}
+    };
+    uint32_t mw = 0;
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_POWER, cases[i].raw);
+        T_REQUIRE_EQ_INT(udb_ina228_read_power_mw(&dev, &mw), UDB_INA228_OK);
+        T_REQUIRE_EQ_INT(mw, cases[i].expected_mw);
+    }
+}
+
+static void test_ina228_read_die_temperature(void) {
+    fake_i2c_t fake;
+    fake_i2c_device_t *chip = NULL;
+    udb_ina228_t dev;
+    T_REQUIRE(ina228_prepare(&fake, &chip, &dev, 0x40, 10000u, 5000u));
+    fake_i2c_reset_log(&fake);
+
+    int32_t mc = 0;
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_DIETEMP, 4000u);
+    T_REQUIRE_EQ_INT(udb_ina228_read_die_temperature_mc(&dev, &mc), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(mc, 31250);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, 0x40, false, "06");
+    T_REQUIRE_TXN(&fake, 1, 0x40, true, "0F A0");
+
+    static const struct {
+        uint16_t raw;
+        int32_t expected_mc;
+    } cases[] = {
+        {0x0000u, 0},
+        {0x0FA0u, 31250},   /* 4000 * 7.8125 m degC = 31.25 degC */
+        {0xF060u, -31250},  /* -4000 */
+        {0x0001u, 8},       /* 7.8125 -> 8 (half away from zero) */
+        {0xFFFFu, -8},
+        {0x7FFFu, 255992},  /* +255.992 degC */
+        {0x8000u, -256000}  /* -256 degC */
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_DIETEMP, cases[i].raw);
+        T_REQUIRE_EQ_INT(udb_ina228_read_die_temperature_mc(&dev, &mc), UDB_INA228_OK);
+        T_REQUIRE_EQ_INT(mc, cases[i].expected_mc);
+    }
+}
+
+static void test_ina228_read_energy(void) {
+    fake_i2c_t fake;
+    fake_i2c_device_t *chip = NULL;
+    udb_ina228_t dev;
+    T_REQUIRE(ina228_prepare(&fake, &chip, &dev, 0x40, 10000u, 5000u));
+    T_REQUIRE_EQ_INT(dev.current_lsb_ua, 10);
+    fake_i2c_reset_log(&fake);
+
+    uint64_t uj = 0;
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_ENERGY, 1000000000ull);
+    T_REQUIRE_EQ_INT(udb_ina228_read_energy_uj(&dev, &uj), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(uj, 512000000000LL);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, 0x40, false, "09");
+    T_REQUIRE_TXN(&fake, 1, 0x40, true, "00 3B 9A CA 00");
+
+    static const struct {
+        uint64_t raw;
+        uint64_t expected_uj;
+    } cases[] = {
+        {0, 0},
+        {1, 512},                    /* 51.2 uJ x 10 uA -> 512 uJ */
+        {2, 1024},
+        {3, 1536},
+        {0xFFFFFFFFFFull, 562949953420800LL} /* unsigned 40-bit maximum */
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_ENERGY, cases[i].raw);
+        T_REQUIRE_EQ_INT(udb_ina228_read_energy_uj(&dev, &uj), UDB_INA228_OK);
+        T_REQUIRE_EQ_INT(uj, cases[i].expected_uj);
+    }
+}
+
+static void test_ina228_read_charge(void) {
+    fake_i2c_t fake;
+    fake_i2c_device_t *chip = NULL;
+    udb_ina228_t dev;
+    T_REQUIRE(ina228_prepare(&fake, &chip, &dev, 0x40, 10000u, 5000u));
+    T_REQUIRE_EQ_INT(dev.current_lsb_ua, 10);
+    fake_i2c_reset_log(&fake);
+
+    int64_t uc = 0;
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_CHARGE, ina228_raw40(123456789LL));
+    T_REQUIRE_EQ_INT(udb_ina228_read_charge_uc(&dev, &uc), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(uc, 1234567890LL);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, 0x40, false, "0A");
+    T_REQUIRE_TXN(&fake, 1, 0x40, true, "00 07 5B CD 15");
+
+    static const struct {
+        int64_t raw;
+        int64_t expected_uc;
+    } cases[] = {
+        {0, 0},
+        {-1, -10},                        /* signed 40-bit -1 x 10 uA */
+        {-123456789LL, -1234567890LL},
+        {-549755813888LL, -5497558138880LL}, /* -2^39, signed 40-bit minimum */
+        {549755813887LL, 5497558138870LL}    /* +2^39-1, maximum */
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_CHARGE, ina228_raw40(cases[i].raw));
+        T_REQUIRE_EQ_INT(udb_ina228_read_charge_uc(&dev, &uc), UDB_INA228_OK);
+        T_REQUIRE_EQ_INT(uc, cases[i].expected_uc);
+    }
+}
+
+static void test_ina228_reserved_low_nibble_ignored(void) {
+    fake_i2c_t fake;
+    fake_i2c_device_t *chip = NULL;
+    udb_ina228_t dev;
+    T_REQUIRE(ina228_prepare(&fake, &chip, &dev, 0x40, 10000u, 5000u));
+
+    /* Bits 3:0 are reserved; a driver that did not right-shift by 4 (or that
+     * treated the 24-bit raw value as the 20-bit result) would fail here. */
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_VSHUNT,
+                            ina228_raw20_with_reserved_bits(400));
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_VBUS,
+                            ina228_raw20_with_reserved_bits(245760));
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_CURRENT,
+                            ina228_raw20_with_reserved_bits(150));
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_VSHUNT,
+                            ina228_raw20_with_reserved_bits(400));
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_POWER, 1000000u);
+
+    int32_t uv = 0;
+    int32_t ma = 0;
+    uint32_t mv = 0;
+    uint32_t mw = 0;
+    T_REQUIRE_EQ_INT(udb_ina228_read_shunt_voltage_uv(&dev, &uv), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(uv, 125);
+    T_REQUIRE_EQ_INT(udb_ina228_read_bus_voltage_mv(&dev, &mv), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(mv, 48000);
+    T_REQUIRE_EQ_INT(udb_ina228_read_current_ma(&dev, &ma), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(ma, 2); /* 150 * 10 uA = 1.5 mA -> 2 */
+    T_REQUIRE_EQ_INT(udb_ina228_read_power_mw(&dev, &mw), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(mw, 32000);
+
+    /* Negative 20-bit code with reserved bits set: -400 -> -125 uV. */
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_VSHUNT,
+                            ina228_raw20_with_reserved_bits(-400));
+    T_REQUIRE_EQ_INT(udb_ina228_read_shunt_voltage_uv(&dev, &uv), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(uv, -125);
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_CURRENT,
+                            ina228_raw20_with_reserved_bits(-150));
+    T_REQUIRE_EQ_INT(udb_ina228_read_current_ma(&dev, &ma), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(ma, -2);
+}
+
+static void test_ina228_read_error_paths(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    fake_i2c_device_t *chip = fake_i2c_attach(&fake, 0x40, FAKE_I2C_DEV_INA228);
+    T_REQUIRE(chip != NULL);
+    const udb_i2c_bus_t *bus = fake_i2c_interface(&fake);
+    udb_ina228_config_t config;
+    T_REQUIRE_EQ_INT(udb_ina228_default_config(&config, 10000u, 5000u), UDB_INA228_OK);
+    udb_ina228_t dev;
+    memset(&dev, 0, sizeof(dev));
+
+    int32_t uv = 0;
+    uint32_t mv = 0;
+    int32_t ma = 0;
+    uint32_t mw = 0;
+    int32_t mc = 0;
+    uint64_t uj = 0;
+    int64_t uc = 0;
+    uint16_t id = 0;
+
+    /* Not initialized: rejected before touching the bus. */
+    T_REQUIRE_EQ_INT(udb_ina228_read_shunt_voltage_uv(&dev, &uv), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_bus_voltage_mv(&dev, &mv), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_current_ma(&dev, &ma), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_power_mw(&dev, &mw), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_die_temperature_mc(&dev, &mc), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_energy_uj(&dev, &uj), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_charge_uc(&dev, &uc), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_manufacturer_id(&dev, &id), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_device_id(&dev, &id), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(fake.write_calls, 0);
+    T_REQUIRE_EQ_INT(fake.read_calls, 0);
+
+    T_REQUIRE_EQ_INT(udb_ina228_init(&dev, bus, 0x40, &config), UDB_INA228_OK);
+
+    /* NULL outputs are rejected before touching the bus. */
+    T_REQUIRE_EQ_INT(udb_ina228_read_shunt_voltage_uv(&dev, NULL), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_bus_voltage_mv(&dev, NULL), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_current_ma(&dev, NULL), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_power_mw(&dev, NULL), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_die_temperature_mc(&dev, NULL), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_energy_uj(&dev, NULL), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_charge_uc(&dev, NULL), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_manufacturer_id(&dev, NULL), UDB_INA228_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_ina228_read_device_id(&dev, NULL), UDB_INA228_ERR_ARG);
+
+    chip->nack_read = true;
+    T_REQUIRE_EQ_INT(udb_ina228_read_shunt_voltage_uv(&dev, &uv), UDB_INA228_ERR_NACK);
+    T_REQUIRE_EQ_INT(udb_ina228_read_bus_voltage_mv(&dev, &mv), UDB_INA228_ERR_NACK);
+    T_REQUIRE_EQ_INT(udb_ina228_read_current_ma(&dev, &ma), UDB_INA228_ERR_NACK);
+    T_REQUIRE_EQ_INT(udb_ina228_read_power_mw(&dev, &mw), UDB_INA228_ERR_NACK);
+    T_REQUIRE_EQ_INT(udb_ina228_read_die_temperature_mc(&dev, &mc), UDB_INA228_ERR_NACK);
+    T_REQUIRE_EQ_INT(udb_ina228_read_energy_uj(&dev, &uj), UDB_INA228_ERR_NACK);
+    T_REQUIRE_EQ_INT(udb_ina228_read_charge_uc(&dev, &uc), UDB_INA228_ERR_NACK);
+    T_REQUIRE_EQ_INT(udb_ina228_read_manufacturer_id(&dev, &id), UDB_INA228_ERR_NACK);
+    T_REQUIRE_EQ_INT(udb_ina228_read_device_id(&dev, &id), UDB_INA228_ERR_NACK);
+    chip->nack_read = false;
+
+    chip->forced_error = UDB_I2C_ERR_TIMEOUT;
+    T_REQUIRE_EQ_INT(udb_ina228_read_bus_voltage_mv(&dev, &mv), UDB_INA228_ERR_I2C);
+    T_REQUIRE_EQ_INT(udb_ina228_read_energy_uj(&dev, &uj), UDB_INA228_ERR_I2C);
+    chip->forced_error = UDB_I2C_ERR_BUS;
+    T_REQUIRE_EQ_INT(udb_ina228_read_current_ma(&dev, &ma), UDB_INA228_ERR_I2C);
+    chip->forced_error = UDB_I2C_ERR_NACK;
+    T_REQUIRE_EQ_INT(udb_ina228_read_power_mw(&dev, &mw), UDB_INA228_ERR_NACK);
+    chip->forced_error = 99;
+    T_REQUIRE_EQ_INT(udb_ina228_read_shunt_voltage_uv(&dev, &uv), UDB_INA228_ERR_I2C);
+    chip->forced_error = 0;
+
+    /* NACK the pointer write of a measurement read. */
+    chip->fail_write_number = chip->write_attempts + 1u;
+    T_REQUIRE_EQ_INT(udb_ina228_read_bus_voltage_mv(&dev, &mv), UDB_INA228_ERR_NACK);
+    chip->fail_write_number = 0;
+
+    /* Pointer write succeeds, data read is NACKed. */
+    chip->fail_read_number = chip->read_attempts + 1u;
+    T_REQUIRE_EQ_INT(udb_ina228_read_current_ma(&dev, &ma), UDB_INA228_ERR_NACK);
+    chip->fail_read_number = 0;
+
+    /* Error injection removed: normal reads work again. */
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_VBUS, ina228_raw20(245760));
+    T_REQUIRE_EQ_INT(udb_ina228_read_bus_voltage_mv(&dev, &mv), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(mv, 48000);
+    fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_CURRENT, ina228_raw20(500000));
+    T_REQUIRE_EQ_INT(udb_ina228_read_current_ma(&dev, &ma), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(ma, 5000);
+    T_REQUIRE_EQ_INT(udb_ina228_read_energy_uj(&dev, &uj), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(uj, 0);
+    T_REQUIRE_EQ_INT(udb_ina228_read_charge_uc(&dev, &uc), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(uc, 0);
+    T_REQUIRE_EQ_INT(udb_ina228_read_manufacturer_id(&dev, &id), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(id, 0x5449);
+    T_REQUIRE_EQ_INT(udb_ina228_read_device_id(&dev, &id), UDB_INA228_OK);
+    T_REQUIRE_EQ_INT(id, 0x2281);
+}
+
+/* -------------------------------------------------------------------------- */
 /* Runner                                                                     */
 /* -------------------------------------------------------------------------- */
 
@@ -1608,6 +2710,35 @@ static const test_case_t g_tests[] = {
     {"i2c_helper_arg_validation", test_i2c_helper_arg_validation},
     {"i2c_helper_nack_and_error_mapping", test_i2c_helper_nack_and_error_mapping},
     {"i2c_max_write_payload", test_i2c_max_write_payload},
+    {"i2c_reg24_and_reg40_byte_order", test_i2c_reg24_and_reg40_byte_order},
+    {"i2c_reg24_40_arg_validation", test_i2c_reg24_40_arg_validation},
+    {"ina228_default_config", test_ina228_default_config},
+    {"ina228_init_sequence_high_range_5a", test_ina228_init_sequence_high_range_5a},
+    {"ina228_init_sequence_low_range_1ohm", test_ina228_init_sequence_low_range_1ohm},
+    {"ina228_init_calibration_3a", test_ina228_init_calibration_3a},
+    {"ina228_init_adcrange1_calibration", test_ina228_init_adcrange1_calibration},
+    {"ina228_init_calibration_floor", test_ina228_init_calibration_floor},
+    {"ina228_init_full_scale_boundary", test_ina228_init_full_scale_boundary},
+    {"ina228_init_shunt_cal_limits", test_ina228_init_shunt_cal_limits},
+    {"ina228_init_rejects_bad_args", test_ina228_init_rejects_bad_args},
+    {"ina228_init_rejects_out_of_range_config", test_ina228_init_rejects_out_of_range_config},
+    {"ina228_id_verification", test_ina228_id_verification},
+    {"ina228_init_read_nack_paths", test_ina228_init_read_nack_paths},
+    {"ina228_init_write_nack_paths", test_ina228_init_write_nack_paths},
+    {"ina228_init_absent_and_forced_errors", test_ina228_init_absent_and_forced_errors},
+    {"ina228_adc_config_encoding", test_ina228_adc_config_encoding},
+    {"ina228_read_bus_voltage", test_ina228_read_bus_voltage},
+    {"ina228_read_shunt_voltage_range0", test_ina228_read_shunt_voltage_range0},
+    {"ina228_read_shunt_voltage_range1", test_ina228_read_shunt_voltage_range1},
+    {"ina228_read_current_scaling", test_ina228_read_current_scaling},
+    {"ina228_read_current_low_range", test_ina228_read_current_low_range},
+    {"ina228_read_power_scaling", test_ina228_read_power_scaling},
+    {"ina228_read_power_low_range", test_ina228_read_power_low_range},
+    {"ina228_read_die_temperature", test_ina228_read_die_temperature},
+    {"ina228_read_energy", test_ina228_read_energy},
+    {"ina228_read_charge", test_ina228_read_charge},
+    {"ina228_reserved_low_nibble_ignored", test_ina228_reserved_low_nibble_ignored},
+    {"ina228_read_error_paths", test_ina228_read_error_paths},
     {"ina226_default_config", test_ina226_default_config},
     {"ina226_init_sequence_target_10mohm_3a", test_ina226_init_sequence_target_10mohm_3a},
     {"ina226_init_calibration_input_5a", test_ina226_init_calibration_input_5a},

@@ -7,6 +7,11 @@
  *     pointer, 16-bit words big-endian on the wire, pointer auto-increments per
  *     word; power-on defaults are INA226 CONFIG=0x4127, manufacturer=0x5449,
  *     die ID=0x2260. Tests write raw measurement registers directly.
+ *   - an INA228 model: mixed-width 16/24/40-bit registers with the datasheet
+ *     power-on IDs (manufacturer 0x5449, die ID 0x2281), ADC_CONFIG reset
+ *     0xFB68 and SHUNT_CAL reset 0x1000. Tests set raw result registers and
+ *     the driver applies the datasheet scaling. Register widths follow the
+ *     INA228 map (see ina228_width() in fake_i2c.c).
  *   - an MCP23017 model (BANK=0 / sequential only): IODIR, GPPU, OLAT, IOCON
  *     plus GPIO pin semantics (input pins read external level or pull-up,
  *     output pins read the latch; writing GPIO writes OLAT; reads of GPIOA/B
@@ -33,7 +38,8 @@
 
 typedef enum {
     FAKE_I2C_DEV_RAW = 0,     /* INA226-style 16-bit register device */
-    FAKE_I2C_DEV_MCP23017 = 1 /* MCP23017 model, BANK=0/sequential */
+    FAKE_I2C_DEV_MCP23017 = 1, /* MCP23017 model, BANK=0/sequential */
+    FAKE_I2C_DEV_INA228 = 2   /* INA228 model: 16/24/40-bit registers */
 } fake_i2c_kind_t;
 
 typedef struct {
@@ -51,6 +57,7 @@ typedef struct {
 
     uint16_t regs16[FAKE_I2C_REG_COUNT]; /* raw device: 16-bit registers */
     uint8_t regs8[FAKE_I2C_REG_COUNT];   /* MCP23017: 8-bit registers */
+    uint8_t ina228[FAKE_I2C_REG_COUNT][5]; /* INA228: up to 5 bytes, MSB first */
 
     /* MCP23017 external input pins: bit=1 in driven[] means externally driven
      * to the corresponding bit of value[]; otherwise the pin floats and a
@@ -95,6 +102,10 @@ void fake_i2c_reset_log(fake_i2c_t *bus);
 /* Raw-device register helpers (bypass the bus; use for setup/assertions). */
 void fake_i2c_set_reg16(fake_i2c_device_t *dev, uint8_t reg, uint16_t value);
 uint16_t fake_i2c_get_reg16(const fake_i2c_device_t *dev, uint8_t reg);
+
+/* INA228 model register helpers (width-aware: 16, 24 or 40 bits, MSB first). */
+void fake_i2c_set_ina228_reg(fake_i2c_device_t *dev, uint8_t reg, uint64_t value);
+uint64_t fake_i2c_get_ina228_reg(const fake_i2c_device_t *dev, uint8_t reg);
 
 /* MCP23017 external pin stimulus for port 0 (A) / 1 (B). */
 void fake_i2c_set_input(fake_i2c_device_t *dev, int port, uint8_t driven_mask,

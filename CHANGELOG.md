@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — INA228 driver and titleblock file persistence (2026-12-31)
+
+- Added host-testable **INA228** driver (`udb_ina228.{h,c}`) based on TI SLYS021A: ID check (manufacturer 0x5449, DIEID 0x228x), CONFIG/ADC_CONFIG validation and encoding, SHUNT_CAL calibration (×4 for ADCRANGE=1), 20-bit-aligned VSHUNT/VBUS/CURRENT reads, 24-bit unsigned POWER, 16-bit DIETEMP, 40-bit ENERGY/CHARGE; extends `udb_i2c` with 24/40-bit helpers. 29 new C cases → **66 driver cases, 131 firmware tests OK**; ASan/UBSan and RP2040 build pass. Not wired into `hal_pico.c`; no hardware-run claims.
+- INA228 limits documented: whole-µA CURRENT_LSB only (sub-µA and SHUNT_CAL >32767 configs rejected), no soft reset/RSTACC/CONVDLY/TEMPCOMP/alerts/conversion-ready polling; UDB-1 1Ω low-range monitor should use ADCRANGE=0.
+- Persisted titleblock `Name`/`Drawed`/`Description` directly in the `.esch2` page files for UI and the three serial pages (12 ATTR records), because CLI titleblock writes were session-only. File diff is limited to those ATTR values; EasyEDA reopen verification is still pending because the connector window is disconnected and the desktop is locked.
+- EasyEDA hardware work remains blocked at this point: no connected window after the screen lock; next hardware round must reopen/reload UDB-1, verify the patched titleblocks and page `sch check`, then continue with the remaining schematic pages and PCB stackup/import.
+
 ## Unreleased — I2C driver groundwork and one-command checks (2026-12-31)
 
 - Added host-testable firmware I²C groundwork: `udb_i2c` bus abstraction + big-endian register helpers, `udb_ina226` (config, ID check, calibration, bus/shunt voltage, signed current, power), and `udb_mcp23017` (bank-0 init, direction, pull-ups, output latches, GPIO/input reads on both ports).

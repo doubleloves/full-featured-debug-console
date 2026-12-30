@@ -65,3 +65,52 @@ int udb_i2c_read_reg16(const udb_i2c_bus_t *bus, uint8_t addr7, uint8_t reg,
     *value = (uint16_t)(((uint16_t)data[0] << 8) | (uint16_t)data[1]);
     return UDB_I2C_OK;
 }
+
+int udb_i2c_write_reg24(const udb_i2c_bus_t *bus, uint8_t addr7, uint8_t reg,
+                        uint32_t value) {
+    uint8_t data[3];
+    data[0] = (uint8_t)(value >> 16);
+    data[1] = (uint8_t)(value >> 8);
+    data[2] = (uint8_t)(value & 0xFFu);
+    return udb_i2c_write_reg(bus, addr7, reg, data, sizeof(data));
+}
+
+int udb_i2c_read_reg24(const udb_i2c_bus_t *bus, uint8_t addr7, uint8_t reg,
+                       uint32_t *value) {
+    if (value == NULL) {
+        return UDB_I2C_ERR_ARG;
+    }
+    uint8_t data[3];
+    int status = udb_i2c_read_reg(bus, addr7, reg, data, sizeof(data));
+    if (status != UDB_I2C_OK) {
+        return status;
+    }
+    *value = ((uint32_t)data[0] << 16) | ((uint32_t)data[1] << 8) | (uint32_t)data[2];
+    return UDB_I2C_OK;
+}
+
+int udb_i2c_write_reg40(const udb_i2c_bus_t *bus, uint8_t addr7, uint8_t reg,
+                        uint64_t value) {
+    uint8_t data[5];
+    data[0] = (uint8_t)(value >> 32);
+    data[1] = (uint8_t)(value >> 24);
+    data[2] = (uint8_t)(value >> 16);
+    data[3] = (uint8_t)(value >> 8);
+    data[4] = (uint8_t)(value & 0xFFu);
+    return udb_i2c_write_reg(bus, addr7, reg, data, sizeof(data));
+}
+
+int udb_i2c_read_reg40(const udb_i2c_bus_t *bus, uint8_t addr7, uint8_t reg,
+                       uint64_t *value) {
+    if (value == NULL) {
+        return UDB_I2C_ERR_ARG;
+    }
+    uint8_t data[5];
+    int status = udb_i2c_read_reg(bus, addr7, reg, data, sizeof(data));
+    if (status != UDB_I2C_OK) {
+        return status;
+    }
+    *value = ((uint64_t)data[0] << 32) | ((uint64_t)data[1] << 24) |
+             ((uint64_t)data[2] << 16) | ((uint64_t)data[3] << 8) | (uint64_t)data[4];
+    return UDB_I2C_OK;
+}

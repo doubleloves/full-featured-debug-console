@@ -46,6 +46,7 @@ add_executable(firmware
     # address assumptions; see firmware/README.md integration notes).
     src/udb_i2c.c
     src/udb_ina226.c
+    src/udb_ina228.c
     src/udb_mcp23017.c
 )
 

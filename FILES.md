@@ -69,7 +69,7 @@
 |---|---|---|
 | 固件公共核心 / JSON / HAL 接口 | [firmware/src/](firmware/src/) | 与宿主测试共用同一份 `udb_core.c`、`udb_json.c` |
 | RP2040 HAL / USB-CDC 入口 | [firmware/src/hal_pico.c](firmware/src/hal_pico.c)、[firmware/src/main.c](firmware/src/main.c) | `firmware/build/firmware.elf`、`firmware.uf2`（未上板） |
-| 宿主 mock HAL / 测试 | [firmware/host/](firmware/host/)、[firmware/tests/](firmware/tests/) | 102 tests OK（63 协议 + 37 驱动 + 2 健全性）；驱动假总线用例通过 |
+| 宿主 mock HAL / 测试 | [firmware/host/](firmware/host/)、[firmware/tests/](firmware/tests/) | 131 tests OK（63 协议 + 66 驱动 + 2 健全性）；INA226/INA228/MCP23017 假总线用例通过 |
 | 主机 CLI / 客户端 / 服务器 | [software/udbctl/udbctl/](software/udbctl/udbctl/) | 215 tests OK（含 12 项固件互操作）；`python3 -m udbctl demo` 15 步通过 |
 | 示例配方 | [software/udbctl/examples/](software/udbctl/examples/) | `sequence validate` / 模拟器运行 |
 
