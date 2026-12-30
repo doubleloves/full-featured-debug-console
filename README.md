@@ -56,6 +56,7 @@
 - **S0 方案书**：`.easyeda/s0-UDB-1.json`（`easyeda spec validate` 通过）；8 个 A4 原理图页已建立，按模块分页，开始逐页开发。
 - 页面：POWER_INPUT / TARGET_POWER / EXT_POWER / USB_ISOLATION / USB_HUB_BRIDGE / SERIAL / TARGET_IO / UI。
 - **已完成页面：UI 页**（13 个器件、33 网络；`sch check` 0 finding、bridge 0；严格 gate 仅剩 12 条跨页单端网络 DRC WARN，待后续页连接）。
+- **PCB 机械基础**：180×120mm 板框、6 层、4×M3（310mil≈7.87mm，8mm 目标取整）；原理图网络尚未导入。
 - 硬件说明见 [hardware/README.md](hardware/README.md)。当前原理图仍在开发中，未冻结；每次完成一页会运行 `sch gate --strict` 并更新 CHANGELOG。
 
 ## 仓库结构

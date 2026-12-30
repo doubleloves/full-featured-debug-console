@@ -4,9 +4,9 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 
 ## 当前状态
 
-- 工程：`UDB-1`，含 A4 原理图 8 页 + PCB1 空白板。
+- 工程：`UDB-1`，含 A4 原理图 8 页 + PCB1；PCB 已建立 180×120mm 板框、6 层叠层（内层均为 SIGNAL，待分层策略）和 4×M3 定位孔（310mil ≈ 7.87mm，由 8mm 目标取整）。
 - S0 方案书：[.easyeda/s0-UDB-1.json](../.easyeda/s0-UDB-1.json)（`easyeda spec validate` 0 error）。
-- 原理图页（逐页开发中；UI 页已通过非严格 gate，其余页待开发）：
+- 原理图页（逐页开发中；UI 页已完成并通过检查，其余页待开发）：
 
 | 页 | 功能 | 主要器件/模块 |
 |---|---|---|
@@ -26,6 +26,13 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 - `sch gate --strict` 仅剩 12 条 DRC WARN：全部是本页跨页单端网络（5 个 KEY、6 个 LCD 信号、1 个 BUZZER_CTRL），待其他页连上后自然消除。
 - 5 键采用 MCP23017 内部上拉，按键对地（低有效）；本页未放外部 10k 上拉，未放 SPI 串阻（EVT 按信号完整性再定）。
 - PAGE 设计编号：R140–R147、C160–C161、Q21、D21；其他页可使用独立编号段。
+
+## PCB 机械基础
+
+- Board outline：`0,0 → 7086.6,4724.4 mil`（180×120mm），矩形，圆角待结构冻结。
+- Stackup：6 层（Top / Inner1–4 / Bottom），内层暂全部 SIGNAL；v0.9.2 要求的主机/目标分裂地与电源层将在铺铜阶段按 S0 spec 处理。
+- 4×M3：`pcb mount-holes --inset 315 --dia 126` 落位为 310mil（约 7.87mm，工具 10mil 网格取整；目标 8mm）；孔为 MULTI 层挖槽，`fill list --layer 12` 可见 4 个。
+- PCB 尚未导入原理图器件/网络；待原理图完成后 `import-changes`。
 
 ## 设计/流程约定
 
