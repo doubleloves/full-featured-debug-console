@@ -41,6 +41,12 @@ add_executable(firmware
     src/hal_pico.c
     src/udb_core.c
     src/udb_json.c
+    # I2C device drivers: compiled into the RP2040 image so they stay
+    # cross-compile clean, but NOT wired into hal_pico.c yet (no board pin or
+    # address assumptions; see firmware/README.md integration notes).
+    src/udb_i2c.c
+    src/udb_ina226.c
+    src/udb_mcp23017.c
 )
 
 target_include_directories(firmware PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src)

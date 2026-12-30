@@ -121,7 +121,14 @@ static int pico_ext_range_set(void *ctx, udb_range_t range) {
     return 0;
 }
 
-/* No INA226/INA228/ADC driver in this milestone: report unavailable. */
+/*
+ * TODO(integration, not wired): host-tested INA226 driver = src/udb_ina226.c
+ * over udb_i2c.h. Wire it here only after the board pin map and I2C bus/power
+ * monitor addresses are frozen; see firmware/README.md "I2C driver integration
+ * notes". UDB-1's external-supply monitors are INA228 (not covered by the
+ * INA226 driver). Until then this stub reports every channel unavailable so
+ * the core returns E_HW / null telemetry rather than fake readings.
+ */
 static int pico_measure(void *ctx, udb_channel_t channel, udb_range_t range,
                         udb_sample_t *out) {
     (void)ctx;
@@ -134,7 +141,11 @@ static int pico_measure(void *ctx, udb_channel_t channel, udb_range_t range,
 static int pico_gpio_config(void *ctx, udb_port_t port, uint8_t channel, udb_dir_t dir) {
     (void)ctx;
     if (port != UDB_PORT_EXP || channel > 3) {
-        return -1; /* ctrl = MCP23017, not implemented yet */
+        /* TODO(integration, not wired): J12 ctrl GPIO0-3 is an MCP23017; the
+         * host-tested driver is src/udb_mcp23017.c over udb_i2c.h. Enable it
+         * once the RP2040 I2C bus backend and board address are frozen; see
+         * firmware/README.md "I2C driver integration notes". */
+        return -1;
     }
     uint pin = UDB_PIN_GPIO_EXP(channel);
     /* Do NOT gpio_init() here: it clears the output latch. Re-configuring an

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — I2C driver groundwork and one-command checks (2026-12-31)
+
+- Added host-testable firmware I²C groundwork: `udb_i2c` bus abstraction + big-endian register helpers, `udb_ina226` (config, ID check, calibration, bus/shunt voltage, signed current, power), and `udb_mcp23017` (bank-0 init, direction, pull-ups, output latches, GPIO/input reads on both ports).
+- Added deterministic fake I²C bus + 37 C driver cases (`tests/driver_tests.c`, `fake_i2c.c`) exposed as Python tests (`test_drivers.py`); `make -C firmware test` now reports 37 driver cases + 102 Python tests. ASan/UBSan run of the driver binary passed; drivers compile into the RP2040 target but are **not wired into `hal_pico.c`** (no pin/address assumptions). On-device `measure.read` and `ctrl` GPIO still return `E_HW`.
+- Added root `Makefile` with `make test` (firmware tests + udbctl 215 tests + S0 spec validation) and `make check`; README documents the one-command self-check.
+- RP2040 build rebuilt from clean: `[109/109] Linking CXX executable firmware.elf`; ELF/UF2 artifacts unchanged in size because unreferenced drivers are not linked into the HAL path. No hardware validation claims.
+
 ## Unreleased — PCB stackup/isolation plan (proposal, 2026-12-31)
 
 - Added [hardware/STACKUP.md](hardware/STACKUP.md): proposed 6-layer split-ground stackup per S0 (`GND_HOST / PWR / SIG / GND_TARGET`), ≥10mm no-copper isolation band goal (v0.9.2 minimum ≥8mm), net naming rules (`GND` = target-side isolated ground; `GND_HOST`/`+3V3_HOST` for host side; no merging), USB HS/30W/8A/5A layout rules, and PCB implementation checklist.
