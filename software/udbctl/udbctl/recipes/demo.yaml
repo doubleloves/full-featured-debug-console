@@ -1,0 +1,22 @@
+# Built-in simulator demo recipe (``udbctl demo``).
+# It is simulator-only because it uses the sim_set extension to control the
+# simulated SOURCE switch and load. It runs against a fresh, private simulator
+# state that is discarded afterwards.
+name: udbctl-sim-demo
+description: Simulated target/ext/GPIO/telemetry tour (built-in simulator only)
+steps:
+  - sim_set: {source: int, target_load_ma: 120, ext_load_ma: 15, ext_supply_mv: 12000}
+  - power_target: {state: off}
+  - power_target: {state: on, mv: 3300, ilim_ma: 2000}
+  - gpio: {op: config, port: exp, channel: 0, dir: out}
+  - gpio: {op: write, port: exp, channel: 0, value: 1}
+  - gpio: {op: read, port: exp}
+  - measure: {channel: target, duration_ms: 300, interval_ms: 100}
+  - telemetry: {channels: [target, ext, input], interval_ms: 100, duration_ms: 400}
+  - power_target: {state: off}
+  - sim_set: {source: ext}
+  - power_ext: {state: on, range: auto}
+  - measure: {channel: ext, duration_ms: 300, interval_ms: 100}
+  - assert: {source: ext, ext_on: true, ext_range: low, ext_range_mode: auto}
+  - power_ext: {state: off}
+  - sim_set: {source: int}

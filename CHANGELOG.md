@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Firmware and host tooling milestone 1 (2026-12-31)
+
+- Added `firmware/` RP2040 Pico SDK project: shared UDB-CTL JSONL core (`src/udb_core.c`), strict zero-heap JSON reader, mock HAL + host harness, RP2040 HAL/USB-CDC skeleton, and 63 `unittest` cases. Commands: `info`, `power.target.set/on/off/cycle`, `power.ext.on/off/cycle`, `power.ext.range.set`, `measure.read`, `gpio.config/write/read`, `telemetry.start/stop`. Builds `firmware.elf` (713 KB) and `firmware.uf2` (102 KB) with Pico SDK 2.3.1 + Arm GNU Toolchain 15.3 (Homebrew GCC lacks newlib).
+- Added `software/udbctl/` Python host CLI/library, JSONL server + serial transport, deterministic device simulator with state persistence, CSV/telemetry capture, YAML recipe runner, examples, and 180 `unittest` cases. `python3 -m udbctl demo` completes 15 steps.
+- Both milestones pass from a clean re-run: `make -C firmware test` (63 tests OK), `make -C firmware firmware` (up-to-date, ELF/UF2 verified), `python3 -m unittest discover -s tests` (180 tests OK).
+- Deliberately limited: no hardware run, no real INA/MCP23017/power-stage drivers, no CMSIS-DAP/UI, no SPI/I2C/boot/trigger/buzzer/macros. Firmware and simulator were built independently and differ in a few protocol details (`measure.read` sample-count formula, `input` vs `pd` telemetry field, cycle defaults, error-frame `id`, simulator-only `sim.set`/`fault.clear`); reconcile before serial/hardware integration.
+- Build outputs (`firmware/build*`, `__pycache__`) are ignored and not committed.
+
 ## Unreleased — Hardware development started (2026-12-31)
 
 - Created EasyEDA Pro project `hardware/UDB-1/UDB-1.eprj3` (eprj3, Git-friendly); 8 A4 schematic pages: POWER_INPUT, TARGET_POWER, EXT_POWER, USB_ISOLATION, USB_HUB_BRIDGE, SERIAL, TARGET_IO, UI.

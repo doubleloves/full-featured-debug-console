@@ -6,7 +6,7 @@
 >
 > [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **状态：设计基线阶段。** 功能/UI 基线 [v0.9](out/UDB-1_升级基线_v0.9.pdf) 与机械接口 [v0.9.2](out/UDB-1_机械接口_v0.9.2.pdf) 已冻结；尚未完成关键器件终选、原理图、PCB 和 EVT。当前文件可直接用于结构建模与下一步原理图输入。
+> **状态：硬件开发进行中。** 功能/UI 基线 [v0.9](out/UDB-1_升级基线_v0.9.pdf) 与机械接口 [v0.9.2](out/UDB-1_机械接口_v0.9.2.pdf) 已冻结；EasyEDA Pro 工程已建立，UI 原理图页完成并通过自检，其余原理图页与 PCB 布线仍在开发。RP2040 固件骨架与主机 `udbctl` 模拟器已完成首个可测试里程碑（宿主机测试通过，**尚未上板验证**）。
 
 ![UDB-1 2.0″ TFT 仪表盘 UI 概念](out/figures/fig9a_ui_dashboard.png)
 
@@ -59,6 +59,12 @@
 - **PCB 机械基础**：180×120mm 板框、6 层、4×M3（310mil≈7.87mm，8mm 目标取整）；原理图网络尚未导入。
 - 硬件说明见 [hardware/README.md](hardware/README.md)。当前原理图仍在开发中，未冻结；每次完成一页会运行 `sch gate --strict` 并更新 CHANGELOG。
 
+## 控制固件与主机工具（首个里程碑）
+
+- **RP2040 固件骨架**：[firmware/README.md](firmware/README.md)。Pico SDK 2.3.1 工程可构建 `firmware.elf` / `firmware.uf2`；与主机测试共用同一份 UDB-CTL JSONL 核心（`udb_core.c`）和 63 项 `unittest`。当前实现 `info`、目标/外供电源控制、`measure.read`、GPIO 与遥测的核心状态机和安全互锁；真实电源级、INA226/228、MCP23017、仪表与 CMSIS-DAP 仍为占位/未实现。
+- **主机 `udbctl`**：[software/udbctl/README.md](software/udbctl/README.md)。Python 包 + CLI、JSONL 客户端/串口传输、内置设备模拟器、CSV 遥测记录和 YAML 配方运行器；180 项 `unittest` 通过。当前为宿主机/模拟器验证，未在 UDB-1 硬件上运行。
+- **已知边界**：两个里程碑独立完成，协议细节仍有少量不兼容（例如 `measure.read` 的采样数定义、遥测 `input` 字段、cycle 默认时间和部分错误响应形状）。在上板或串口联调前需统一；详见各自 README 的互操作说明。
+
 ## 仓库结构
 
 ```text
@@ -67,6 +73,9 @@
 ├── CHANGELOG.md            # v0.1 → v0.9.2 版本记录
 ├── FILES.md                # 完整文件索引（当前/历史/源码/图）
 ├── NOTICE.md               # 第三方资料、商标与使用边界
+├── hardware/               # EasyEDA Pro 工程 UDB-1（8 页原理图 + PCB1）
+├── firmware/               # RP2040 固件（Pico SDK）+ 宿主测试核心 / mock HAL
+├── software/udbctl/        # 主机 CLI、串口/JSONL 客户端、模拟器、YAML 配方
 ├── docs/                   # 报告源 HTML、BOM/图生成脚本、构建说明
 │   ├── report_v0.9.html
 │   ├── mechanical_v0.9.2.html
@@ -97,12 +106,33 @@ python3 docs/gen_figures_v092.py
 
 PDF 由 HTML 用 Microsoft Edge headless 打印 A4，再用 PyMuPDF 加页眉/页脚/书签/metadata；详细命令与第 01–08 节书签结构见 [docs/BUILD.md](docs/BUILD.md)。依赖 Python 3 + PyMuPDF + openpyxl；在 macOS 上已验证。
 
+固件与主机工具：
+
+```bash
+# 固件宿主测试（63 项，无需 Pico SDK）
+make -C firmware test
+
+# RP2040 构建（需要 Pico SDK 2.3.1 + 带 newlib 的 Arm GNU Toolchain）
+make -C firmware firmware \
+    PICO_SDK_PATH=/Users/yp/pico-sdk \
+    PICO_TOOLCHAIN_PATH=/Users/yp/tools/arm-gcc-expanded/Payload
+# → firmware/build/firmware.elf, firmware/build/firmware.uf2
+
+# 主机 udbctl 测试（180 项）与模拟器演示
+cd software/udbctl && python3 -m unittest discover -s tests
+python3 -m udbctl demo
+```
+
+本机 Homebrew `arm-none-eabi-gcc` 缺少 newlib，无法链接；须使用完整 Arm GNU Toolchain。细节与当前模拟/真实范围见 [firmware/README.md](firmware/README.md)。
+
 ## 路线图
 
+0. **已完成**：工程与机械基础、UI 原理图页、固件/主机首个可测试里程碑。
 1. **器件冻结**：2.0″ TFT（带 4 安装孔）/ 30W 模块 / 5V/8A / TPS22975 / ADM3491 / TXU + TCA39306 / 内部模式开关。
-2. **原理图与网表**：输入/隔离电源、目标供电、外供 0–30V/5A、1.2V 电平转换、RS485/RS422、2.0″ TFT/背光；按 [docs/BUILD.md](docs/BUILD.md) 与现有基线更新。
+2. **原理图与网表**：继续完成 POWER_INPUT、TARGET_POWER、EXT_POWER、USB_ISOLATION、USB_HUB_BRIDGE、SERIAL、TARGET_IO；逐页自检并消除跨页告警。
 3. **PCB / 结构**：按 v0.9.2 机械接口布线/装配；验证 RP2040 引脚预算、屏下器件 ≤8mm、顶面 <32mm。
-4. **EVT**：30W/5V/8A 热、目标 2A 连续/3A 限流、5A 外供、1.2V TXU 时序、全双工/半双工、显示/UI、4×M3 外壳装配。
+4. **固件/主机联调**：统一 UDB-CTL 响应/默认值，补 INA226/228、MCP23017、电源级、显示/按键、CMSIS-DAP 等真实 HAL 驱动。
+5. **EVT**：30W/5V/8A 热、目标 2A 连续/3A 限流、5A 外供、1.2V TXU 时序、全双工/半双工、显示/UI、4×M3 外壳装配。
 
 ## 版本与许可
 

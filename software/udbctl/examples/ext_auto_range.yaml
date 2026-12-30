@@ -1,0 +1,20 @@
+# External-supply auto-range recipe. Requires SOURCE=EXT.
+#
+# On the built-in simulator (fresh source=ext):
+#   udbctl --sim-fresh --sim-source ext sequence run examples/ext_auto_range.yaml
+#
+# The default simulated ext load is 85 mA (> 30 mA), so the auto range stays
+# in the high range; use `udbctl sim set --ext-load-ma 15` (after switching
+# SOURCE to ext) to watch the 100 ms high->low transition instead.
+name: ext_auto_range
+description: Auto-range telemetry and measurement on the external supply path
+on_error: safe_off
+steps:
+  - power_ext: {state: off}
+  - power_ext: {state: on, range: auto}
+  - wait: {ms: 50}
+  - telemetry: {channels: [ext], interval_ms: 50, duration_ms: 500, file: ext_auto_range.csv}
+  - measure: {channel: ext, duration_ms: 300, interval_ms: 50}
+  - assert: {source: ext, ext_on: true, ext_range: high, ext_range_mode: auto}
+  - assert: {source: ext, ext_on: true, channel: ext, current_between_ma: [1, 5000]}
+  - power_ext: {state: off}

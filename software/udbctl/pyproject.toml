@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "udbctl"
+version = "0.1.0"
+description = "Host CLI, JSONL client, YAML recipe runner and built-in simulator for the Full-Featured Debug Console (UDB-1)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Full-Featured Debug Console contributors" }]
+keywords = ["udb-1", "udb-ctl", "jsonl", "debug-console", "test-automation", "simulator"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Embedded Systems",
+]
+dependencies = ["PyYAML>=5.1"]
+
+[project.optional-dependencies]
+serial = ["pyserial>=3.5"]
+
+[project.scripts]
+udbctl = "udbctl.cli:main"
+
+[tool.setuptools]
+packages = ["udbctl"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+udbctl = ["recipes/*.yaml"]

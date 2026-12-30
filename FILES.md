@@ -19,6 +19,10 @@
 
 | 内容 | 文件 |
 |---|---|
+| EasyEDA Pro 工程 | [hardware/UDB-1/UDB-1.eprj3](hardware/UDB-1/UDB-1.eprj3) |
+| 硬件开发说明 | [hardware/README.md](hardware/README.md) |
+| RP2040 固件与宿主测试 | [firmware/](firmware/) · [README](firmware/README.md) |
+| 主机 CLI / 模拟器 | [software/udbctl/](software/udbctl/) · [README](software/udbctl/README.md) |
 | v0.9 报告源 | [docs/report_v0.9.html](docs/report_v0.9.html) |
 | v0.9.2 机械接口源 | [docs/mechanical_v0.9.2.html](docs/mechanical_v0.9.2.html) |
 | 样式 | [docs/report.css](docs/report.css) |
@@ -56,6 +60,18 @@
 - 调研笔记：[research/system.md](research/system.md)、[research/probe.md](research/probe.md)、[research/serial.md](research/serial.md)。
 - 第三方 datasheet / 应用笔记随仓库归档在 `research/refs/`：ISOUSB211、TI SDAA460 应用笔记、Microchip USB2517；来源链接见 [research/refs/README.md](research/refs/README.md)。版权属于各自厂商，仅供内部参考。
 - 第三方名称/商标与再分发限制见 [NOTICE.md](NOTICE.md)。
+
+## 固件与软件（2026-12-31 首个里程碑）
+
+| 内容 | 位置 | 自检 |
+|---|---|---|
+| 固件公共核心 / JSON / HAL 接口 | [firmware/src/](firmware/src/) | 与宿主测试共用同一份 `udb_core.c`、`udb_json.c` |
+| RP2040 HAL / USB-CDC 入口 | [firmware/src/hal_pico.c](firmware/src/hal_pico.c)、[firmware/src/main.c](firmware/src/main.c) | `firmware/build/firmware.elf`、`firmware.uf2`（未上板） |
+| 宿主 mock HAL / 测试 | [firmware/host/](firmware/host/)、[firmware/tests/](firmware/tests/) | 63 tests OK |
+| 主机 CLI / 客户端 / 服务器 | [software/udbctl/udbctl/](software/udbctl/udbctl/) | 180 tests OK；`python3 -m udbctl demo` 15 步通过 |
+| 示例配方 | [software/udbctl/examples/](software/udbctl/examples/) | `sequence validate` / 模拟器运行 |
+
+> 尚未在 UDB-1 硬件上验证；模拟器与固件的协议细节差异见各自 README 的“已知限制 / 互操作说明”。
 
 ## 命名约定
 
