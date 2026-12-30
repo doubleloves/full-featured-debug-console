@@ -1,0 +1,8 @@
+.DS_Store
+*.raw.pdf
+__pycache__/
+*.pyc
+.venv/
+
+# Third-party vendor datasheets are kept locally only; do not redistribute.
+research/refs/*.pdf

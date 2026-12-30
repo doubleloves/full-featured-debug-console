@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>UDB-1 通用多协议调试板 修正基线 v0.7</title>
+<link rel="stylesheet" href="report.css">
+<style>
+  .pin td:first-child{text-align:center;white-space:nowrap;font-weight:600;color:var(--navy);}
+  .split thead th{position:sticky;top:0;}
+</style>
+</head>
+<body>
+<section class="cover">
+  <div class="cover-top">
+    <div class="eyebrow">Correction Baseline · v0.7 · Input Priority + Isolated Telemetry</div>
+    <h1>UDB-1<br>通用多协议调试板</h1>
+    <div class="en">CORRECTION BASELINE · v0.7</div>
+    <p class="sub">LTC4359 ×2 理想二极管 + LM339 比较器 + 背靠背 N-MOS<br>ISO1540 / ISO7741 隔离遥测 · ISOUSB211 上游 5V · 160×110mm</p>
+    <div class="meta">
+      <span class="tag">修正基线 v0.7</span>
+      <span class="tag">2026-12-30</span>
+      <span class="tag">修复 3 个阻断项</span>
+      <span class="tag">输入遥测保留</span>
+    </div>
+  </div>
+  <div class="cover-body">
+    <div class="spec-grid">
+      <div class="spec"><div class="k">DATA 优先</div><div class="v">≥8.5V 用 DATA；5V 时自动让位</div><div class="d">LTC4359 理想二极管 + LM339 比较器；无 256ms 掉电窗口</div></div>
+      <div class="spec"><div class="k">隔离遥测</div><div class="v">ISO1540 + ISO7741 保留</div><div class="d">U33 INA226 与 C1–C4 经隔离进入 RP2040；不破坏隔离边界</div></div>
+      <div class="spec"><div class="k">ISOUSB211</div><div class="v">上游 VBUS1 改 5V 母线</div><div class="d">严禁接 J1 的 15V；下游侧仍为隔离 5V</div></div>
+      <div class="spec"><div class="k">160×110mm</div><div class="v">尺寸/封装策略不变</div><div class="d">LTC4359 MSOP/SO、LM339 SOIC、ISO1540/7741 均为大封装</div></div>
+    </div>
+    <div class="recommend">
+      <div class="h">v0.7 修正：用两只 LTC4359 + 比较器替代 LTC4417 三窗口；加隔离遥测；ISOUSB211 上游接 5V</div>
+      <p>按你的选择：<strong>允许 DATA 只有 5V 时自动切到 PD POWER</strong>，并<strong>保留输入源遥测</strong>。v0.7 替换 v0.6 的输入电源路径、输入遥测和 ISOUSB211 上游供电，并修正 v0.6 复盘中指出的自动量程、DFP 放电与 5V 输入限流问题；尺寸、封装、Hub/SWD/JTAG/RS232/RS485 等其余设计不变。</p>
+    </div>
+  </div>
+</section>
+
+<section class="chapter">
+  <h2><span class="num">01</span>修正决定与问题闭环</h2>
+  <p class="lead">v0.7 针对 v0.6 复盘中的 3 个阻断项和若干中风险做修正。新增器件均优先选择可手工焊接的 SOIC/MSOP/SO-8/DPAK 封装，不改变 160×110mm 与主 IC 大封装策略。</p>
+  <table class="compact split">
+    <thead><tr><th style="width:5%">#</th><th style="width:22%">v0.6 问题</th><th>v0.7 修正</th></tr></thead>
+    <tbody>
+    <tr><td>1</td><td><strong>LTC4417 三窗口在 DATA 5→15V 时掉电</strong></td><td>取消 LTC4417；改用 <strong>LTC4359 ×2（MSOP-8/SO-8）</strong>：DATA 路为常开理想二极管，PD POWER 路为背靠背 N-MOS 受控理想二极管；<strong>LM339 比较器 + 74LVC1G08 AND</strong> 控制 PD 路使能。没有 256ms 有效判定窗口。</td></tr>
+    <tr><td>2</td><td><strong>U33/比较器跨隔离边界</strong></td><td>U33 INA226 放在公共输入 5–15V 处，<strong>ISO1540</strong> 隔离 I²C 到 RP2040；比较器 C1–C4 经 <strong>ISO7741</strong> 到 RP2040 GPIO；新增主机侧 3.3V LDO。</td></tr>
+    <tr><td>3</td><td><strong>ISOUSB211 上游 VBUS1 会见到 15V</strong></td><td>ISOUSB211 上游 <strong>VBUS1/VCC1 改由 5V 母线供电</strong>（4.25–5.5V），下游由隔离 5V 供电；禁止直接接 J1 VBUS。</td></tr>
+    <tr><td>4</td><td>自动量程旁路/低量程保险</td><td>明确 N-MOS 体二极管方向（漏极 IN+、源极 OUT+；或背靠背）；外供使能<strong>先高量程</strong>，&lt;20mA 延时后再切低量程，避免上电涌流熔断 50mA 保险。</td></tr>
+    <tr><td>5</td><td>DFP VBUS 放电 / GL852G 配置</td><td>每口加 1kΩ 泄放（或 QOD 开关）；确认 TPS2553 EN/FAULT 与 GL852G OVC/PWRON 连接；内部 FT4232H/RP2040 端口按 non-removable 配置（EEPROM/straps）。</td></tr>
+    <tr><td>6</td><td>5V 输入电流能力 / 数据优先</td><td>U33 遥测经隔离后可用；固件按输入功率限制目标/DFP；LM5176 输出限流与软启；DATA 5V 时允许 PD POWER 接管。</td></tr>
+    </tbody>
+  </table>
+  <p class="small">v0.7 不再改变已确认的：4×USB-C 全 C、GL852G 4 口 Hub、FT4232H 通道分配、RP2040 Stamp、主 IC 封装策略、160×110mm、目标 1A/2A、15W 隔离、自动量程、OLED/按键/蜂鸣器。</p>
+</section>
+
+<section>
+  <h2><span class="num">02</span>新输入优先架构：LTC4359 + 比较器</h2>
+  <div class="figure">
+    <img src="../out/figures/fig7a_input_power_isolated.png" alt="UDB-1 v0.7 双 C 输入优先与隔离遥测">
+    <div class="caption"><b>图 7A　v0.7 双 C 输入、LTC4359 理想二极管 + 比较器优先、隔离遥测。</b>DATA 路常开，PD POWER 路背靠背受控；LTC4417 与 256ms 窗口已取消。</div>
+  </div>
+  <ul>
+    <li><strong>J1 DATA+PD / J2 PD POWER：</strong>两路 CC 仍接 CH224K；J1 D+/D− 去 GL852G。<strong>VBUS 分别进 LTC4359 的理想二极管路径</strong>，不再进 LTC4417 的 V1/V3 双窗口。</li>
+    <li><strong>DATA 路径：</strong>LTC4359 #1 + 单 N-MOS 理想二极管，SHDN 接 IN（常开）。输入 5–20V，反向阻断；不参与优先级关断。</li>
+    <li><strong>PD POWER 路径：</strong>LTC4359 #2 + <strong>背靠背 N-MOS</strong>，SHDN 由比较器使能控制。SHDN 低时正向/反向都阻断；上电默认使能（LTC4359 SHDN 内部上拉），确保 PD 输入可启动，主机 3.3V 建立后再由比较器接管。</li>
+    <li><strong>比较器：</strong>LM339（SOIC-14）四路：C1 DATA&lt;8.5V、C2 PD&gt;4.5V、C3 DATA&gt;4.5V、C4 PD&gt;8.5V；C1&amp;C2 经 74LVC1G08 使能 PD 路径。阈值与迟滞由 3.3V 基准/分压网络设定（EVT 调）。</li>
+    <li><strong>结果：</strong>DATA≥8.5V → 关断 PD 路径，用 DATA；DATA&lt;8.5V 且 PD POWER&gt;4.5V → 使能 PD POWER；PD POWER 不在位而 DATA 在 4.5–8.5V → 用 DATA 5V；都不在 → OFF。没有 LTC4417 的 256ms 有效判定，切换在微秒级完成。</li>
+    <li><strong>公共输出：</strong>两路理想二极管在 5–15V 公共节点 OR；U33 INA226（10mΩ）测总输入；LM5176 5V/4A 升降压保持；15W 隔离与所有后级不变。</li>
+  </ul>
+  <div class="two-col">
+    <div class="callout info" style="margin-top:0">
+      <div class="h">DATA 优先；5V 时让位</div>
+      <p>DATA 协商到高电压（≥9V PD）时，DATA 路供电；DATA 只有 5V 且 PD POWER 在位时，由 PD POWER 供电；PD POWER 不在位时，DATA 5V 兜底。双 5V 同时在位时两路可能同时导通，属于同一 5V 轨，不影响后级。</p>
+    </div>
+    <div class="callout warn" style="margin-top:0">
+      <div class="h">LTC4359 本身不限流 / 5V 输入限流</div>
+      <p>LTC4359 只做理想二极管/负载开关；输入 PTC/TVS 和 LM5176 的限流/软启负责保护。PC 的 5V/500mA 口仍可能被拉垮，需用隔离后的 U33 遥测在固件中降载；LM5176 输出限流按 EVT 设定。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">03</span>隔离遥测与 ISOUSB211 上游供电</h2>
+  <h3><span class="num">3.1</span>保留输入遥测的隔离方案</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:22%">对象</th><th style="width:30%">主机侧（非隔离，5V/3.3V）</th><th>隔离侧（3.3V）</th></tr></thead>
+    <tbody>
+    <tr><td class="k">输入 V/I/P</td><td>U33 INA226（0x41）在 LTC4359 公共输出、LM5176 输入之间</td><td>U33 I²C 经 <strong>ISO1540</strong> 接 RP2040 I2C0；U33 及 ISO 侧1由主机 3.3V 供电</td></tr>
+    <tr><td class="k">当前输入源</td><td>LM339 C1–C4（3.3V）</td><td>C1–C4 经 <strong>ISO7741</strong> 到 RP2040 GPIO；固件按真值表算 active</td></tr>
+    <tr><td class="k">主机 3.3V</td><td>新增一颗 3.3V LDO（由 LM5176 的 5V 母线供电）</td><td>隔离侧 3.3V 仍由隔离 5V 的 3.3V/2A 提供</td></tr>
+    </tbody>
+  </table>
+  <p class="small">U33、LM339、ISO1540/ISO7741 的侧1、主机 LDO 均在主机侧；ISO1540/ISO7741 跨隔离带布置。主机 3.3V 只给这些监测/隔离器件，不进入目标侧。ISO1540/ISO7741 的爬电/间隙与 ISOUSB211 同等级；布局可靠近隔离带。输入源状态真值：DATA≥8.5V→data_hv；否则 PD POWER&gt;4.5V→pd_power；否则 DATA&gt;4.5V→data_5v；否则 none。</p>
+
+  <h3><span class="num">3.2</span>ISOUSB211 上游 5V 供电（强制修正）</h3>
+  <ul>
+    <li>ISOUSB211 的 VBUS1 工作范围 4.25–5.5V；<strong>严禁</strong>将 J1 的 5–15V PD VBUS 直接连到 VBUS1。</li>
+    <li>上游侧 <strong>VBUS1 和 VCC1 接 LM5176 输出 5V 母线</strong>（加磁珠/TVS/去耦）；V3P3V1、V1P8V1 按数据手册接旁路电容；下游侧 VBUS2 接隔离 5V，按隔离侧供电方案。</li>
+    <li>注意：当只有 J2 PD POWER 且 J1 未插时，上游侧仍可能被 5V 母线供电（自供电）；需要实测主机接入/断开枚举。若出现连接检测问题，再增加仅由 J1 VBUS 派生的 5V 负载开关/小降压。</li>
+  </ul>
+  <p class="small">此前 v0.5/v0.6 的“PD 输入 INA”与“VALID 读取”均未做隔离；v0.7 通过 ISO1540+ISO7741 补齐。这是 v0.7 必须按图实现的强制项，不再保留“直接读主机侧 I²C/GPIO”的旧画法。</p>
+</section>
+
+<section>
+  <h2><span class="num">04</span>其余修正与工程边界</h2>
+  <h3><span class="num">4.1</span>自动量程：旁路方向、上电与失效</h3>
+  <ul>
+    <li><strong>旁路 N-MOS 方向：</strong>1Ω+50mA 保险低量程支路与旁路 N-MOS 并联；N-MOS <strong>漏极接 IN+、源极接 OUT+</strong>（体二极管对正常电流反向），或使用背靠背 N-MOS，避免关断时体二极管正向旁路。栅极驱动参考源极 OUT+，比较器/驱动器靠近 1Ω。</li>
+    <li><strong>上电默认：</strong>外部供电使能/循环时先进入<strong>高量程</strong>（旁路导通），待电流稳定 &lt;20mA 持续约 100ms 后再切低量程；这样被测板输入电容的浪涌不会先熔断 50mA 低量程保险。强制高量程/自动恢复逻辑相应调整。</li>
+    <li><strong>失效测试：</strong>旁路开路/短路、低→高/高→低、50mA/3A 保险、1Ω 脉冲功率与热；比较器阈值与迟滞 EVT 调。</li>
+  </ul>
+
+  <h3><span class="num">4.2</span>DFP 放电、Hub 配置与 5V 输入限流</h3>
+  <ul>
+    <li><strong>隔离 USB-C DFP：</strong>每口在 TPS2553 输出加 <strong>1kΩ 泄放</strong>（约 5mA）或采用带 QOD 的负载开关，保证拔出/关断后 VBUS 在 USB-C 规范时间内下降；TPS2553 的 EN/FAULT 极性与默认状态按数据手册确认。</li>
+    <li><strong>GL852G：</strong>SSOP-28 仅 gang 电源管理；确认 PWRON/OVC 与 TPS2553 FAULT 的连接/屏蔽方式，内部 FT4232H/RP2040 端口按 non-removable 配置（24C02/SMBus/straps 之一），避免主机把它们当可移除端口；12MHz 晶振、5V_ISO 输入、内置 LDO 去耦按手册。</li>
+    <li><strong>5V 输入电流：</strong>LM5176 设软启与输出限流；固件用隔离后的 U33 遥测按输入功率限制目标与 2× 隔离 USB-C；5V-only PC 口（500/900mA）不能按满载 13W 运行，需在 UI/CLI 提示并降载。15V PD 输入时按 15W 隔离上限管理。</li>
+    <li><strong>ISOUSB211 上游检测：</strong>VBUS1/VCC1 接 5V 母线，需实测 J1-only、J2-only、双口接入与热插拔枚举；若自供电导致 J1 连接检测异常，再增加 J1 派生的 5V 小电源/负载开关。</li>
+  </ul>
+
+  <h3><span class="num">4.3</span>不变项与 160×110mm 复核</h3>
+  <p>160×110mm 尺寸、GL852G SSOP-28、FT4232H LQFP-64、RP2040 Stamp、MCP23017 SOIC-28、TTL UART 1×8、SWD 4-pin 1×4、4mm 香蕉 10mm 间距、目标 1A/2A、15W 隔离、自动量程、OLED/按键/蜂鸣器与所有目标接口引脚不变。v0.7 在主机侧增加 2× LTC4359、LM339、ISO1540、ISO7741、主机 3.3V LDO 及少量 N-MOS/阻容；主机侧 45×110mm 需重新核对布局，160×110mm 仍优先保留，若主机侧放不下再评估 165×110mm。</p>
+  <p class="small">仍有小封装/细间距例外：INA226/INA228（VSSOP-10）、TPS25947（QFN）、USB-C/1.27mm 连接器；ISO1540/ISO7741/LTC4359/LM339 均为可手工拖焊的 SOIC/MSOP/SO-8。CH224K 封装/15V 协商/5V 回退、RP2040 Stamp 版本与 USB 引脚、GL852G 默认配置仍需样片确认。</p>
+</section>
+
+<section>
+  <h2><span class="num">05</span>BOM 变化与成本</h2>
+  <p>随附 <strong>UDB-1_关键BOM_v0.7.xlsx / .csv</strong>（28 行）替换 v0.6 对应条目；下表为相对 v0.6 的主要变化。</p>
+  <table class="compact split">
+    <thead><tr><th style="width:26%">项目</th><th style="width:28%">v0.6</th><th>v0.7</th></tr></thead>
+    <tbody>
+    <tr><td class="k">输入优先/理想二极管</td><td>LTC4417 SSOP-24 + 3× P-MOS</td><td><strong>LTC4359 ×2</strong>（MSOP-8/SO-8）+ <strong>3× N-MOS</strong>（DATA 单管 / PD POWER 背靠背）+ <strong>LM339</strong>（SOIC-14）+ <strong>SN74LVC1G08</strong></td></tr>
+    <tr><td class="k">隔离遥测</td><td>无（U33/VALID 直接跨域）</td><td><strong>ISO1540 + ISO7741 + 主机侧 3.3V LDO</strong>；U33 在 LTC4359 公共输出</td></tr>
+    <tr><td class="k">输入监测</td><td>U33 接 LTC4417 输出，直连 I²C</td><td>U33 保留；I²C 经 ISO1540；比较器 C1–C4 经 ISO7741</td></tr>
+    <tr><td class="k">ISOUSB211 上游</td><td>文档未明确（风险）</td><td>VBUS1/VCC1 接 5V 母线；不接 J1 15V</td></tr>
+    <tr><td class="k">自动量程/DFP</td><td>旁路方向/启动/泄放未细化</td><td>旁路方向明确；先高量程后切低；DFP 1kΩ 泄放；Hub OVC/non-removable 核对</td></tr>
+    </tbody>
+  </table>
+  <div class="mini-kpi" style="break-inside:avoid">
+    <div class="box"><b>≈US$195–290</b><span>v0.7 关键 BOM / 套（1–10 套，±30–40%；不含 PCB/贴装/外壳/线缆/认证）</span></div>
+    <div class="box"><b>≈US$140–215</b><span>100 套量级估算（需实时询价）</span></div>
+    <div class="box"><b>+US$10–15</b><span>相对 v0.6：LTC4359×2、LM339、ISO1540/ISO7741、主机 LDO，扣除 LTC4417/3×P-MOS</span></div>
+    <div class="box"><b>板面积</b><span>160×110mm 不变；主机侧增加隔离/比较器，布局需复核</span></div>
+  </div>
+  <p class="small">价格为 2026-12-30 量级；LTC4359/LM339/ISO1540/ISO7741/主机 LDO/CH224K/RP2040 Stamp/GL852G 需实时询价；板面积与贴装成本另计。</p>
+</section>
+
+<section>
+  <h2><span class="num">06</span>协议与验证</h2>
+  <p>v0.5/v0.6 的 JSONL 帧格式、命令集与 YAML 不变。v0.7 只调整 <code class="inline">input</code> 的来源阈值与实现方式：RP2040 不再直接读主机侧，而是经 ISO1540 读 U33、经 ISO7741 读 C1–C4；<code class="inline">input.active</code> 逻辑更新为：DATA≥8.5V→data_hv；否则 PD POWER&gt;4.5V→pd_power；否则 DATA&gt;4.5V→data_5v；否则 none。</p>
+  <pre class="code">→ {"id":1,"cmd":"info"}
+← {"id":1,"ok":true,"result":{"input":{"active":"data_hv","mv":15020,
+    "ma":620,"mw":9312,"valid":["data_hv","pd_power","data_5v"]}}}
+→ {"id":2,"cmd":"measure.read","args":{"channel":"input","duration_ms":1000}}
+← {"id":2,"ok":true,"result":{"active":"data_hv","avg_mv":15018,"avg_ma":618,
+    "max_ma":720}}
+← {"event":"input.state","ts_ms":123456,"data":{"active":"pd_power"}}</pre>
+  <p class="small">示例为排版换行；实际每帧一行。CLI 仍为 <code class="inline">udbctl info</code>、<code class="inline">udbctl measure --channel input --duration 2s --csv input.csv</code>；<code class="inline">pd</code> 作为 input 的别名保留。其余 <code class="inline">power.* / boot / reset / gpio / spi / i2c / trigger / macro</code> 不变。</p>
+
+  <h3><span class="num">6.1</span>v0.7 必测项</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:5%">#</th><th style="width:26%">验证</th><th>通过标准</th></tr></thead>
+    <tbody>
+    <tr><td>1</td><td>DATA-only PD 5V→15V</td><td>J1 单独接入；5V 起步、协商 15V 全程不掉电；LTC4359 DATA 路持续有效；无 LTC4417 256ms 中断</td></tr>
+    <tr><td>2</td><td>双源切换</td><td>DATA 15V + PD POWER 15V → DATA；DATA 5V + PD POWER 15V → PD POWER；DATA 5V 无 PD → DATA 5V；PD POWER 只有 5V → 可作为兜底；切换不重启</td></tr>
+    <tr><td>3</td><td>隔离边界</td><td>主机侧 U33/C1–C4 与隔离侧 RP2040 间只通过 ISO1540/ISO7741；隔离耐压/爬电；I²C 通信与遥测正常</td></tr>
+    <tr><td>4</td><td>ISOUSB211 上游</td><td>J1-only（5V/15V）、J2-only、双口、热插拔枚举；上游 VBUS1 不超过 5.5V</td></tr>
+    <tr><td>5</td><td>自动量程</td><td>先高量程启动；大电容负载不熔断 50mA；低→高/高→低；旁路开路/短路；强制高量程</td></tr>
+    <tr><td>6</td><td>DFP/Hub</td><td>1kΩ 泄放后 VBUS 下降；TPS2553 FAULT/EN 与 GL852G OVC 无冲突；内部端口 non-removable；4 口枚举</td></tr>
+    <tr><td>7</td><td>5V 限流/热</td><td>5V-only 输入降载；LM5176 5V/15V 输入；13W 满载温升；目标 1A/2A；15W 隔离</td></tr>
+    <tr><td>8</td><td>手工焊/结构</td><td>LTC4359/MSOP、LM339/ISO1540/ISO7741 SOIC、0603/0805；160×110mm 主机侧布局与连接器高度</td></tr>
+    </tbody>
+  </table>
+  <p class="small">v0.7 关闭了复盘中的 3 个阻断项；仍未关闭的工程项：CH224K 的 PD3.0/15V 协商/5V 回退与封装、RP2040 Stamp 版本/USB 引脚、GL852G 默认配置与 OVC/非可移除设置、LM5176 输出限流与热、主机侧 160×110mm 布局、ISOUSB211 自供电检测。下一步按 v0.7 更新主机输入/遥测页，其余页沿用 v0.6；EVT 重点验证第 1–2 项（双源切换）与第 3 项（隔离）。</p>
+</section>
+
+<section>
+  <h2><span class="num">A</span>参考资料、文件索引与版本记录</h2>
+  <ol class="refs">
+    <li>Analog Devices, <em>LTC4359 Ideal Diode Controller with Reverse Input Protection</em>（4–80V；MSOP-8/SO-8；SHDN；背靠背 N-MOS 负载开关）：<a href="https://www.analog.com/en/products/ltc4359.html">https://www.analog.com/en/products/ltc4359.html</a>；<a href="https://www.analog.com/media/en/technical-documentation/data-sheets/ltc4359.pdf">LTC4359 DS</a></li>
+    <li>TI, <em>LM339 Quad Differential Comparator</em>（SOIC-14）与 <em>SN74LVC1G08</em>（SOT-23-5）；<em>ISO1540</em>（隔离 I²C）与 <em>ISO7741</em>（四通道数字隔离器）。具体封装/替代料按实时供货核对。</li>
+    <li>TI, <em>ISOUSB211</em>：VBUS1/VBUS2 4.25–5.5V；上游 VBUS1/VCC1 由 5V 母线供电的强制修正见 v0.7；<a href="https://www.ti.com/product/ISOUSB211">https://www.ti.com/product/ISOUSB211</a></li>
+    <li>v0.6 修订基线：主 IC 封装、160×110mm、GL852G、FT4232H LQFP-64、RP2040 Stamp、连接器与其余引脚；<a href="../out/UDB-1_修订基线_v0.6.pdf">UDB-1_修订基线_v0.6.pdf</a>。</li>
+    <li>v0.5 详细设计基线：未变化的 JTAG/SWD/TTL UART/RS232/RS485/目标控制/扩展口/TRIG/目标/外供电源引脚与命令集；<a href="../out/UDB-1_详细设计基线_v0.5.pdf">UDB-1_详细设计基线_v0.5.pdf</a>。</li>
+  </ol>
+  <div class="divider"></div>
+  <p class="small"><strong>文件索引：</strong>v0.7 PDF（本文件）；图 <code>out/figures/fig7a_input_power_isolated.png</code>；BOM <code>out/UDB-1_关键BOM_v0.7.xlsx</code> / CSV；源 <code>docs/report_v0.7.html</code>、<code>docs/gen_figures_v07.py</code>、<code>docs/gen_bom_v07.py</code>；v0.6 图/布局仍适用（160×110mm 不变）。</p>
+  <p class="tiny">版本记录：v0.7（2026-12-30）— 修正 v0.6 复盘阻断项：LTC4417 → LTC4359×2 + LM339 + 背靠背 N-MOS；输入遥测加 ISO1540/ISO7741 + 主机 3.3V LDO；ISOUSB211 上游 VBUS1 改 5V；自动量程旁路方向/先高量程启动；DFP 泄放/GL852G 配置；5V 限流说明。v0.6（2026-12-30）— 双 C PD 优先、160×110mm、大封装/Stamp；v0.5—详细设计；v0.4—架构冻结。</p>
+  <p class="tiny">所有器件选型/封装/价格/认证需以数据手册、实时询价和 EVT 实测为准；v0.7 仅覆盖本次修正，其余设计仍以 v0.6/v0.5 为准，冲突处以本文件为准。</p>
+</section>
+
+</body>
+</html>

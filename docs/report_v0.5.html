@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>UDB-1 通用多协议调试板 详细设计基线 v0.5</title>
+<link rel="stylesheet" href="report.css">
+<style>
+  .pin td:first-child{text-align:center;white-space:nowrap;font-weight:600;color:var(--navy);}
+  .pin td:nth-child(2){white-space:nowrap;font-weight:600;}
+  .src{font-size:8.2pt;color:var(--muted);line-height:1.6;}
+  .mono{font-family:"SFMono-Regular",Menlo,Consolas,monospace;font-size:8.6pt;}
+  .nowrap{white-space:nowrap;}
+  .tight td{padding:3.5px 6px;}
+  .split thead th{position:sticky;top:0;}
+</style>
+</head>
+<body>
+
+<!-- ================= COVER ================= -->
+<section class="cover">
+  <div class="cover-top">
+    <div class="eyebrow">Detailed Design Baseline · v0.5 · Architecture Frozen</div>
+    <h1>UDB-1<br>通用多协议调试板</h1>
+    <div class="en">DETAILED DESIGN BASELINE · v0.5</div>
+    <p class="sub">连接器引脚定义 · 控制协议 · 关键 BOM · 150×100mm 布局<br>架构冻结：全 USB-C · 4 口 Hub · 取消 FT232RNL · RP2040 控制通道</p>
+    <div class="meta">
+      <span class="tag">详细设计基线 v0.5</span>
+      <span class="tag">2026-12-30</span>
+      <span class="tag">已确认 · 可进入原理图</span>
+      <span class="tag">无 FPGA / SoC 专项</span>
+    </div>
+  </div>
+
+  <div class="cover-body">
+    <div class="spec-grid">
+      <div class="spec"><div class="k">4× USB-C</div><div class="v">主机 2 + 隔离 2</div><div class="d">DATA + PD 输入；2× 隔离 DFP 5V/500mA；无 USB-A 母座</div></div>
+      <div class="spec"><div class="k">4 口 Hub</div><div class="v">FT4232H + RP2040 + 2×隔离 C</div><div class="d">TUSB2514B 36-VQFN；P1–P4 全部使用；取消 FT232RNL</div></div>
+      <div class="spec"><div class="k">150×100mm</div><div class="v">6 层 · 高度目标 &lt;28mm</div><div class="d">隔离带 ≥8mm；OLED/5 按键/蜂鸣器在顶面；紧凑连接器组合</div></div>
+      <div class="spec"><div class="k">1A / 2A</div><div class="v">目标供电 · 15W 隔离</div><div class="d">1.8/3.3/5V；外供 0–24V 自动量程；PD 15V/3A 输入</div></div>
+    </div>
+
+    <div class="recommend">
+      <div class="h">v0.4 架构冻结；v0.5 把“可做出来”的细节定下来</div>
+      <p>本文件把接口引脚、电平/默认态、主机协议、关键 BOM 和 150×100mm 布局具体化，直接作为原理图与 PCB 的输入。三项确认已锁定：① SPI/I²C/GPIO 走 RP2040 控制 CDC；② 2× 隔离 USB-C 够用；③ 保持 150×100mm、目标 1A/2A、PD 15V/3A、自动量程 30/20mA。</p>
+      <p style="margin-top:6px">仅做内部工程加固：PD→5V 母线由 3A 升到 4A，并增加 PD 输入 INA226 以兑现 PD 电压/电流显示。功能、接口数量与额定值不变。</p>
+    </div>
+
+    <div class="callout info" style="margin-top:4mm">
+      <p><strong>使用范围：</strong>引脚定义、电平/保护规则与协议为本版基线；候选型号以实时询价为准。完整生产 BOM 可在原理图冻结后由 EDA 导出。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 1 BASELINE ================= -->
+<section class="chapter">
+  <h2><span class="num">01</span>冻结基线与 v0.5 工程细化</h2>
+  <p class="lead">v0.4 的“全 USB-C、4 口 Hub、取消 FT232RNL、RP2040 承担 SPI/I²C、目标 150×100mm”已确认，v0.5 不再改变产品决策。以下只做三件事：把接口引脚和电气规则定死、把控制协议写到可实现、把 BOM 与 150×100mm 布局落到可进入原理图的程度。</p>
+
+  <h3><span class="num">1.1</span>本轮确认（已锁定）</h3>
+  <table class="compact">
+    <tr><th style="width:5%">#</th><th style="width:25%">确认项</th><th>锁定结论</th></tr>
+    <tr><td>1</td><td>SPI/I²C/GPIO 改 RP2040</td><td><strong>接受</strong>。SPI/I²C/GPIO 经 RP2040 控制 CDC（<code class="inline">udbctl</code>/Python SDK），不再使用 FTDI MPSSE、pyftdi/LibMPSSE；FT4232H CH B 专用于 SWO/辅助 UART。若后续必须回退，按 v0.4 第 8.3 节两条路径处理。</td></tr>
+    <tr><td>2</td><td>2× 隔离 USB-C</td><td><strong>够用</strong>。保留 2 个隔离下行 USB-C DFP（USB 2.0、5V/500mA、CC Rp 56kΩ）；4 个 Hub 口全部占用，无内部预留口。</td></tr>
+    <tr><td>3</td><td>150×100mm 与默认值</td><td><strong>接受并保持</strong>。150×100mm、6 层；目标 1A 连续/2A 限流；PD 15V/3A 输入；外供自动量程 0–40mA/0–3A、30/20mA 迟滞；OLED/按键/蜂鸣器保留。</td></tr>
+  </table>
+
+  <h3><span class="num">1.2</span>v0.5 工程细化（不改功能 / 接口数量 / 额定值）</h3>
+  <table class="compact">
+    <tr><th style="width:20%">项目</th><th style="width:42%">v0.5 处理</th><th>原因</th></tr>
+    <tr><td class="k">5V 中间母线</td><td>PD 15V/3A → <strong>5V/4A（≥20W）</strong> buck，再接 ORing 与 15W 隔离模块；v0.4 的 5V/3A 为最低值。</td><td>满载 12.5–13W 输出时，隔离模块输入约 2.8–3.0A@5V；3A 母线几乎无余量，4A 更稳。成本约 +US$1–2。</td></tr>
+    <tr><td class="k">PD 输入监测</td><td>新增 <strong>U33 INA226 + 10mΩ 分流</strong>，测 PD 15V 输入电压/电流/功率；地址 0x41。</td><td>兑现 v0.4 已承诺的“PD IN 15.0V 1.25A”显示与自动化状态。成本约 +US$2–3。</td></tr>
+    <tr><td class="k">紧凑连接器</td><td>TTL UART 用 <strong>2×4</strong> 2.54mm，4-pin SWD 用 <strong>2×2</strong> 2.54mm；外部 4mm 香蕉座按约 9mm 紧凑间距；JTAG 仍为标准 20-pin 带框牛角。</td><td>150×100mm 下连接器边密度很紧；该组合给目标侧上/右/下边留下可布线与装配余量。信号定义不变，详见第 8 章。</td></tr>
+    <tr><td class="k">基准域</td><td>JTAG、SWD（10-pin+4-pin 共网）、目标控制各用独立 VTREF；TTL UART0/1、扩展口各自独立 VIO。</td><td>避免同时接不同电压目标时互相灌电；每组接口只在自身连接器内共享参考。</td></tr>
+  </table>
+
+  <div class="two-col">
+    <div class="callout info" style="margin-top:0">
+      <div class="h">读表约定</div>
+      <p>Pin 1 为方形焊盘/丝印三角；2×N 连接器按 1/2、3/4…成对编号。方向以 UDB-1 为参考；VTREF / VIO_EXT 是<strong>输入参考</strong>，不向目标供电。除目标电源端子外，本板不输出 VCC；目标未上电时所有信号默认高阻。</p>
+    </div>
+    <div class="callout warn" style="margin-top:0">
+      <div class="h">不含 / 不支持</div>
+      <p>FPGA/SoC 专项、ETM、高速 JTAG、MIPI、原厂 FPGA 工具链；USB 3.x；板载 LA/CAN/LIN；1.2V/2.5V TTL；全双工 RS485/RS422；USB-A 母座；PD 输出或供电触发；目标持续 2A（2A 为峰值/保护点）。</p>
+    </div>
+  </div>
+
+  <p class="small">后面各章的“候选型号/待确认”均属于原理图阶段的选型工作，不再需要产品层面的新决策。若其中某项工程加固（4A buck / PD INA / 紧凑连接器）与你的结构或采购约束冲突，在原理图冻结前提出即可。</p>
+</section>
+
+<!-- ================= 2 CONNECTORS / USB-C ================= -->
+<section>
+  <h2><span class="num">02</span>连接器总览与 USB-C 定义</h2>
+  <p>目标侧连接器全部为“调试器（probe）侧”视角：JTAG/SWD 用带防呆公座，配标准母-母排线接目标公座；目标为母座时改用公-母转接。TTL UART、目标控制、扩展口、TRIG 为 2.54mm 公排针/牛角，用杜邦线或排线连接。4 个 USB-C 均为 16-pin（USB 2.0 + CC + VBUS）封装，省面积；如改用 24-pin，高速脚全部 NC。</p>
+
+  <h3><span class="num">2.1</span>连接器清单</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:9%">编号</th><th style="width:17%">接口</th><th style="width:28%">连接器（probe 侧）</th><th>用途 / 备注</th></tr></thead>
+    <tbody>
+    <tr><td class="k">J1</td><td>USB-C DATA</td><td>16-pin USB-C 母座（sink）</td><td>PC USB 2.0 + 5V；CC 5.1kΩ Rd；不请求 PD</td></tr>
+    <tr><td class="k">J2</td><td>USB-C PD POWER</td><td>16-pin USB-C 母座（sink）</td><td>纯供电；CC 接 PD sink；优先 15V/3A；D+/D− NC；需 C-to-C 线</td></tr>
+    <tr><td class="k">J3, J4</td><td>隔离 USB-C ×2</td><td>2× 16-pin USB-C 母座（DFP/source）</td><td>USB 2.0；5V/500mA；CC Rp 56kΩ；接原厂探针/LA/USB-CAN；A→C 转接</td></tr>
+    <tr><td class="k">J5</td><td>JTAG</td><td>2×10 2.54mm 带框牛角公座（20-pin ARM JTAG）</td><td>1.65–5.5V；CH A MPSSE；pin 1 方形；不支持 RTCK</td></tr>
+    <tr><td class="k">J6</td><td>SWD 10-pin</td><td>2×5 1.27mm 带框牛角公座（Cortex Debug）</td><td>VTREF/SWDIO/SWCLK/SWO/nRESET；含 SWO</td></tr>
+    <tr><td class="k">J7</td><td>SWD 4-pin</td><td>2×2 2.54mm 公排针/牛角</td><td>紧凑口：VTREF/SWDIO/SWCLK/GND；<strong>无 nRESET、无 SWO</strong>；非标准线序</td></tr>
+    <tr><td class="k">J8, J9</td><td>TTL UART0 / UART1</td><td>2× 2×4 2.54mm 公牛角</td><td>每路 8 信号；GND/TX/RX/RTS/CTS/DTR/DSR/VIO_EXT；VIO 每路独立</td></tr>
+    <tr><td class="k">J10</td><td>RS232</td><td>DB9 公头直角座（DTE）</td><td>全 9 线；TRSF3243E；最高 1Mbps</td></tr>
+    <tr><td class="k">J11</td><td>RS485</td><td>3-pin 5.08mm 插拔端子</td><td>A/B/GND；半双工；自动方向；120Ω 可切</td></tr>
+    <tr><td class="k">J12</td><td>目标控制</td><td>2×6 2.54mm 公排针</td><td>nRESET/BOOT0/BOOT1/nBOOT/PWR_EN/PWR_GOOD/4×GPIO；VTREF</td></tr>
+    <tr><td class="k">J13</td><td>目标电源</td><td>2-pin 5.08mm 插拔端子</td><td>+VOUT / GND；1.8/3.3/5V；1A 连续 / 2A 限流；默认 OFF</td></tr>
+    <tr><td class="k">J14</td><td>扩展口</td><td>2×10 2.54mm 公牛角</td><td>SPI（2×CS）、I²C、4×GPIO、VIO_EXT；RP2040 控制 CDC</td></tr>
+    <tr><td class="k">J15</td><td>TRIG</td><td>1×3 2.54mm 公排针</td><td>TRIG_IN / GND / TRIG_OUT；3.3V；ESD</td></tr>
+    <tr><td class="k">BT1–BT5</td><td>外部供电/测量</td><td>5× 4mm 香蕉座（紧凑间距约 9mm）</td><td>IN+ / IN− / OUT+ / OUT− / GND；0–24V；自动量程</td></tr>
+    <tr><td class="k">DS1 / SW1–5 / BZ1</td><td>本地 UI</td><td>1.3″ OLED 模块；5× 轻触；SMD 蜂鸣器</td><td>顶面；I²C + GPIO；蜂鸣器可静音</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="num">2.2</span>USB-C（16-pin）引脚使用</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:14%">引脚组</th><th style="width:18%">16-pin 编号</th><th style="width:22%">J1 DATA（sink）</th><th style="width:22%">J2 PD POWER（sink）</th><th>J3/J4 隔离 DFP（source）</th></tr></thead>
+    <tbody>
+    <tr><td class="k">VBUS</td><td>A4, A9, B4, B9</td><td>→ 输入保护 / ORing（防倒灌到 PC）</td><td>→ TVS/保护 → PD sink + 5V/4A buck；INA226 测输入</td><td>5V_ISO → TPS2553（500mA）→ 端口 VBUS；100µF 级 bulk</td></tr>
+    <tr><td class="k">GND</td><td>A1, A12, B1, B12</td><td>主机侧地</td><td>主机侧地</td><td>隔离 GND</td></tr>
+    <tr><td class="k">CC1 / CC2</td><td>A5 / B5</td><td>各 5.1kΩ Rd 到 GND</td><td>接 PD sink 控制器 CC 检测/协商</td><td>各 Rp 56kΩ 上拉到 3.3V_AUX，宣告 500mA</td></tr>
+    <tr><td class="k">D+</td><td>A6, B6</td><td>→ TUSB2514B 上行 D+</td><td>NC（不参与数据）</td><td>← Hub 下行 D+</td></tr>
+    <tr><td class="k">D−</td><td>A7, B7</td><td>→ TUSB2514B 上行 D−</td><td>NC（不参与数据）</td><td>← Hub 下行 D−</td></tr>
+    <tr><td class="k">SBU1 / SBU2</td><td>A8 / B8</td><td>NC</td><td>NC</td><td>NC</td></tr>
+    <tr><td class="k">高速对</td><td>16-pin 未引出</td><td>—</td><td>—</td><td>—（24-pin 时 A2/A3/A10/A11/B2/B3/B10/B11 全部 NC）</td></tr>
+    </tbody>
+  </table>
+  <p class="small">16-pin 封装只保留 USB 2.0、CC 与 VBUS/GND；四路 USB-C 均建议 3A 额定 VBUS 触点（J3/J4 实际限流 500mA）。J1 可用 C-to-C 或 A-to-C 线（仅 5V，不 PD）；J2 要协商 PD 15V/3A，必须用 <strong>C-to-C</strong> 线；J3/J4 用 C-to-C 或 C-to-A 转接。DFP 只承诺 500mA/口，原厂探针若需更大电流请外接供电。</p>
+
+  <div class="two-col">
+    <div class="callout warn" style="margin-top:0">
+      <div class="h">供电预算 / 15W 上限</div>
+      <p>板卡电子约 2.5–3.0W；目标 1A@5V 约 5W；2× 隔离 USB-C 满载 5W；合计 12.5–13W。按 15W 隔离模块 88–90% 效率，5V 输入约 2.8–3.0A；v0.5 用 5V/4A buck 留余量。15W 模块仍是总上限：2A 目标峰值叠加 2× 隔离口满载会超过 15W，固件须限制或提示。</p>
+    </div>
+    <div class="callout info" style="margin-top:0">
+      <div class="h">DATA 口能带多少</div>
+      <p>J1 按 5V/3A 设计，但 PC 口可能仅给 5V/500mA 或 900mA。只接 DATA 时须按 PC 实际能力降载；满载（目标 1A + 双隔离口）必须接 J2 PD 15V/3A。PD 输入由 INA226 监测，可在 CLI/OLED 查看实际协商与功率。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 3 DEBUG PINOUT ================= -->
+<section>
+  <h2><span class="num">03</span>调试接口引脚定义</h2>
+  <p>JTAG、SWD、TTL UART、RS232、RS485 均为隔离目标侧接口。除 RS232/RS485 外，所有信号的电平由对应 VTREF 或 VIO 参考决定；目标未上电 / 参考丢失时保持高阻。下表方向均以 UDB-1 为参考。</p>
+
+  <h3><span class="num">3.1</span>JTAG：20-pin 2.54mm ARM 标准</h3>
+  <table class="compact pin split tight">
+    <thead><tr><th style="width:7%">Pin</th><th style="width:14%">信号</th><th style="width:16%">方向（UDB-1）</th><th>说明</th></tr></thead>
+    <tbody>
+    <tr><td>1</td><td>VTREF</td><td>输入</td><td>目标 VDD 参考，1.65–5.5V；<strong>直连、不串电阻</strong>；同时给电平转换器 VCCB；ADC 采样走独立高阻分压</td></tr>
+    <tr><td>2</td><td>NC</td><td>—</td><td>保留；本板不接</td></tr>
+    <tr><td>3</td><td>nTRST</td><td>输出（开漏）</td><td>LVC1G07 开漏 + 10kΩ 上拉到 VTREF；串 33Ω；目标 JTAG 复位</td></tr>
+    <tr><td>4</td><td>GND</td><td>—</td><td>目标侧隔离地</td></tr>
+    <tr><td>5</td><td>TDI</td><td>输出</td><td>33Ω 串阻 + ESD；经 LVC8T245</td></tr>
+    <tr><td>6</td><td>GND</td><td>—</td><td>—</td></tr>
+    <tr><td>7</td><td>TMS</td><td>输出</td><td>33Ω 串阻 + ESD；建议目标侧上拉到 VTREF（本板预留 100kΩ 弱上拉，DNP 可调）</td></tr>
+    <tr><td>8</td><td>GND</td><td>—</td><td>—</td></tr>
+    <tr><td>9</td><td>TCK</td><td>输出</td><td>33Ω 串阻 + ESD；经 LVC8T245</td></tr>
+    <tr><td>10</td><td>GND</td><td>—</td><td>—</td></tr>
+    <tr><td>11</td><td>NC（RTCK）</td><td>—</td><td><strong>不支持 RTCK/自适应时钟</strong>；按 v0.4 范围留空</td></tr>
+    <tr><td>12</td><td>GND</td><td>—</td><td>—</td></tr>
+    <tr><td>13</td><td>TDO</td><td>输入</td><td>33Ω 串阻 + ESD；LVC1T45 到 FT4232H CH A</td></tr>
+    <tr><td>14</td><td>GND</td><td>—</td><td>—</td></tr>
+    <tr><td>15</td><td>nSRST</td><td>输出（开漏）</td><td>LVC1G07 开漏 + 10kΩ 上拉到 VTREF；串 33Ω；可被目标拉低，亦可监测</td></tr>
+    <tr><td>16</td><td>GND</td><td>—</td><td>—</td></tr>
+    <tr><td>17</td><td>NC（DBGRQ）</td><td>—</td><td>保留；本板不接</td></tr>
+    <tr><td>18</td><td>GND</td><td>—</td><td>—</td></tr>
+    <tr><td>19</td><td>NC（5V-Supply）</td><td>—</td><td><strong>不输出 5V</strong>；目标供电只走 J13 或外部供电，避免倒灌</td></tr>
+    <tr><td>20</td><td>GND</td><td>—</td><td>—</td></tr>
+    </tbody>
+  </table>
+  <p class="small">连接器：J5，2×10 2.54mm 带框牛角公座，pin 1 方形；所有偶数脚为 GND。JTAG 电平参考 J5 的 VTREF（独立于 SWD/目标控制）；所有目标侧上拉必须接 VTREF，不能接 3.3V。TMS/SWDIO 等目标端已有上拉的，不应再强上拉。</p>
+
+  <h3><span class="num">3.2</span>SWD：10-pin 1.27mm + 4-pin 2×2 2.54mm</h3>
+  <div class="two-col">
+    <div>
+      <table class="compact pin tight">
+        <tr><th style="width:14%">Pin</th><th style="width:30%">信号</th><th>说明（J6，Cortex Debug）</th></tr>
+        <tr><td>1</td><td>VTREF</td><td>输入参考；1.65–5.5V</td></tr>
+        <tr><td>2</td><td>SWDIO</td><td>双向；33Ω + ESD</td></tr>
+        <tr><td>3</td><td>GND</td><td>—</td></tr>
+        <tr><td>4</td><td>SWCLK</td><td>输出；33Ω + ESD</td></tr>
+        <tr><td>5</td><td>GND</td><td>—</td></tr>
+        <tr><td>6</td><td>SWO</td><td>输入；LVC1T45 → FT4232H CH B RXD</td></tr>
+        <tr><td>7</td><td>KEY</td><td>防呆/NC</td></tr>
+        <tr><td>8</td><td>NC</td><td>保留</td></tr>
+        <tr><td>9</td><td>GND</td><td>—</td></tr>
+        <tr><td>10</td><td>nRESET</td><td>输出（开漏）；10kΩ 上拉到 VTREF</td></tr>
+      </table>
+    </div>
+    <div>
+      <table class="compact pin tight">
+        <tr><th style="width:14%">Pin</th><th style="width:30%">信号</th><th>说明（J7，紧凑口）</th></tr>
+        <tr><td>1</td><td>VTREF</td><td>输入参考；1.65–5.5V</td></tr>
+        <tr><td>2</td><td>SWDIO</td><td>双向；33Ω + ESD</td></tr>
+        <tr><td>3</td><td>SWCLK</td><td>输出；33Ω + ESD</td></tr>
+        <tr><td>4</td><td>GND</td><td>—</td></tr>
+      </table>
+      <p class="small" style="margin-top:4px"><strong>J7 为非标准 4-pin 线序</strong>：没有 nRESET、也没有 SWO；需要复位或 SWO 时用 J6。J7 与 J6 共用 SWD 的 VTREF、SWDIO、SWCLK、nRESET 网络，<strong>不要同时接两个不同目标</strong>。</p>
+    </div>
+  </div>
+  <ul>
+    <li><strong>J6 连接器：</strong>2×5 1.27mm 带框牛角公座（ARM Cortex Debug）；pin 1 方形；标准 Cortex Debug 线缆为母-母。</li>
+    <li><strong>SWDIO 方向：</strong>RP2040 OEn（低有效）反相后控制 LVC1T45 DIR；目标侧上拉接 SWD 独立 VTREF。SWCLK/SWDIO/SWO/nRESET 各串 33Ω + ESD。</li>
+    <li><strong>SWO：</strong>J6 pin 6 → LVC1T45 → FT4232H CH B RXD（参考 SWD VTREF）；主机把 CH B 当作独立 VCP COM。J6 与 J7 的 SWO 仅在 J6 提供。</li>
+    <li><strong>性能范围：</strong>预期 SWD 1–5MHz；SWO UART 典型 1–2Mbaud；不做 ETM/并行 Trace。J6、J7 不可同时接不同目标；同一目标也建议只插一个。</li>
+  </ul>
+
+  <h3><span class="num">3.3</span>TTL UART ×2：2×4 2.54mm</h3>
+  <table class="compact pin tight split">
+    <thead><tr><th style="width:7%">Pin</th><th style="width:14%">信号</th><th style="width:18%">方向（UDB-1）</th><th>说明</th></tr></thead>
+    <tbody>
+    <tr><td>1</td><td>GND</td><td>—</td><td>目标侧隔离地</td></tr>
+    <tr><td>2</td><td>TX</td><td>输出</td><td>板 → 目标 RX；33Ω/100Ω + ESD；经 LVC1T45</td></tr>
+    <tr><td>3</td><td>RX</td><td>输入</td><td>目标 TX → 板；33Ω/100Ω + ESD；经 LVC1T45</td></tr>
+    <tr><td>4</td><td>RTS</td><td>输出</td><td>板 → 目标；握手/自动下载</td></tr>
+    <tr><td>5</td><td>CTS</td><td>输入</td><td>目标 → 板；握手</td></tr>
+    <tr><td>6</td><td>DTR</td><td>输出</td><td>板 → 目标；ESP32 等自动下载</td></tr>
+    <tr><td>7</td><td>DSR</td><td>输入</td><td>目标 → 板；状态/握手</td></tr>
+    <tr><td>8</td><td>VIO_EXT</td><td>输入参考</td><td><strong>仅参考，不输出 VCC</strong>；EXT 档时作 LVC1T45 VCCB 输入</td></tr>
+  </tbody>
+  </table>
+  <ul>
+    <li><strong>物理排列：</strong>J8 = UART0、J9 = UART1，均为 2×4 2.54mm 公牛角；1/2、3/4、5/6、7/8 成对；pin 1 方形。信号定义与上表一致，未改变 8-pin 逻辑编号。</li>
+    <li><strong>VIO 选择：</strong>SW6（UART0）、SW7（UART1）、SW8（扩展口）各为 4 选 1 DIP：<strong>1.8V / 3.3V / 5V / EXT</strong>，一次只闭合一路，默认 EXT。EXT 档由 pin 8 VIO_EXT 供 LVC1T45 VCCB；板载档由 1.8V_AUX / 3.3V / 5V_ISO 供 VCCB。切换前必须断电，且目标应先上电。</li>
+    <li><strong>不输出 VCC：</strong>VIO_EXT 是参考输入，LVC1T45 VCCB 只消耗逻辑参考电流；不要用 VIO_EXT 给目标供电。目标主电源走 J13 或外部供电通道。</li>
+    <li><strong>方向与默认态：</strong>TX/RTS/DTR 为板输出，RX/CTS/DSR 为板输入；目标未上电时按 VIO 档位，LVC1T45 的 Ioff 与串联电阻保证不死驱。常用 ≤1.5Mbaud（EVT 实测）。</li>
+  </ul>
+
+  <h3><span class="num">3.4</span>RS232：DB9 公头 DTE，全 9 线</h3>
+  <table class="compact pin tight">
+    <tr><th style="width:7%">Pin</th><th style="width:16%">EIA-232 信号</th><th style="width:18%">方向（UDB-1 DTE）</th><th>说明</th></tr>
+    <tr><td>1</td><td>DCD</td><td>输入</td><td>载波检测；FT4232H CH C 完整 MODEM</td></tr>
+    <tr><td>2</td><td>RXD</td><td>输入</td><td>目标 DCE → 本板；注意 DTE 的 pin 2 是输入</td></tr>
+    <tr><td>3</td><td>TXD</td><td>输出</td><td>本板 → 目标 DCE</td></tr>
+    <tr><td>4</td><td>DTR</td><td>输出</td><td>数据终端就绪</td></tr>
+    <tr><td>5</td><td>GND</td><td>—</td><td>隔离 GND</td></tr>
+    <tr><td>6</td><td>DSR</td><td>输入</td><td>数据设备就绪</td></tr>
+    <tr><td>7</td><td>RTS</td><td>输出</td><td>请求发送</td></tr>
+    <tr><td>8</td><td>CTS</td><td>输入</td><td>允许发送</td></tr>
+    <tr><td>9</td><td>RI</td><td>输入</td><td>振铃指示</td></tr>
+  </table>
+  <p class="small">J10 为 DB9 公头直角座，DTE；最高 1Mbps（TRSF3243E 3T/5R，3–5.5V，±15kV HBM / ±8kV IEC）。接 DCE 用直通线；接 DTE 用交叉（null-modem）线。RTS/CTS 必验；DCD/DSR/RI/DTR 也全部引出，固件可按需映射。DB9 金属壳默认经 0Ω 到隔离 GND，EMC 调试时可改 RC。</p>
+
+  <h3><span class="num">3.5</span>RS485：3-pin 5.08mm</h3>
+  <table class="compact pin tight">
+    <tr><th style="width:7%">Pin</th><th style="width:16%">信号</th><th>说明</th></tr>
+    <tr><td>1</td><td>A</td><td>差分 A（非反相）；TVS + 10Ω + 共模电感焊盘 + 可选 PTC</td></tr>
+    <tr><td>2</td><td>B</td><td>差分 B（反相）；与 A 成对走线</td></tr>
+    <tr><td>3</td><td>GND</td><td>隔离 GND / 参考地；屏蔽层与长线接地按现场要求</td></tr>
+  </table>
+  <p class="small">THVD1426 自动方向、12Mbps、fail-safe；半双工，只做 A/B/GND，不做全双工/RS422。120Ω 终端由跳线/拨码可切，<strong>默认 OFF</strong>；启用时丝印标注。3-pin 5.08mm 插拔端子。</p>
+</section>
+
+<!-- ================= 4 CONTROL / POWER ================= -->
+<section>
+  <h2><span class="num">04</span>目标控制、扩展与电源接口</h2>
+
+  <h3><span class="num">4.1</span>目标控制：2×6 2.54mm</h3>
+  <table class="compact pin split tight">
+    <thead><tr><th style="width:7%">Pin</th><th style="width:16%">信号</th><th style="width:17%">方向（UDB-1）</th><th style="width:17%">默认态</th><th>说明</th></tr></thead>
+    <tbody>
+    <tr><td>1</td><td>GND</td><td>—</td><td>—</td><td>目标侧隔离地</td></tr>
+    <tr><td>2</td><td>VTREF</td><td>输入</td><td>—</td><td>目标控制独立参考，1.65–5.5V；直连不串电阻</td></tr>
+    <tr><td>3</td><td>nRESET</td><td>输出（开漏）</td><td>高阻/释放</td><td>10kΩ 上拉到 VTREF；串 33Ω；RP2040 直接控制（时序关键）</td></tr>
+    <tr><td>4</td><td>BOOT0</td><td>输出</td><td>高阻</td><td>推挽；经电平转换；RP2040 直接控制</td></tr>
+    <tr><td>5</td><td>BOOT1 / nBOOT</td><td>输出</td><td>高阻</td><td>推挽，可配开漏；RP2040 直接控制</td></tr>
+    <tr><td>6</td><td>PWR_EN</td><td>输出</td><td>高阻（开漏）</td><td><strong>板上无上拉</strong>；默认开漏，可配推挽；RP2040 直接控制；用于目标稳压器使能/开关</td></tr>
+    <tr><td>7</td><td>PWR_GOOD</td><td>输入</td><td>—</td><td>经 LVC1T45 到 RP2040 输入；参考目标控制 VTREF</td></tr>
+    <tr><td>8–11</td><td>GPIO0–GPIO3</td><td>双向</td><td>输入/高阻</td><td>经 MCP23017 + 电平转换；慢速 I/O；方向逐位可配</td></tr>
+    <tr><td>12</td><td>GND</td><td>—</td><td>—</td><td>原 KEY/GND；按 GND 使用；防呆由连接器框/键位实现</td></tr>
+    </tbody>
+  </table>
+  <p class="small">J12 为 2×6 2.54mm 公排针；1/2、3/4…成对，pin 1 方形。目标控制使用独立 VTREF（J12 pin 2），与 JTAG/SWD 的 VTREF 不共网。nRESET/BOOT0/BOOT1/PWR_EN/PWR_GOOD 由 RP2040 直接经电平转换驱动（保证自动下载时序）；GPIO0–3 走 MCP23017，适合慢速状态/配置。VTREF 掉电时全部输出高阻；目标应先上电再使用目标控制。PWR_EN 若目标 EN 为高有效且无自身上拉，需在目标侧加上拉或在固件切推挽，板上默认不拉高。</p>
+
+  <h3><span class="num">4.2</span>扩展口：2×10 2.54mm（SPI / I²C / 4×GPIO）</h3>
+  <table class="compact pin split tight">
+    <thead><tr><th style="width:7%">Pin</th><th style="width:16%">信号</th><th style="width:14%">方向（UDB-1）</th><th>说明</th></tr></thead>
+    <tbody>
+    <tr><td>1</td><td>SPI_SCLK</td><td>输出</td><td>RP2040 SPI → LVC1T45；33Ω + ESD</td></tr>
+    <tr><td>2</td><td>GND</td><td>—</td><td>—</td></tr>
+    <tr><td>3</td><td>SPI_MOSI</td><td>输出</td><td>RP2040 SPI → LVC1T45；33Ω + ESD</td></tr>
+    <tr><td>4</td><td>GND</td><td>—</td><td>—</td></tr>
+    <tr><td>5</td><td>SPI_MISO</td><td>输入</td><td>LVC1T45 → RP2040；33Ω + ESD</td></tr>
+    <tr><td>6</td><td>GND</td><td>—</td><td>—</td></tr>
+    <tr><td>7</td><td>SPI_CS0</td><td>输出</td><td>片选 0；33Ω + ESD</td></tr>
+    <tr><td>8</td><td>GND</td><td>—</td><td>—</td></tr>
+    <tr><td>9</td><td>SPI_CS1</td><td>输出</td><td>片选 1；不用时可作普通输出（固件配置）</td></tr>
+    <tr><td>10</td><td>GND</td><td>—</td><td>—</td></tr>
+    <tr><td>11</td><td>I2C_SDA</td><td>双向（开漏）</td><td>PCA9306 电平转换；33Ω + ESD；上拉见备注</td></tr>
+    <tr><td>12</td><td>GND</td><td>—</td><td>—</td></tr>
+    <tr><td>13</td><td>I2C_SCL</td><td>输出/双向（开漏）</td><td>PCA9306；33Ω + ESD</td></tr>
+    <tr><td>14</td><td>GND</td><td>—</td><td>—</td></tr>
+    <tr><td>15</td><td>GPIO0</td><td>双向</td><td>RP2040 + LVC1T45；默认输入</td></tr>
+    <tr><td>16</td><td>GPIO1</td><td>双向</td><td>RP2040 + LVC1T45；默认输入</td></tr>
+    <tr><td>17</td><td>GPIO2</td><td>双向</td><td>RP2040 + LVC1T45；默认输入</td></tr>
+    <tr><td>18</td><td>GPIO3</td><td>双向</td><td>RP2040 + LVC1T45；默认输入</td></tr>
+    <tr><td>19</td><td>VIO_EXT</td><td>输入参考</td><td>EXT 档时供 LVC1T45/PCA9306 目标侧参考；<strong>不输出 VCC</strong></td></tr>
+    <tr><td>20</td><td>GND</td><td>—</td><td>—</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li><strong>物理：</strong>J14，2×10 2.54mm 公牛角/排针；1/2、3/4…成对；pin 1 方形。信号与地成对分布，便于排线/杜邦连接。</li>
+    <li><strong>VIO：</strong>SW8 选择 1.8/3.3/5V/EXT，默认 EXT；参考与目标一致；切换前断电，目标先上电。扩展口 GPIO0–3 与目标控制 GPIO0–3 <strong>是两组独立 I/O</strong>。</li>
+    <li><strong>SPI：</strong>主机经 <code class="inline">udbctl spi</code> 发起，硬件由 RP2040 SPI/PIO 产生；模式 0–3、MSB-first、2 个片选。目标包络 100kHz–8MHz（8MHz 为 EVT 目标值，依固件/线缆实测）；不承诺高速连续抓取。</li>
+    <li><strong>I²C：</strong>经 <code class="inline">udbctl i2c</code> 扫描/读写；目标 100/400kHz，1MHz 作为 EVT 目标；上拉由目标侧提供，本板在目标侧预留 10kΩ 到 VIO_EXT（默认 DNP）；本板内部 I²C0 用 4.7kΩ 上拉到 3.3V。</li>
+    <li><strong>保护：</strong>SPI/GPIO 用 LVC1T45，I²C 用 PCA9306；默认高阻/输入；串联 33Ω + ESD。VIO 是参考而非供电，禁止把 VIO_EXT 当电源使用。</li>
+  </ul>
+
+  <div class="two-col">
+    <div>
+      <h3><span class="num">4.3</span>TRIG：1×3 2.54mm</h3>
+      <table class="compact pin tight">
+        <tr><th style="width:16%">Pin</th><th style="width:30%">信号</th><th>说明</th></tr>
+        <tr><td>1</td><td>TRIG_IN</td><td>输入；3.3V CMOS；串 100Ω + ESD；<strong>不接 5V/RS232</strong></td></tr>
+        <tr><td>2</td><td>GND</td><td>隔离 GND</td></tr>
+        <tr><td>3</td><td>TRIG_OUT</td><td>输出；3.3V；默认低；串 100Ω + ESD</td></tr>
+      </table>
+      <p class="small">TRIG 连到 RP2040 GPIO/定时器，用于示波器/逻辑分析仪同步；TRIG_IN 事件带时间戳；不经过目标电平转换，参考固定 3.3V，与目标 VTREF 无关。</p>
+    </div>
+    <div>
+      <h3><span class="num">4.4</span>目标电源：2-pin 5.08mm</h3>
+      <table class="compact pin tight">
+        <tr><th style="width:16%">Pin</th><th style="width:30%">信号</th><th>说明</th></tr>
+        <tr><td>1</td><td>+VOUT</td><td>1.8/3.3/5V 软件选压；1A 连续 / 2A 限流；默认 OFF</td></tr>
+        <tr><td>2</td><td>GND</td><td>隔离 GND</td></tr>
+      </table>
+      <p class="small">J13 为 2-pin 5.08mm 插拔端子。目标电源从 5V_ISO → TPS25947 eFuse（2A 限流）→ 5V/3.3V/1.8V → TPS22918×3 选一 → LM66100 → PTC 2A → INA226（10mΩ）→ 端子。1.8V 低于常见 eFuse 最低输入，所以 eFuse 放在 5V 侧。<strong>SOURCE=INT 时 J13 供电；SOURCE=EXT 时 J13 不供电</strong>（外部电源接 BT1/BT2，被测板接 BT3/BT4）。目标自供电时 SOURCE 置 OFF；禁止在 SOURCE=INT 时向 J13 外灌电源。</p>
+    </div>
+  </div>
+
+  <h3><span class="num">4.5</span>外部供电 / 测量：5× 4mm 香蕉</h3>
+  <table class="compact pin tight">
+    <tr><th style="width:9%">端子</th><th style="width:18%">信号</th><th>说明</th></tr>
+    <tr><td>BT1</td><td>IN+（红）</td><td>外部电源正端输入（0–24V）；TVS + 3A 保险 + 高边开关</td></tr>
+    <tr><td>BT2</td><td>IN−（黑）</td><td>外部电源回线；接隔离 GND（星形单点）</td></tr>
+    <tr><td>BT3</td><td>OUT+（红）</td><td>到被测板正端；经 10mΩ 高量程与 1Ω 低量程网络</td></tr>
+    <tr><td>BT4</td><td>OUT−（黑）</td><td>被测板回线；接隔离 GND（星形单点）</td></tr>
+    <tr><td>BT5</td><td>GND（黑）</td><td>测量/示波器参考地；与 IN−/OUT− 同属隔离 GND</td></tr>
+  </table>
+  <p class="small"><strong>电流路径：</strong>IN+ → TVS/3A 保险 → 高边开关 → <strong>10mΩ 高量程分流</strong>（INA228 高）→【<strong>1Ω + 50mA 保险</strong>】与 <strong>旁路 MOSFET</strong> 并联 → OUT+；IN−/OUT−/GND 为隔离 GND 星形单点。低量程 0–40mA 时旁路断开，1Ω 串入；电流 &gt;30mA 比较器导通旁路，切高量程；&lt;20mA 且延时后断开旁路，切回低量程（30/20mA 迟滞）。高量程 0–3A。保留“强制高量程”命令（<code class="inline">udbctl ext range high</code>）。</p>
+  <ul>
+    <li><strong>单对香蕉、无低量程端子：</strong>0–24V 输入仅作测量/通断，不用于给 UDB-1 板卡供电；不要与目标电源 J13 或 5V 母线并接。<strong>使用 EXT 时：</strong>SOURCE 切到 EXT，外部电源接 BT1/BT2，被测板接 BT3/BT4；此时 J13 不供电。</li>
+    <li><strong>旁路失效安全：</strong>1Ω 与 50mA 保险在低量程支路，旁路 MOSFET 导通时二者被短接；旁路失效可能使 1Ω 承受大电流。1Ω 选脉冲功率 ≥2W、MOSFET 低 Rds，比较器快速关断；EVT 必须做旁路开路/短路与低→高/高→低切换测试。</li>
+    <li><strong>保护：</strong>低量程 50mA 保险、高量程 3A 保险、TVS、高边开关软件 power cycle；反接/倒灌按现场要求评估；4mm 香蕉座紧凑间距约 9mm，高度需结构确认。</li>
+    <li><strong>接地：</strong>IN−、OUT−、GND 同属隔离 GND，板内星形单点；不要把外部电源负端接大地后再与主机 USB 地相连，否则整板隔离被绕过。</li>
+  </ul>
+
+  <h3><span class="num">4.6</span>I²C 地址分配（建议）</h3>
+  <table class="compact tight">
+    <tr><th style="width:20%">总线</th><th style="width:23%">器件</th><th style="width:14%">7-bit 地址</th><th>备注</th></tr>
+    <tr><td>I²C0（内部 3.3V）</td><td>SSD1306 OLED (DS1)</td><td>0x3C</td><td>若模块为 0x3D，可通过焊盘/跳线改</td></tr>
+    <tr><td>I²C0</td><td>MCP23017 #1 (U8)</td><td>0x20</td><td>A2:A0 = 000</td></tr>
+    <tr><td>I²C0</td><td>MCP23017 #2 (U9)</td><td>0x21</td><td>A2:A0 = 001</td></tr>
+    <tr><td>I²C0</td><td>INA226 目标输出 (U11)</td><td>0x40</td><td>A1:A0 = 00</td></tr>
+    <tr><td>I²C0</td><td>INA226 PD 输入 (U33，v0.5 新增)</td><td>0x41</td><td>A1:A0 = 01</td></tr>
+    <tr><td>I²C0</td><td>INA228 外供高量程 (U12)</td><td>0x44</td><td>A1:A0 = 10；地址按器件手册核对</td></tr>
+    <tr><td>I²C0</td><td>INA228 外供低量程 (U13)</td><td>0x45</td><td>A1:A0 = 11；地址按器件手册核对</td></tr>
+    <tr><td>I²C1 → PCA9306</td><td>扩展口目标器件</td><td>扫描</td><td>目标侧 1.8/3.3/5V；经 <code class="inline">udbctl i2c scan</code> 枚举</td></tr>
+  </table>
+  <p class="small">I²C0 内部 3.3V、4.7kΩ 上拉；I²C1 走扩展口并经 PCA9306，目标侧上拉由目标或 10kΩ DNP 预留提供。PD sink 控制器若选 I²C 型号（如 STUSB4500）单独分配地址并在选型后更新；CH224K 为电阻配置，无 I²C。表中地址为建议值，原理图前逐颗核对数据手册并避免冲突。</p>
+</section>
+
+<!-- ================= 5 ELECTRICAL RULES ================= -->
+<section>
+  <h2><span class="num">05</span>基准、默认安全态与保护规则</h2>
+
+  <h3><span class="num">5.1</span>参考域：互相独立，不跨接口共网</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:21%">接口</th><th style="width:20%">参考</th><th style="width:23%">来源</th><th>说明</th></tr></thead>
+    <tbody>
+    <tr><td class="k">JTAG（J5）</td><td>VTREF_JTAG</td><td>J5 pin 1</td><td>1.65–5.5V；直连；电平转换器 VCCB；ADC 分压监测</td></tr>
+    <tr><td class="k">SWD（J6 + J7）</td><td>VTREF_SWD</td><td>J6 pin 1 / J7 pin 1</td><td>J6、J7 共用；两者不可接不同目标</td></tr>
+    <tr><td class="k">目标控制（J12）</td><td>VTREF_CTRL</td><td>J12 pin 2</td><td>独立；nRESET/BOOT/PWR_EN/PWR_GOOD/GPIO0–3 都用此参考</td></tr>
+    <tr><td class="k">TTL UART0（J8）</td><td>VIO0</td><td>SW6：1.8V / 3.3V / 5V / EXT</td><td>EXT 时由 J8 pin 8 VIO_EXT 供 VCCB；默认 EXT</td></tr>
+    <tr><td class="k">TTL UART1（J9）</td><td>VIO1</td><td>SW7：1.8V / 3.3V / 5V / EXT</td><td>EXT 时由 J9 pin 8 VIO_EXT 供 VCCB；默认 EXT</td></tr>
+    <tr><td class="k">扩展口（J14）</td><td>VIO_EXP</td><td>SW8：1.8V / 3.3V / 5V / EXT</td><td>EXT 时由 J14 pin 19 VIO_EXT 供参考；默认 EXT</td></tr>
+    <tr><td class="k">TRIG（J15）</td><td>固定 3.3V</td><td>板内 3.3V</td><td>与目标 VTREF 无关；3.3V CMOS，不接 5V</td></tr>
+    <tr><td class="k">RS232（J10）</td><td>隔离 GND</td><td>TRSF3243E</td><td>3–5.5V 收发器；逻辑侧 3.3V；线路侧 RS232 电平</td></tr>
+    <tr><td class="k">RS485（J11）</td><td>隔离 GND</td><td>THVD1426</td><td>3.3V 逻辑；差分总线；自动方向</td></tr>
+    </tbody>
+  </table>
+  <p class="small">所有目标接口共享隔离 GND，但 <strong>VTREF/VIO 不跨接口共网</strong>；不同目标可以共地，但不能把 5V 目标的 VTREF 与 1.8V 目标的 VIO 短接。每个 VTREF 都直连目标 VDD 作为参考、不串电阻；建议各用 100kΩ/47kΩ 分压 + 100nF + 钳位到 RP2040 ADC（或单独 ADC 通道），用于目标存在/电压检测。VTREF 本身不向目标供电；除 J13 目标电源外，本板没有 5V/3.3V 电源输出脚（JTAG pin 19、TTL/扩展 VIO_EXT 均不输出）。</p>
+
+  <h3><span class="num">5.2</span>上电 / 复位默认态</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:20%">接口</th><th style="width:34%">默认态（复位 / 目标未上电）</th><th>备注</th></tr></thead>
+    <tbody>
+    <tr><td class="k">JTAG</td><td>TCK/TMS/TDI/nTRST/nSRST 高阻；nTRST/nSRST 释放</td><td>VTREF 丢失时 LVC Ioff；禁止输出目标 5V</td></tr>
+    <tr><td class="k">SWD</td><td>SWDIO/SWCLK/SWO/nRESET 高阻；nRESET 释放</td><td>SWDIO 方向由 OEn 控制</td></tr>
+    <tr><td class="k">TTL UART</td><td>TX/RX/RTS/CTS/DTR/DSR 高阻</td><td>VIO 关闭时 Ioff；板载 VIO 模式要求目标先上电</td></tr>
+    <tr><td class="k">目标控制</td><td>输出高阻；nRESET 释放；PWR_EN 高阻（无板上拉）</td><td>VTREF_CTRL 丢失时全部高阻；GPIO 默认输入</td></tr>
+    <tr><td class="k">扩展口</td><td>SPI/GPIO 高阻；I²C 释放；VIO 关闭时为高阻</td><td>不输出 VCC；SW8 默认 EXT</td></tr>
+    <tr><td class="k">TRIG_OUT</td><td>低</td><td>仅在命令/宏触发时输出脉冲</td></tr>
+    <tr><td class="k">目标电源</td><td>OFF</td><td>SOURCE 默认 OFF；TPS22918 全部关闭；输出放电</td></tr>
+    <tr><td class="k">外部供电</td><td>高边开关 OFF；旁路默认断开（低量程）</td><td>上电后自动量程从低量程开始；可强制高量程</td></tr>
+    <tr><td class="k">隔离 USB-C DFP</td><td>VBUS 随 5V_ISO 上电默认使能；TPS2553 500mA；FAULT 上报</td><td>故障锁存后由 RP2040 可关断；不改 USB-A 行为</td></tr>
+    </tbody>
+  </table>
+  <p class="small">“高阻”不等于对所有目标都安全：若目标端本身把某个输入上拉，它仍会呈现该上拉状态。启动前请确认目标供电与 VTREF 已建立；板载 VIO 档位只应在目标上电后使用。JTAG 和 SWD 不要同时驱动同一目标；不同接口可以接不同目标，但目标地通过隔离 GND 共地。</p>
+
+  <h3><span class="num">5.3</span>串联、上下拉与 ESD</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:20%">接口</th><th style="width:17%">串联</th><th style="width:25%">上下拉</th><th>ESD / 保护</th></tr></thead>
+    <tbody>
+    <tr><td class="k">JTAG（J5）</td><td>33Ω</td><td>nSRST/nTRST 10kΩ→VTREF；TMS 100kΩ→VTREF（DNP 可调）</td><td>TPD4E05U06；VTREF 直连</td></tr>
+    <tr><td class="k">SWD（J6/J7）</td><td>33Ω</td><td>nRESET 10kΩ→VTREF_SWD；SWDIO 100kΩ（DNP 可调）</td><td>TPD4E05U06</td></tr>
+    <tr><td class="k">TTL UART（J8/J9）</td><td>33Ω/100Ω</td><td>无强上下拉；目标侧按需</td><td>ESD 阵列 + 串阻；VIO 参考</td></tr>
+    <tr><td class="k">目标控制（J12）</td><td>33Ω</td><td>nRESET 10kΩ→VTREF_CTRL；PWR_EN 无板上拉</td><td>ESD 阵列 + 开漏 LVC1G07</td></tr>
+    <tr><td class="k">扩展口（J14）</td><td>33Ω</td><td>I²C 目标侧上拉；扩展侧 10kΩ DNP</td><td>ESD 阵列；PCA9306</td></tr>
+    <tr><td class="k">RS485（J11）</td><td>10Ω（总线）</td><td>120Ω 可切（默认 OFF）</td><td>SM712 + 共模电感/PTC 焊盘</td></tr>
+    <tr><td class="k">RS232（J10）</td><td>—</td><td>—</td><td>TRSF3243E 内置 ±15kV HBM / ±8kV IEC；可选 TVS</td></tr>
+    <tr><td class="k">USB-C DFP</td><td>—</td><td>CC Rp 56kΩ→3.3V_AUX</td><td>TPS2553 限流 + FAULT；100µF；ESD</td></tr>
+    <tr><td class="k">USB-C 输入</td><td>—</td><td>DATA CC 5.1kΩ Rd；PD CC→sink</td><td>TVS/PTC/ESD；理想二极管 ORing</td></tr>
+    <tr><td class="k">目标电源</td><td>10mΩ INA226</td><td>—</td><td>eFuse 2A + LM66100 + PTC 2A + INA226</td></tr>
+    <tr><td class="k">外部供电</td><td>10mΩ / 1Ω</td><td>—</td><td>50mA/3A 保险；TVS；高边开关；旁路 MOSFET</td></tr>
+    </tbody>
+  </table>
+  <p class="small">上拉电阻默认值/ DNP 标记只是基线，最终按目标端已有的上下拉与信号完整性调整；nSRST/nTRST 上拉到各自 VTREF。所有串阻应靠近源端/连接器放置，ESD 紧贴连接器。</p>
+
+  <h3><span class="num">5.4</span>SOURCE、目标上电与自动量程状态</h3>
+  <ul>
+    <li><strong>SOURCE 三档：</strong>OFF / INT（板载）/ EXT（外部直通）机械开关，硬件互锁；默认 OFF。硬件开关是最终权威：<strong>INT</strong> 时 J13 由板载供电；<strong>EXT</strong> 时外部电源接 BT1/BT2、被测板接 BT3/BT4，J13 不供电；<strong>OFF</strong> 时两路功率输出均关断，仅保留 VTREF 检测。固件在使能 INT 前先检测 VTREF：目标自供电时只允许 OFF（仅用 VTREF）；INT 开启后目标侧出现 VTREF 属正常结果；固件不能绕过机械开关。</li>
+    <li><strong>INT 上电：</strong>eFuse 输入侧先建立 5V，TPS22918 三路按“先断后合”选一；加 1.8V 档时 eFuse 在 5V 侧，1.8V 由后级 buck 产生。LM66100 防倒灌，PTC 2A。默认 OFF；1A 连续、2A 限流；故障时锁存断电并蜂鸣，需 CLI/按键复位（可配置自动重试）。</li>
+    <li><strong>自动量程状态机（外供）：</strong>LOW（旁路断，1Ω，0–40mA）↔ HIGH（旁路通，10mΩ，0–3A）。电流 &gt;30mA 立即切 HIGH；&lt;20mA 持续约 100ms 后切 LOW（延时 EVT 可调）；30/20mA 迟滞；保留 <code class="inline">ext range high</code> 强制高量程，<code class="inline">ext range auto</code> 恢复。</li>
+    <li><strong>心跳与看门狗：</strong>本地宏可在主机断开时继续；心跳丢失策略可配（默认可继续执行当前宏，可配置超时断电）。发生 eFuse/端口/外部旁路故障时立即进入安全态，不受心跳影响。</li>
+    <li><strong>2A 峰值/热预算：</strong>2A 只作峰值/保护点；2A 与 2× 隔离 USB-C 满载同时出现会超过 15W。固件用 PD 输入 INA226 与目标 INA226 做功率预算/告警；必要时限制隔离口或停止目标供电。</li>
+  </ul>
+</section>
+
+<!-- ================= 6 PROTOCOL ================= -->
+<section>
+  <h2><span class="num">06</span>自动化协议、CLI 与配方</h2>
+  <p>主机侧数据分为三类：JTAG/RS232/RS485 走 FT4232H 的 FTDI 通道；SWO/辅助 UART 走 FT4232H CH B VCP；SWD 走 RP2040 CMSIS-DAP v2；2×TTL UART 走 RP2040 的两个 CDC ACM。自动化控制与遥测集中在一个独立的 RP2040 控制 CDC（UDB-CTL），使用 JSONL；SPI/I²C/GPIO 也经它下发，不占用 UART 数据流。</p>
+
+  <h3><span class="num">6.1</span>主机看到的 USB 设备与数据通道</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:18%">功能</th><th style="width:29%">USB 呈现</th><th>主机工具 / 说明</th></tr></thead>
+    <tbody>
+    <tr><td class="k">JTAG</td><td>Hub P1 · FT4232H CH A（MPSSE）</td><td>OpenOCD（ftdi）；目标配置；只走 CH A，不使用 CH B 的 MPSSE</td></tr>
+    <tr><td class="k">SWD</td><td>Hub P2 · RP2040 CMSIS-DAP v2</td><td>OpenOCD / pyOCD / Keil MDK / IAR（CMSIS-DAP 兼容；实测）</td></tr>
+    <tr><td class="k">SWO / 辅助 UART</td><td>FT4232H CH B（VCP COM）</td><td>FTDI VCP + SWO/ITM 解码；也可作普通 UART；独立 COM</td></tr>
+    <tr><td class="k">RS232</td><td>FT4232H CH C（VCP COM）</td><td>FTDI VCP；TRSF3243E；全 9 线</td></tr>
+    <tr><td class="k">RS485</td><td>FT4232H CH D（VCP COM）</td><td>FTDI VCP；THVD1426 自动方向</td></tr>
+    <tr><td class="k">TTL UART0 / UART1</td><td>RP2040 CDC ACM ×2</td><td>系统 usbser/CDC；波特率按 CDC 行编码设置；每路独立 VIO</td></tr>
+    <tr><td class="k">控制 / 遥测</td><td>RP2040 CDC ACM（UDB-CTL）</td><td><code class="inline">udbctl</code> / Python SDK；JSONL；SPI/I²C/GPIO/宏/测量/事件</td></tr>
+    <tr><td class="k">隔离 USB-C</td><td>Hub P3 / P4 下游设备</td><td>J-Link/ST-Link/LA/USB-CAN 等原厂设备，按各自驱动</td></tr>
+    </tbody>
+  </table>
+  <p class="small">UDB-CTL 不是原始串口数据通道：TTL UART0/1、SWO/RS232/RS485 都有独立 COM，原始流不在控制 CDC 中复用。USB 设备枚举顺序可能变化；<code class="inline">udbctl info</code> 用序列号/接口名识别，建议配 udev/串口别名。</p>
+
+  <h3><span class="num">6.2</span>UDB-CTL：JSONL 帧格式</h3>
+  <p class="small" style="margin-top:0">每行一个 UTF-8 JSON 对象，LF 结尾。请求/响应按 <code class="inline">id</code> 匹配；事件异步推送，不需要请求。同一控制 CDC 同时只允许 1 个未完成请求（顺序执行），测量/宏事件可并行上报。字段向后兼容：主机应忽略未知字段/未知事件。</p>
+  <table class="compact tight">
+    <tr><th style="width:18%">字段</th><th>含义</th></tr>
+    <tr><td class="k">id</td><td>请求 ID（1..2³²−1），响应原样返回</td></tr>
+    <tr><td class="k">cmd / args</td><td>命令名 / 参数对象（可省略，默认 {}）</td></tr>
+    <tr><td class="k">ok / result</td><td>成功标记 / 结果对象</td></tr>
+    <tr><td class="k">error</td><td><code class="inline">{code,message}</code>；失败时无 result</td></tr>
+    <tr><td class="k">event / ts_ms / data</td><td>异步事件名 / 单调毫秒时间戳 / 事件数据</td></tr>
+  </table>
+  <pre class="code">→ {"id":1,"cmd":"info"}
+← {"id":1,"ok":true,"result":{"fw":"0.5.0","serial":"UDB1-0001","source":"off"}}
+→ {"id":2,"cmd":"power.target.set","args":{"mv":3300,"ilim_ma":2000}}
+← {"id":2,"ok":true,"result":{"mv":3300,"on":false}}
+← {"event":"power.state","ts_ms":123456,"data":{"source":"int","target_on":true}}
+← {"event":"fault","ts_ms":123800,"data":{"code":"E_OVERCURRENT","channel":"target","latched":true}}</pre>
+  <p class="small">长行可能因排版视觉换行；实际每个 JSON 对象仍必须在一行内。单位：电压 mV、电流 mA、功率 mW、时间 ms、频率 Hz；十六进制字符串不带 0x（如 "9F00000000"）。<code class="inline">ts_ms</code> 为 RP2040 上电后的单调毫秒计数。错误码：<code class="inline">E_ARG</code> 参数错、<code class="inline">E_RANGE</code> 超范围、<code class="inline">E_STATE</code> 当前状态/SOURCE 不允许、<code class="inline">E_BUSY</code> 忙、<code class="inline">E_HW</code> 硬件故障、<code class="inline">E_TIMEOUT</code> 超时、<code class="inline">E_SAFETY</code> 安全互锁、<code class="inline">E_UNKNOWN</code> 未知命令。</p>
+
+  <h3><span class="num">6.3</span>核心命令集</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:20%">命令</th><th style="width:27%">参数</th><th>行为 / 约束</th></tr></thead>
+    <tbody>
+    <tr><td class="k">info</td><td>—</td><td>固件/硬件版本、序列号、SOURCE 位置、目标/外供/PD 状态、能力位</td></tr>
+    <tr><td class="k">selftest</td><td>{scope?: "quick"|"full"}</td><td>INA 零点/量程、SPI/I²C 回环、端口、eFuse/选压、SWO 回环（可接回环线）、蜂鸣器/按键；结果逐项返回</td></tr>
+    <tr><td class="k">power.target.set</td><td>{mv:1800|3300|5000, ilim_ma?:500..2000}</td><td>仅目标输出 OFF 时允许；否则 E_STATE；默认 ilim 2000mA；返回设定值</td></tr>
+    <tr><td class="k">power.target.on / off</td><td>—</td><td>仅 SOURCE=INT 允许 on；on 前检测 VTREF，已有外部 VTREF 则拒绝；off 立即关断并放电</td></tr>
+    <tr><td class="k">power.target.cycle</td><td>{off_ms?:50..5000, settle_ms?:0..2000}</td><td>SOURCE=INT；关断→等待→按当前 mv 上电；返回实际时序</td></tr>
+    <tr><td class="k">power.ext.on / off / cycle</td><td>cycle 可带 {off_ms?}</td><td>仅 SOURCE=EXT 允许；控制外部供电高边开关；输入 0–24V/3A；cycle 为外部通路 power cycle</td></tr>
+    <tr><td class="k">power.ext.range.set</td><td>{mode:"auto"|"high"}</td><td>auto=30/20mA 迟滞自动；high=强制高量程（10mΩ，0–3A）；低量程不可强制</td></tr>
+    <tr><td class="k">measure.read</td><td>{channel:"target"|"ext"|"pd", duration_ms:10..60000, interval_ms?:10..1000}</td><td>阻塞采样并返回 avg/min/max/last、样本数、起止时间；ext 返回当前/切换量程；不保留原始全样本（可同时 telemetry）</td></tr>
+    <tr><td class="k">telemetry.start / stop</td><td>start {channels:["target","ext","pd"], interval_ms:50..1000}</td><td>周期发 <code class="inline">telemetry.sample</code> 事件；PD 通道为输入电压/电流/功率；stop 停止</td></tr>
+    <tr><td class="k">boot.set</td><td>{boot0:0|1, boot1:0|1}</td><td>VTREF_CTRL 存在时驱动 BOOT0/BOOT1；否则 E_STATE；默认高阻</td></tr>
+    <tr><td class="k">reset.pulse</td><td>{ms:1..5000}</td><td>nRESET 开漏拉低指定时间后释放；VTREF_CTRL 丢失时 E_STATE</td></tr>
+    <tr><td class="k">gpio.config</td><td>{port:"ctrl"|"exp", channel:0..3, dir:"in"|"out"}</td><td>ctrl=J12 GPIO0–3（MCP23017）；exp=J14 GPIO0–3（RP2040）；默认 in/高阻</td></tr>
+    <tr><td class="k">gpio.write / gpio.read</td><td>write {port,channel,value:0|1}；read {port?}</td><td>write 仅 out；read 返回所选端口或两组端口电平；ctrl 读回 MCP23017</td></tr>
+    <tr><td class="k">spi.xfer</td><td>{speed_hz:100000..8000000, mode:0..3, cs:"cs0"|"cs1", tx_hex, rx_len:0..512}</td><td>RP2040 SPI；tx ≤512 字节，rx_len ≤512；返回 rx_hex；8MHz 为 EVT 目标上限</td></tr>
+    <tr><td class="k">i2c.scan / i2c.xfer</td><td>scan {bus:"exp"}；xfer {addr_7bit, write_hex?, read_len?, speed_hz?:100000|400000|1000000}</td><td>i2c.scan 枚举扩展口目标；write/read 合计 ≤64 字节；返回地址列表/读数据</td></tr>
+    <tr><td class="k">trigger.pulse / trigger.arm</td><td>pulse {ms:1..5000}；arm {edge:"rising"|"falling", timeout_ms:1..60000}</td><td>TRIG_OUT 脉冲；TRIG_IN 边沿捕获，触发后发 <code class="inline">trigger.captured</code> 事件（带 ts_ms）</td></tr>
+    <tr><td class="k">buzzer.beep</td><td>{ms:1..5000, hz?:2000..4000}</td><td>本地提示音；可在设置中静音；不阻塞控制通道</td></tr>
+    <tr><td class="k">macro.list / run / stop</td><td>run {name}；stop {}（或指定 name）</td><td>本机 Flash 宏；run 后异步发 macro.state 事件；stop 在当前安全点终止</td></tr>
+    <tr><td class="k">fault.clear</td><td>—</td><td>仅在故障条件已消失时清除锁存；否则 E_STATE；清除后蜂鸣器/UI 同步复位</td></tr>
+    </tbody>
+  </table>
+
+  <p class="small"><strong>SOURCE 门控（机械开关优先）：</strong>OFF = 目标/外供功率输出均关断；INT = J13 由板载供电；EXT = 外部电源接 BT1/BT2、被测板接 BT3/BT4，J13 不供电；目标自供电仅用 OFF/VTREF。所有 on/cycle 命令在 SOURCE/状态不符时返回 E_STATE；软件不能更改 SOURCE 机械位置。</p>
+
+  <h3><span class="num">6.4</span>异步事件</h3>
+  <table class="compact tight">
+    <tr><th style="width:24%">事件</th><th>触发 / data 字段</th></tr>
+    <tr><td class="k">telemetry.sample</td><td>周期：{target:{mv,ma,mw}, ext:{mv,ma,mw,range}, pd:{mv,ma,mw}}；单通道缺失用 null</td></tr>
+    <tr><td class="k">power.state</td><td>目标/外供开关、SOURCE、电压、限流、范围变化时</td></tr>
+    <tr><td class="k">trigger.captured</td><td>{edge, ts_ms}；对应 trigger.arm 请求</td></tr>
+    <tr><td class="k">fault</td><td>{code, channel:"target"|"ext"|"dfp"|"pd"|"system", latched:true}；安全故障同时切断对应输出</td></tr>
+    <tr><td class="k">macro.state</td><td>{name, step, state:"running"|"done"|"failed"|"stopped", ts_ms}</td></tr>
+  </table>
+  <p class="small">事件可能突发或短暂合并；主机应对缺失样本容错。采样间隔为“尽力而为”，高速 SPI/I²C 传输期间遥测可能降频。故障事件优先于普通遥测。</p>
+
+  <h3><span class="num">6.5</span><code class="inline">udbctl</code> 命令行（基线）</h3>
+  <pre class="code"><span class="c"># 常用桌面命令（最终以 udbctl --help 为准）</span>
+udbctl info
+udbctl selftest --scope quick
+udbctl target set --mv 3300 --ilim-ma 2000
+udbctl target cycle --off-ms 200
+udbctl ext range high
+udbctl ext on
+udbctl measure --channel target --duration 2s --interval-ms 50 --csv boot_current.csv
+udbctl measure --channel ext --range auto --duration 5s --csv sleep_current.csv
+udbctl telemetry --channels target,ext,pd --interval-ms 100 --duration 10s --csv telemetry.csv
+udbctl boot set --boot0 0 --boot1 0
+udbctl reset pulse --ms 50
+udbctl gpio config --port exp --channel 0 --dir out
+udbctl gpio write --port exp --channel 0 --value 1
+udbctl gpio read --port ctrl
+udbctl spi xfer --speed 1000000 --mode 0 --cs cs0 --tx 9F00000000 --rx 4
+udbctl i2c scan --bus exp
+udbctl i2c read --bus exp --addr 0x50 --len 16
+udbctl trigger wait --edge rising --timeout-ms 5000
+udbctl buzzer beep --ms 150
+udbctl macro run boot_current
+udbctl sequence run recipes/esp32_download.yaml
+udbctl fault clear</pre>
+  <p class="small">CLI 与 JSONL 一一映射；<code class="inline">udbctl</code> 负责解析 SOURCE 状态、串口/CDC 路径与 YAML。主机若直接用 JSONL，也应遵守同样的范围与状态检查。UART/SWO 数据用各自 COM：<code class="inline">udbctl uart ttl0 --baud 115200 --log ...</code>、<code class="inline">udbctl swo --baud 2000000 --log ...</code>。</p>
+
+  <h3><span class="num">6.6</span>YAML 配方与本地宏</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:17%">step</th><th style="width:38%">字段</th><th>执行侧 / 说明</th></tr></thead>
+    <tbody>
+    <tr><td class="k">power_target</td><td>{state:"on"|"off"|"cycle", mv?, ilim_ma?, off_ms?}</td><td>主机/本地宏；受 SOURCE 约束</td></tr>
+    <tr><td class="k">power_ext</td><td>{state:"on"|"off"|"cycle", range:"auto"|"high", off_ms?}</td><td>主机/本地宏；受 SOURCE=EXT 约束</td></tr>
+    <tr><td class="k">boot / reset / wait</td><td>{boot0,boot1} / {ms} / {ms}</td><td>主机/本地宏</td></tr>
+    <tr><td class="k">measure / telemetry</td><td>{channel,duration_ms,interval_ms?,file?} / {channels,interval_ms,duration_ms,file?}</td><td>主机/本地宏；本地宏不写文件</td></tr>
+    <tr><td class="k">uart / swo</td><td>uart {port:"ttl0"|"ttl1", baud, duration_ms, log, expect?}；swo {baud, duration_ms, log}</td><td>仅主机；独立 COM</td></tr>
+    <tr><td class="k">gpio / spi / i2c</td><td>同命令集的参数；i2c op=scan|write|read</td><td>主机/本地宏；本地宏可做 SPI/I²C/GPIO</td></tr>
+    <tr><td class="k">trigger_out / trigger_wait</td><td>{ms} / {edge, timeout_ms}</td><td>主机/本地宏；trigger_wait 仅本地宏可等待事件</td></tr>
+    <tr><td class="k">run</td><td>{cmd:"esptool.py --port {ttl0} ..."}</td><td>仅主机；占位符 {ttl0}/{ttl1}/{swo}/{rs232}/{rs485} 由 udbctl 展开</td></tr>
+    <tr><td class="k">assert</td><td>{uart_contains?, current_between_ma?, pwr_good?, trigger?}</td><td>仅主机；失败中止并进入安全态（可按策略保持供电）</td></tr>
+    <tr><td class="k">buzzer</td><td>{ms}</td><td>主机/本地宏</td></tr>
+    </tbody>
+  </table>
+
+  <pre class="code"><span class="c"># recipes/esp32_boot_and_flash.yaml（示意）</span>
+name: esp32_boot_and_flash
+steps:
+  - power_target: {state: on, mv: 3300, ilim_ma: 2000}
+  - wait: {ms: 100}
+  - measure: {channel: target, duration_ms: 1500, interval_ms: 50, file: boot_current.csv}
+  - run: {cmd: "esptool.py --chip esp32 --port {ttl0} write_flash 0x0 firmware.bin"}
+  - uart: {port: ttl0, baud: 115200, duration_ms: 3000, log: boot.log, expect: "ESP-ROM"}
+  - assert: {uart_contains: "ESP-ROM"}
+  - trigger_out: {ms: 1}
+  - buzzer: {ms: 120}
+  - power_target: {state: off}</pre>
+
+  <p class="small"><strong>本地宏</strong>（RP2040 Flash，建议 8 条以内）只使用板上原语：power_target、power_ext、boot、reset、wait、measure、trigger_out、trigger_wait、gpio、spi、i2c、buzzer。主机配方可包含 run/uart/swo/assert 等外部工具步骤。宏可由 AUTO 按键、OLED 菜单或 <code class="inline">udbctl macro run</code> 触发；单独运行时不依赖主机，OLED 显示步骤与结果，蜂鸣器提示完成/失败。失败时默认保持安全态（目标电源按宏定义；无主机心跳时策略可配）。</p>
+</section>
+
+<!-- ================= 7 BOM ================= -->
+<section>
+  <h2><span class="num">07</span>关键 BOM 与成本基线</h2>
+  <p>下表是 v0.5 的关键物料摘要；完整 37 行（含候选型号、封装、第二来源、询价优先级）见随附 <strong>UDB-1_关键BOM_v0.5.xlsx / .csv</strong>。本阶段是“关键 BOM 询价基线”，不是完整生产 BOM：全部阻容、ESD 阵列、连接器位号与端子数量在原理图冻结后由 EDA 导出。</p>
+  <table class="compact split tight">
+    <thead><tr><th style="width:17%">类别</th><th style="width:22%">建议位号</th><th style="width:31%">器件 / 规格</th><th>候选 / 备注</th><th style="width:7%">数量</th></tr></thead>
+    <tbody>
+    <tr><td class="k">隔离核心</td><td>U6</td><td>ISOUSB211DPR</td><td>HS/FS/LS；5kVrms；28-SSOP；TI 单源，提前备货</td><td>1</td></tr>
+    <tr><td class="k">USB Hub</td><td>U1</td><td>TUSB2514B 4 口 HS Hub</td><td>36-VQFN 6×6；pin-strap；无 EEPROM；替代需改板</td><td>1</td></tr>
+    <tr><td class="k">USB 桥 / EEPROM</td><td>U2, U3</td><td>FT4232H + 93LC56B</td><td>CH A JTAG / CH B SWO / CH C RS232 / CH D RS485；封装按供货</td><td>1+1</td></tr>
+    <tr><td class="k">探针 MCU</td><td>U4, U5</td><td>RP2040 + W25Q16JV</td><td>SWD/2×TTL/SPI/I²C/GPIO/自动化/UI；Flash 16Mbit</td><td>1+1</td></tr>
+    <tr><td class="k">GPIO 扩展</td><td>U8, U9</td><td>MCP23017 ×2</td><td>按键/蜂鸣器/电源使能/自动量程旁路/慢速 I/O</td><td>2</td></tr>
+    <tr><td class="k">PD 受电</td><td>U14</td><td>PD 3.0 sink 控制器</td><td>候选 CH224K / STUSB4500；15V/3A；原理图前锁定</td><td>1</td></tr>
+    <tr><td class="k">5V 母线</td><td>U15</td><td>5V/4A buck（≥20W）</td><td>候选 LM61460；TPS54560B 备选；v0.5 工程加固</td><td>1</td></tr>
+    <tr><td class="k">隔离电源</td><td>U7</td><td>15W 5V→5V/3A 模块</td><td>3kVrms 级；候选 TRACO TIM 15 系列；型号/认证待确认</td><td>1</td></tr>
+    <tr><td class="k">逻辑/目标电源</td><td>U16–U18, U23–U25, U26</td><td>3.3V/2A、1.8V/1A、1.8V_AUX；TPS22918×3；LM66100</td><td>目标三档选压；eFuse 2A + PTC 2A；1A 连续/2A 限流</td><td>1 组</td></tr>
+    <tr><td class="k">目标保护/测量</td><td>U10, U11</td><td>TPS25947 eFuse + INA226（目标）</td><td>10mΩ；I²C 0x40；PTC 2A；目标电压/电流/功率</td><td>1 组</td></tr>
+    <tr><td class="k">PD 输入监测</td><td>U33</td><td>INA226 + 10mΩ（PD 15V 输入）</td><td><strong>v0.5 新增</strong>；I²C 0x41；显示/预算</td><td>1 组</td></tr>
+    <tr><td class="k">外供测量</td><td>U12, U13, U27, Q1</td><td>INA228 ×2；1Ω/10mΩ；比较器；旁路 MOSFET</td><td>低 0–40mA / 高 0–3A；30/20mA 迟滞；EVT 做失效测试</td><td>1 组</td></tr>
+    <tr><td class="k">外供通断</td><td>Q2, Q3, U28</td><td>0–24V/3A 高边开关/背靠背 MOSFET + 驱动</td><td>方案待原理图验证；TVS、50mA/3A 保险、4mm×5</td><td>1 组</td></tr>
+    <tr><td class="k">隔离 USB-C 限流</td><td>U21, U22</td><td>TPS2553 ×2</td><td>每口 5V/500mA；FAULT 上报；CC Rp 56kΩ</td><td>2</td></tr>
+    <tr><td class="k">串口收发器</td><td>U19, U20</td><td>TRSF3243E + THVD1426</td><td>RS232 全 9 线 / RS485 12Mbps 自动方向</td><td>1+1</td></tr>
+    <tr><td class="k">参考 / 电平 / ESD</td><td>SW6–SW8, U29–</td><td>VIO 4 选 1 DIP ×3；LVC8T245/LVC1T45/LVC1G07；PCA9306；TVS</td><td>JTAG/SWD/TTL/SPI/GPIO；Ioff；具体数量按原理图</td><td>1 组</td></tr>
+    <tr><td class="k">连接器 / 端子</td><td>J1–J15, BT1–BT5</td><td>4× USB-C 16-pin；JTAG/SWD/UART/DB9/RS485/控制/扩展/TRIG/香蕉</td><td>150×100 紧凑前提：TTL 2×4、SWD4 2×2、香蕉约 9mm 间距</td><td>1 组</td></tr>
+    <tr><td class="k">分流 / 保护</td><td>R1–R3, F1–F3</td><td>1Ω 低量程；10mΩ 高量程；10mΩ 目标；PTC 2A；保险 50mA/3A</td><td>0.1–1%；脉冲/功率按失效场景核算</td><td>1 组</td></tr>
+    <tr><td class="k">本地 UI</td><td>DS1, SW1–SW5, BZ1</td><td>1.3″ OLED；5 按键；3.3V 蜂鸣器</td><td>顶面；I²C；可静音；开孔待结构</td><td>1 组</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="num">7.1</span>成本与供货</h3>
+  <div class="mini-kpi" style="break-inside:avoid">
+    <div class="box"><b>≈US$160–245</b><span>v0.5 核心 BOM / 套（1–10 套，±30–40%；不含 PCB/贴装/外壳/线缆/认证）</span></div>
+    <div class="box"><b>≈US$110–180</b><span>100 套量级核心 BOM 估算（需实时询价）</span></div>
+    <div class="box"><b>+US$3–5</b><span>v0.5 内部加固增量：5V/4A buck、PD 输入 INA226+10mΩ；仍在上述区间内</span></div>
+    <div class="box"><b>长交期/单源</b><span>FT4232H、ISOUSB211、FTDI 兼容 EEPROM、15W 隔离模块、PD sink、TUSB2514B</span></div>
+  </div>
+  <p class="small">价格/供货为 2026-12-30 调研量级；FT4232H 立创快照约 ¥282.61、ISOUSB211 约 ¥52.56、RP2040 约 ¥6.64。TUSB2514B、15W 模块、INA228、PD 控制器、高边开关/驱动等以实时询价为准。完整候选型号、第二来源与询价优先级见 XLSX/CSV。</p>
+  <div class="callout warn">
+    <div class="h">BOM 冻结前必须关闭的选型</div>
+    <p>① PD sink（CH224K / STUSB4500）与 15V/3A 兼容性；② 15W 5V→5V/3A 模块具体型号、尺寸、隔离/认证；③ 0–24V 高边开关/驱动；④ 5V/4A buck 型号与热；⑤ 连接器 MPN 的实际宽度/高度/伸出量（决定 150×100mm 是否仍有余量）；⑥ 1Ω 低量程支路在旁路失效下的安全验证。以上均是原理图/EVT 工程项，不是产品决策。</p>
+  </div>
+</section>
+
+<!-- ================= 8 LAYOUT ================= -->
+<section>
+  <h2><span class="num">08</span>150×100mm 布局、叠层与热</h2>
+  <p>150×100mm 已被接受，但它的真正约束不是 IC 面积，而是<strong>目标侧连接器边密度</strong>：JTAG 20-pin、DB9、2×TTL UART、5×4mm 香蕉和 2×隔离 USB-C 都要占板边。v0.5 用紧凑连接器组合（TTL UART 2×4、SWD 4-pin 2×2、约 9mm 间距香蕉座）换取余量；若改用标准大间距/单排件，需放宽板或移连接器。</p>
+
+  <div class="figure">
+    <img src="../out/figures/fig5a_floorplan.png" alt="UDB-1 v0.5 150×100mm 顶层布局分区示意">
+    <div class="caption"><b>图 5A　UDB-1 v0.5 150×100mm 顶层布局分区示意（概念稿，非最终机械图）。</b>主机侧在左，目标侧在右，中间为隔离带；连接器沿边分组；UI 在顶面。最终位置以连接器 MPN、伸出量与结构/DFM 评审为准。</div>
+  </div>
+
+  <h3><span class="num">8.1</span>目标侧连接器边预算（估算）</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:16%">板边</th><th style="width:47%">连接器组合（阶段）</th><th style="width:12%">估算边宽</th><th style="width:10%">可用</th><th>余量</th></tr></thead>
+    <tbody>
+    <tr><td class="k">上边（目标侧）</td><td>JTAG 20-pin 33 + SWD10 14 + SWD4 5 + TRIG 8 + 2×隔离 USB-C 18</td><td>≈78mm + 间隙 ≈8mm</td><td>≈98mm</td><td>≈12mm</td></tr>
+    <tr><td class="k">右边（目标侧）</td><td>RS232 DB9 31 + RS485 3-pin 15 + 5×4mm 香蕉 45</td><td>≈91mm + 间隙 ≈4mm</td><td>≈100mm</td><td>≈5mm</td></tr>
+    <tr><td class="k">下边（目标侧）</td><td>2×TTL UART（2×4，各≈12）+ 目标控制 17 + 扩展 26 + 目标电源 10</td><td>≈77mm + 间隙 ≈6mm</td><td>≈98mm</td><td>≈15mm</td></tr>
+    <tr><td class="k">左边（主机侧）</td><td>2× USB-C 18</td><td>≈18mm</td><td>≈100mm</td><td>大</td></tr>
+    </tbody>
+  </table>
+  <p class="small">估算基于常见器件外形，不含安装孔、板边禁布与连接器伸出量；<strong>3–5mm 余量很紧</strong>，必须在选型后复核。若 TTL UART 改回 1×8（约 20mm/个），下边增加约 16mm；若香蕉座改 12mm 间距，右边增加约 15mm——两种都会超。v0.5 因此锁定 2×4 TTL UART、2×2 SWD4 与紧凑香蕉座。<strong>4×M3 安装孔</strong>放在四角内侧，注意避让 USB-C/JTAG/OLED。</p>
+
+  <h3><span class="num">8.2</span>分区与关键布线</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:15%">区域</th><th style="width:30%">主要内容</th><th>布局规则</th></tr></thead>
+    <tbody>
+    <tr><td class="k">主机侧（左）</td><td>J1/J2、输入保护、ORing、PD sink、5V/4A buck、PD INA226、ISOUSB211/15W 主机侧</td><td>高电流回路短而宽；VBUS/PD 15V 先保护再 buck；J1/J2 靠左板边；输入 TVS 紧贴座；DATA 5V 与 PD 5V 的 ORing 靠近 5V 母线汇合点。</td></tr>
+    <tr><td class="k">隔离带</td><td>ISOUSB211、15W 模块跨带；Y 电容（如需）</td><td>≥8mm 无铜/开槽；除跨带器件外禁止走线/铺铜；主机 GND 与目标 GND 分离；开槽下方禁布；隔离带两端留净空，避免连接器/安装孔侵入。</td></tr>
+    <tr><td class="k">目标数字（中上）</td><td>TUSB2514B、FT4232H、RP2040、W25Q16、93LC56B、MCP23017</td><td>USB 90Ω 差分短直、等长、少换层；24/12MHz 晶振贴近芯片；去耦紧贴 PIN；RP2040 与 FT4232H 的 3.3V 岛分开；数字区远离 4mm 香蕉/大电流路径。</td></tr>
+    <tr><td class="k">目标电源/测量（右下）</td><td>eFuse、TPS22918、INA226/INA228、1Ω/10mΩ、比较器、旁路 MOS、高边开关、香蕉座</td><td>大电流功率环路最小化；1Ω/10mΩ 开尔文走线、对称；INA 差分对紧贴分流；比较器靠近 1Ω；MOSFET 栅极驱动短；香蕉座/端子靠右板边；与数字区分区。</td></tr>
+    <tr><td class="k">UI（右上顶面）</td><td>OLED、5 按键、蜂鸣器</td><td>OLED/按键可见可触；避开 JTAG/SWD 排线和 4mm 香蕉高度；I²C 走线短；蜂鸣器远离晶振/高阻抗节点。</td></tr>
+    <tr><td class="k">连接器边</td><td>J5–J15、BT1–BT5</td><td>ESD 紧贴连接器；串联电阻靠近源/连接器；插座下方留净空；板边分组与结构开口一致。</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="num">8.3</span>叠层、隔离、热与结构</h3>
+  <div class="two-col">
+    <div>
+      <h3 style="margin-top:0"><span class="num">8.3.1</span>建议叠层（6 层，1.6mm）</h3>
+      <ul>
+        <li>L1：器件 / USB 90Ω 差分 / 关键信号（参考 L2 GND）</li>
+        <li>L2：GND（完整平面，USB/射频回流）</li>
+        <li>L3：信号 + 局部电源（参考 L2/L4）</li>
+        <li>L4：电源（5V/3.3V/1.8V 分区，厚铜）</li>
+        <li>L5：GND（完整平面，隔离边界开槽）</li>
+        <li>L6：低速信号 / 连接器 / 辅助电源</li>
+      </ul>
+      <p class="small">最终叠层/阻抗由板厂按板材计算；跨隔离带的所有平面（含 GND）必须断开；高速 USB 只在主机侧/目标侧各自短路径，不能跨带。</p>
+    </div>
+    <div>
+      <h3 style="margin-top:0"><span class="num">8.3.2</span>热 / 高度 / 结构</h3>
+      <ul>
+        <li>热源：15W 隔离模块、5V/4A buck、eFuse、TPS22918、外供高边开关、TPS2553；留铜/热过孔，必要时加散热/导热点。12.5–13W 满载 30min 温升实测；40°C 环境建议降额。</li>
+        <li>顶面高度目标 &lt;28mm：4mm 香蕉座、DB9、OLED 模块、20-pin JTAG 是最高件；底面避免高件，保证安装面平整。</li>
+        <li>4×M3 安装孔四角内侧；与 OLED、按键、连接器伸出量一起做结构配合；外壳留散热孔/可触按键。</li>
+        <li>建议先做一块“连接器/电源前端”验证板或直接 EVT；150×100mm 紧凑板应等连接器 MPN 锁定后再投板。</li>
+      </ul>
+    </div>
+  </div>
+  <p class="small"><strong>可测试性：</strong>测试点覆盖 DATA/PD VBUS/CC、5V 母线、15W 隔离输出、3.3V/1.8V_AUX、目标三档、外供高/低量程与旁路、VTREF 三组、PWR_GOOD、USB-C DFP VBUS/CC、UART/JTAG/SWD/SPI/I²C、TRIG、INA 输出、蜂鸣器驱动。板边丝印标注电压/量程/极性/“无 USB-A、隔离 DFP 500mA”。</p>
+</section>
+
+<!-- ================= 9 VERIFY / NEXT ================= -->
+<section>
+  <h2><span class="num">09</span>验证、原理图拆分与下一步</h2>
+  <p>v0.5 没有待确认的产品决策。下面把“能进入原理图”所需的验证项、原理图拆分和工程关闭项列清楚；其中选型/测试项属于工程工作，不应再改变接口定义。</p>
+
+  <h3><span class="num">9.1</span>P0 关键验证清单</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:5%">#</th><th style="width:23%">验证项</th><th>通过标准 / 重点</th></tr></thead>
+    <tbody>
+    <tr><td>1</td><td>4× USB-C + TUSB2514B</td><td>Hub 4 口稳定枚举；J3/J4 DFP CC Rp 56kΩ、5V/500mA、FAULT；J1/J2 同时/单独；J3/J4 经 A→C 接 J-Link/ST-Link/LA 实测；HS 眼图/热插拔</td></tr>
+    <tr><td>2</td><td>PD + 5V 母线 + 15W</td><td>PD 15V/3A 协商；DATA 5V/PD ORing；5V/4A 输入余量；15W 模块满载 13W；PD INA226 读数与真实功率一致；满载 30min 温升</td></tr>
+    <tr><td>3</td><td>目标供电</td><td>1.8/3.3/5V 软件选压；1A 连续；2A 限流/峰值；eFuse/PTC；power cycle；反灌/短路；SOURCE OFF/INT/EXT 互锁</td></tr>
+    <tr><td>4</td><td>外部供电自动量程</td><td>0–40mA（1Ω）/0–3A（10mΩ）；30/20mA 迟滞；低→高/高→低；强制高；旁路开路/短路；50mA/3A 保险</td></tr>
+    <tr><td>5</td><td>JTAG / SWD / SWO</td><td>1.8/3.3/5V；JTAG OpenOCD 5–15MHz；SWD 1–5MHz；SWO CH B 2Mbaud；nSRST/nTRST；VTREF 掉电高阻；J6/J7 共用互斥</td></tr>
+    <tr><td>6</td><td>2×TTL UART</td><td>每路 1.8/3.3/5V 独立；RTS/CTS/DTR/DSR；≤1.5Mbaud；VIO_EXT/板载切换；目标未上电高阻；不输出 VCC</td></tr>
+    <tr><td>7</td><td>RS232 / RS485</td><td>DB9 全 9 线、1Mbps、DTE 方向；RS485 1/12Mbps、自动方向、120Ω 可切、fail-safe</td></tr>
+    <tr><td>8</td><td>SPI / I²C / GPIO</td><td>CS0/CS1；SPI 1/4/8MHz 波形；I²C 400k/1M；VIO 1.8/3.3/5V；GPIO 双向；I²C 地址无冲突；扩展口目标上拉</td></tr>
+    <tr><td>9</td><td>目标控制 / 自动下载</td><td>nRESET/BOOT0/BOOT1/PWR_EN/PWR_GOOD 时序；PWR_EN 开漏默认；ESP32 DTR/RTS、STM32 BOOT0 + nRESET ISP；GPIO0–3</td></tr>
+    <tr><td>10</td><td>UI / 自动化 / 安全</td><td>OLED/5 按键/蜂鸣器；CLI JSONL；本地宏；PD/外供/故障事件；心跳丢失策略；故障锁存/清除；2A+双口功率预算</td></tr>
+    <tr><td>11</td><td>机械 / 热 / 安规</td><td>连接器 MPN 实测边宽/伸出量/高度；150×100mm；4×M3；13W 温升；隔离带 ≥8mm/开槽；2.5kV 设计目标验证方案</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="num">9.2</span>建议原理图拆分（6 张）</h3>
+  <div class="three-col">
+    <div class="card">
+      <h4>① 主机 / 隔离 / 供电</h4>
+      <ul><li>J1/J2、保护、ORing、PD sink + 5V/4A、PD INA</li><li>ISOUSB211、15W 模块、3.3V/1.8V/AUX</li></ul>
+    </div>
+    <div class="card">
+      <h4>② Hub / FT4232H / 串口</h4>
+      <ul><li>TUSB2514B、24MHz、端口</li><li>FT4232H、93LC56B、JTAG/SWD/SWO、RS232/RS485</li></ul>
+    </div>
+    <div class="card">
+      <h4>③ RP2040 / 探针</h4>
+      <ul><li>RP2040、W25Q16、12MHz、CMSIS-DAP</li><li>2×TTL UART、UDB-CTL、SPI/I²C/GPIO</li></ul>
+    </div>
+    <div class="card">
+      <h4>④ 目标接口 / 电平</h4>
+      <ul><li>J5–J15、电平转换、串联/上下拉/ESD</li><li>VIO DIP ×3、VTREF 采样</li></ul>
+    </div>
+    <div class="card">
+      <h4>⑤ 电源 / 测量</h4>
+      <ul><li>目标 eFuse、TPS22918、INA226/PTC</li><li>外供高边、10mΩ/1Ω、比较器/旁路、INA228</li></ul>
+    </div>
+    <div class="card">
+      <h4>⑥ UI / 连接器 / 结构</h4>
+      <ul><li>OLED、按键、蜂鸣器、MCP23017</li><li>连接器、4mm 香蕉、4×M3、测试点</li></ul>
+    </div>
+  </div>
+
+  <h3><span class="num">9.3</span>下一步</h3>
+  <ul>
+    <li><strong>P0 前置验证（1–2 周）：</strong>先打接口/电源前端样片或利用评估板验证 PD sink、5V/4A、ISOUSB211 + TUSB2514B + FT4232H、PD INA、1A/2A 目标电源与自动量程；连接器先拿样比对边宽与高度。</li>
+    <li><strong>原理图/PCB（2–3 周）：</strong>按 6 张图拆分；导出完整 BOM/netlist；完成 150×100mm 6 层布局与结构评审；EVT 5 块。</li>
+    <li><strong>EVT（3 周）：</strong>按 9.1 表逐项验证；完成 SWO/SPI/I²C/TTL 时序、自动量程失效、满载热与 EMC 预扫。</li>
+    <li><strong>DVT/小批（2 周）：</strong>一致性、自检治具、引脚卡/用户手册、问题闭环。</li>
+  </ul>
+  <p class="small">建议总周期约 10–12 周（不含认证）；取决于 PD/15W 模块/连接器选型与 PCB 迭代。若需要进一步压缩，可先交付无本地宏/UI 的 EVT 版本，再迭代固件。</p>
+
+  <div class="callout ok">
+    <div class="h">工程关闭项（不是产品决策）</div>
+    <p>① PD sink 型号与 15V/3A 实测；② 15W 模块具体型号/尺寸/安规；③ 0–24V 高边开关/驱动；④ 5V/4A buck 与热；⑤ 连接器 MPN 边宽/高度/伸出量；⑥ 1Ω 低量程在旁路失效下的安全；⑦ SPI/I²C 固件速率/波形；⑧ 目标自供电时 OPT/EXT/INT 的固件状态机与外部 VTREF 判定；⑨ 2A 峰值 + 双隔离口的功率预算与热降额。</p>
+  </div>
+
+  <div class="signature">
+    <div>UDB-1 详细设计基线 v0.5 · 2026-12-30</div>
+    <div>全 USB-C · 4 口 Hub · 150×100mm · 架构冻结 / 可进入原理图</div>
+  </div>
+</section>
+
+<!-- ================= APPENDIX ================= -->
+<section>
+  <h2><span class="num">A</span>参考资料、文件索引与版本记录</h2>
+  <p class="small">以下为引脚定义、器件与协议的关键参考。参数、封装、价格与兼容性以最新数据手册和实测为准；本方案不构成最终选型、安规或认证结论。</p>
+  <ol class="refs">
+    <li>ARM / SEGGER, <em>J-Link Interface Description — 20-pin JTAG / 10-pin SWD pinout</em>：<a href="https://www.segger.com/products/debug-probes/j-link/technology/interface-description/">https://www.segger.com/products/debug-probes/j-link/technology/interface-description/</a></li>
+    <li>TI, <em>TUSB2514B Four-Port Hi-Speed USB 2.0 Hub Controller</em>：<a href="https://www.ti.com/product/TUSB2514B">https://www.ti.com/product/TUSB2514B</a>；数据手册：<a href="https://www.ti.com/lit/gpn/TUSB2514B">TUSB2514B DS</a></li>
+    <li>FTDI, <em>FT4232H Quad High Speed USB to Multipurpose UART/MPSSE</em>：<a href="https://ftdichip.com/wp-content/uploads/2024/05/DS_FT4232H.pdf">FT4232H DS</a>；<a href="https://ftdichip.com/products/ft4232h/">产品页</a></li>
+    <li>TI, <em>ISOUSB211 High/Full/Low Speed Isolated USB Repeater</em>：<a href="https://www.ti.com/product/ISOUSB211">https://www.ti.com/product/ISOUSB211</a>；<em>Powering the ISOUSB211</em> (SDAA460)：<a href="https://www.ti.com/lit/pdf/SDAA460">SDAA460</a></li>
+    <li>Raspberry Pi, <em>RP2040 Datasheet</em>：<a href="https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf">RP2040 DS</a>；<em>debugprobe</em>：<a href="https://github.com/raspberrypi/debugprobe">GitHub</a>（官方仅 SWD+UART）</li>
+    <li>TI, <em>INA226</em> / <em>INA228</em>：<a href="https://www.ti.com/product/INA226">INA226</a>、<a href="https://www.ti.com/product/INA228">INA228</a>；<em>TRSF3243E</em>：<a href="https://www.ti.com/product/TRSF3243E">TRSF3243E</a>；<em>THVD1426</em>：<a href="https://www.ti.com/product/THVD1426">THVD1426</a></li>
+    <li>TI, <em>TPS2553</em> / <em>TPS22918</em> / <em>TPS25947</em> / <em>LM66100</em>：<a href="https://www.ti.com/product/TPS2553">TPS2553</a>、<a href="https://www.ti.com/product/TPS22918">TPS22918</a>、<a href="https://www.ti.com/product/TPS25947">TPS25947</a>、<a href="https://www.ti.com/product/LM66100">LM66100</a></li>
+    <li>USB Implementers Forum, <em>USB Type-C Cable and Connector Specification</em>（16-pin / 24-pin、Rd/Rp、DFP/sink）；USB Power Delivery Specification（PD 3.0/3.1）。具体实现需核对最新版本。</li>
+    <li>Microchip, <em>MCP23017</em>：<a href="https://www.microchip.com/en-us/product/MCP23017">https://www.microchip.com/en-us/product/MCP23017</a>；<em>93LC56B</em>、<em>W25Q16JV</em> 数据手册（选型核对）。</li>
+    <li>TRACO Power, <em>TIM 15 系列</em>（15W 隔离 DC-DC 候选）：<a href="https://www.tracopower.com/">https://www.tracopower.com/</a>；具体 5V 输入/5V 输出型号需询价确认。</li>
+  </ol>
+  <div class="divider"></div>
+  <p class="small"><strong>文件索引：</strong>v0.5 PDF（本文件）；v0.4 方案 PDF；<code>out/figures/fig5a_floorplan.png</code> / SVG；<code>out/UDB-1_关键BOM_v0.5.xlsx</code> / CSV；源文件 <code>docs/report_v0.5.html</code> + <code>docs/report.css</code>；图源 <code>docs/gen_figures_v05.py</code>；BOM 源 <code>docs/gen_bom_v05.py</code>。</p>
+  <p class="tiny">版本记录：v0.5（2026-12-30）— 详细设计基线：固定 v0.4 已确认架构；给出连接器/USB-C/JTAG/SWD/TTL/RS232/RS485/目标控制/扩展/TRIG/电源引脚；明确独立 VTREF/VIO 与默认安全态；定义 UDB-CTL JSONL 协议、CLI 与 YAML 配方；补充关键 BOM 与 150×100mm 布局/边预算。v0.5 工程加固：5V/4A 母线、PD 输入 INA226、紧凑连接器与独立基准域。v0.4（2026-12-30）— 全 USB-C、TUSB2514B 4 口 Hub、取消 FT232RNL、SWO 改 FT4232H CH B、SPI/I²C/GPIO 改 RP2040、150×100mm；经用户确认。v0.3（2026-12-30）— 双 USB-C（DATA+PD）、1A 目标、自动量程、蜂鸣器、160×105mm。v0.2（2026-12-30）— 单板全集成、目标控制、OLED、自动化。v0.1（2026-12-30）— 首版架构。</p>
+  <p class="tiny">本报告是 UDB-1 的工程基线建议；所有器件选型、引脚封装、合规与安规结论需以数据手册、实时询价和 EVT 实测为准。v0.5 中所有“候选/待确认”均为工程选型项，不影响已确认的产品范围与接口定义。</p>
+</section>
+
+</body>
+</html>

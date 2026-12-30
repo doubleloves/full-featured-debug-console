@@ -1,0 +1,91 @@
+    <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="670" viewBox="0 0 1200 670">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/>
+      </marker>
+    </defs>
+    <rect width="1200" height="670" fill="#ffffff"/>
+    <text x="30" y="38" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="24" font-weight="700" fill="#0b5d57" text-anchor="start">B · 电源、测量与自动化链路</text>
+<text x="30" y="62" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.5" font-weight="400" fill="#5b6573" text-anchor="start">目标供电可由脚本控制；外部供电可测 0–24V/3A 高量程与 0–24V/20mA 低量程；默认 OFF，硬件互锁优先</text>
+<rect x="30" y="90" width="1140" height="150" rx="11" fill="#fffaf0" stroke="#e2c582" stroke-width="1.8"/>
+<text x="48" y="119" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="17.5" font-weight="700" fill="#7a5a00" text-anchor="start">目标供电（板载）：1.8 / 3.3 / 5.0V 单路可选，300mA 连续 / 500mA 限流，软件控制通断与循环</text>
+<rect x="48" y="135" width="142" height="58" rx="9" fill="#ffffff" stroke="#7a5a00" stroke-width="1.8"/>
+<text x="119.0" y="159" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="600" fill="#1f2937" text-anchor="middle">隔离 5V</text>
+<text x="119.0" y="178" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="400" fill="#1f2937" text-anchor="middle">10W</text>
+<polyline points="190,164 203,164" fill="none" stroke="#b7882b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="203" y="135" width="142" height="58" rx="9" fill="#ffffff" stroke="#7a5a00" stroke-width="1.8"/>
+<text x="274.0" y="159" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="600" fill="#1f2937" text-anchor="middle">TPS25947</text>
+<text x="274.0" y="178" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="400" fill="#1f2937" text-anchor="middle">eFuse 0.5A</text>
+<polyline points="345,164 358,164" fill="none" stroke="#b7882b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="358" y="135" width="155" height="58" rx="9" fill="#ffffff" stroke="#7a5a00" stroke-width="1.8"/>
+<text x="435.5" y="159" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="600" fill="#1f2937" text-anchor="middle">5V 直通</text>
+<text x="435.5" y="178" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="400" fill="#1f2937" text-anchor="middle">3.3V / 1.8V buck</text>
+<polyline points="513,164 526,164" fill="none" stroke="#b7882b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="526" y="135" width="142" height="58" rx="9" fill="#ffffff" stroke="#7a5a00" stroke-width="1.8"/>
+<text x="597.0" y="159" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="600" fill="#1f2937" text-anchor="middle">TPS22918 ×3</text>
+<text x="597.0" y="178" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="400" fill="#1f2937" text-anchor="middle">软件选一</text>
+<polyline points="668,164 681,164" fill="none" stroke="#b7882b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="681" y="135" width="142" height="58" rx="9" fill="#ffffff" stroke="#7a5a00" stroke-width="1.8"/>
+<text x="752.0" y="159" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="600" fill="#1f2937" text-anchor="middle">LM66100</text>
+<text x="752.0" y="178" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="400" fill="#1f2937" text-anchor="middle">理想二极管</text>
+<polyline points="823,164 836,164" fill="none" stroke="#b7882b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="836" y="135" width="142" height="58" rx="9" fill="#ffffff" stroke="#7a5a00" stroke-width="1.8"/>
+<text x="907.0" y="159" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="600" fill="#1f2937" text-anchor="middle">PTC + INA226</text>
+<text x="907.0" y="178" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="400" fill="#1f2937" text-anchor="middle">电流/电压/功率</text>
+<polyline points="978,164 991,164" fill="none" stroke="#b7882b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="991" y="135" width="142" height="58" rx="9" fill="#ffffff" stroke="#7a5a00" stroke-width="1.8"/>
+<text x="1062.0" y="159" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="600" fill="#1f2937" text-anchor="middle">目标电源端子</text>
+<text x="1062.0" y="178" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="400" fill="#1f2937" text-anchor="middle">2-pin 5.08mm</text>
+<text x="48" y="221" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="13.3" font-weight="400" fill="#5b6573" text-anchor="start">注：1.8V 输出低于常见 eFuse 最低工作电压，故 eFuse 位于 5V 输入侧；输出端由理想二极管、PTC 与限流共同保护。</text>
+<rect x="30" y="257" width="555" height="128" rx="11" fill="#fff4d6" stroke="#7a5a00" stroke-width="2.4"/>
+<text x="48" y="285" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="17.5" font-weight="700" fill="#7a5a00" text-anchor="start">外部供电直通 · 高量程</text>
+<text x="48" y="309" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.5" font-weight="400" fill="#1f2937" text-anchor="start">0–24V / 3A · 4mm 香蕉输入/输出 · 软件高边通断</text>
+<rect x="48" y="326" width="120" height="44" rx="8" fill="#ffffff" stroke="#7a5a00" stroke-width="1.6"/>
+<text x="108.0" y="344" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.6" font-weight="500" fill="#1f2937" text-anchor="middle">EXT IN</text>
+<text x="108.0" y="360" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.6" font-weight="400" fill="#1f2937" text-anchor="middle">香蕉</text>
+<polyline points="168,348 178,348" fill="none" stroke="#b7882b" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="178" y="326" width="120" height="44" rx="8" fill="#ffffff" stroke="#7a5a00" stroke-width="1.6"/>
+<text x="238.0" y="344" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.6" font-weight="500" fill="#1f2937" text-anchor="middle">30V/3A</text>
+<text x="238.0" y="360" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.6" font-weight="400" fill="#1f2937" text-anchor="middle">高边开关</text>
+<polyline points="298,348 308,348" fill="none" stroke="#b7882b" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="308" y="326" width="130" height="44" rx="8" fill="#ffffff" stroke="#7a5a00" stroke-width="1.6"/>
+<text x="373.0" y="344" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.6" font-weight="500" fill="#1f2937" text-anchor="middle">10mΩ</text>
+<text x="373.0" y="360" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.6" font-weight="400" fill="#1f2937" text-anchor="middle">INA228</text>
+<polyline points="438,348 448,348" fill="none" stroke="#b7882b" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="448" y="326" width="120" height="44" rx="8" fill="#ffffff" stroke="#7a5a00" stroke-width="1.6"/>
+<text x="508.0" y="344" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.6" font-weight="500" fill="#1f2937" text-anchor="middle">EXT OUT</text>
+<text x="508.0" y="360" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.6" font-weight="400" fill="#1f2937" text-anchor="middle">香蕉</text>
+<rect x="30" y="398" width="555" height="128" rx="11" fill="#e6f4f1" stroke="#0b5d57" stroke-width="2.4"/>
+<text x="48" y="426" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="17.5" font-weight="700" fill="#0b5d57" text-anchor="start">外部供电测量 · 低量程</text>
+<text x="48" y="450" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.5" font-weight="400" fill="#1f2937" text-anchor="start">0–24V / 20mA · 4-pin 端子 · INA228 + 2Ω 分流 · 20mA 保险</text>
+<rect x="48" y="467" width="150" height="44" rx="8" fill="#ffffff" stroke="#0b5d57" stroke-width="1.6"/>
+<text x="123.0" y="485" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.6" font-weight="500" fill="#1f2937" text-anchor="middle">LOW I IN</text>
+<text x="123.0" y="501" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.6" font-weight="400" fill="#1f2937" text-anchor="middle">4-pin</text>
+<polyline points="198,489 208,489" fill="none" stroke="#0b5d57" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="208" y="467" width="160" height="44" rx="8" fill="#ffffff" stroke="#0b5d57" stroke-width="1.6"/>
+<text x="288.0" y="485" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.6" font-weight="500" fill="#1f2937" text-anchor="middle">2Ω 分流</text>
+<text x="288.0" y="501" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.6" font-weight="400" fill="#1f2937" text-anchor="middle">INA228</text>
+<polyline points="368,489 378,489" fill="none" stroke="#0b5d57" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="378" y="467" width="150" height="44" rx="8" fill="#ffffff" stroke="#0b5d57" stroke-width="1.6"/>
+<text x="453.0" y="485" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.6" font-weight="500" fill="#1f2937" text-anchor="middle">LOW I OUT</text>
+<text x="453.0" y="501" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.6" font-weight="400" fill="#1f2937" text-anchor="middle">4-pin</text>
+<rect x="615" y="257" width="555" height="269" rx="11" fill="#f3e8ff" stroke="#6d28d9" stroke-width="2.4"/>
+<text x="633" y="286" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="19" font-weight="700" fill="#6d28d9" text-anchor="start">RP2040 · 自动化引擎</text>
+<text x="633" y="309" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.3" font-weight="400" fill="#5b6573" text-anchor="start">主机 USB CDC API / 本地宏 / 时间戳事件</text>
+<circle cx="635" cy="331" r="3.7" fill="#6d28d9"/>
+<text x="649" y="336" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.3" font-weight="450" fill="#1f2937" text-anchor="start">电源：目标电压选择、通断、power cycle、EXT 高边开关</text>
+<circle cx="635" cy="358" r="3.7" fill="#6d28d9"/>
+<text x="649" y="363" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.3" font-weight="450" fill="#1f2937" text-anchor="start">启动：BOOT0 / BOOT1 / nBOOT / nRESET / PWR_EN / PWR_GOOD</text>
+<circle cx="635" cy="385" r="3.7" fill="#6d28d9"/>
+<text x="649" y="390" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.3" font-weight="450" fill="#1f2937" text-anchor="start">时序：TRIG_IN / TRIG_OUT；DTR / RTS / DSR；复位与下载</text>
+<circle cx="635" cy="412" r="3.7" fill="#6d28d9"/>
+<text x="649" y="417" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.3" font-weight="450" fill="#1f2937" text-anchor="start">遥测：INA226 / INA228、VTREF、PWR_GOOD、端口故障；CSV/JSONL</text>
+<circle cx="635" cy="439" r="3.7" fill="#6d28d9"/>
+<text x="649" y="444" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.3" font-weight="450" fill="#1f2937" text-anchor="start">本地：1.3″ OLED + 5 按键；宏运行/进度/故障显示</text>
+<circle cx="635" cy="466" r="3.7" fill="#6d28d9"/>
+<text x="649" y="471" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.3" font-weight="450" fill="#1f2937" text-anchor="start">系统：I²C GPIO 扩展、看门狗、默认安全态、心跳丢失策略</text>
+<rect x="30" y="545" width="1140" height="72" rx="11" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+<text x="48" y="573" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="17.5" font-weight="700" fill="#991b1b" text-anchor="start">安全与互锁（硬件优先）</text>
+<text x="48" y="598" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="400" fill="#1f2937" text-anchor="start">SOURCE: OFF / INT / EXT 三档机械开关；INT 与 EXT 不同时使能；目标自供电时只用 OFF/VTREF；默认 OFF；1.8V 输出端不直接串 eFuse；外供低量程 20mA 保险。</text>
+<text x="30" y="650" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="13.5" font-weight="400" fill="#5b6573" text-anchor="start">本地显示与按键：PWR（通断/循环）、RST（复位脉冲）、BOOT（启动模式）、AUTO（运行宏）、MENU（切换页面）。</text>
+    </svg>

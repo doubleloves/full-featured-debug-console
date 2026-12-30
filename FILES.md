@@ -1,0 +1,62 @@
+# 文件索引
+
+> 当前机械接口为 **v0.9.2**；当前功能/UI 基线为 **v0.9**。v0.9.1 仅作历史。完整版本说明见 [CHANGELOG.md](CHANGELOG.md)。
+
+## 当前发布
+
+| 类型 | 文件 | 页数/行数 | 说明 |
+|---|---|---|---|
+| 功能/UI 基线 | [out/UDB-1_升级基线_v0.9.pdf](out/UDB-1_升级基线_v0.9.pdf) | 14 页 / 31 书签 | 2.0″ TFT、电源/1.2V/全双工升级 |
+| 机械接口 | [out/UDB-1_机械接口_v0.9.2.pdf](out/UDB-1_机械接口_v0.9.2.pdf) | 5 页 / 10 书签 | 4×M3、3+2 香蕉、显示螺柱加高 |
+| 关键 BOM | [out/UDB-1_关键BOM_v0.9.2.xlsx](out/UDB-1_关键BOM_v0.9.2.xlsx) · [CSV](out/UDB-1_关键BOM_v0.9.2.csv) | 34 行 | 含 4×M2.5 显示安装件 |
+| UI 概念 | [out/figures/fig9a_ui_dashboard.png](out/figures/fig9a_ui_dashboard.png) · [SVG](out/figures/fig9a_ui_dashboard.svg) | — | 2.0″ TFT 仪表盘概念 |
+| 机械图 | [out/figures/fig9b_mechanical_180x120.png](out/figures/fig9b_mechanical_180x120.png) | — | 4×M3、3+2 香蕉、2.0″ TFT |
+| 显示侧视图 | [out/figures/fig9c_display_standoff_side.png](out/figures/fig9c_display_standoff_side.png) | — | 4×M2.5 铜柱、屏下限高/外壳顶面 |
+
+## 源文件
+
+| 内容 | 文件 |
+|---|---|
+| v0.9 报告源 | [docs/report_v0.9.html](docs/report_v0.9.html) |
+| v0.9.2 机械接口源 | [docs/mechanical_v0.9.2.html](docs/mechanical_v0.9.2.html) |
+| 样式 | [docs/report.css](docs/report.css) |
+| v0.9.2 BOM 生成器 | [docs/gen_bom_v092.py](docs/gen_bom_v092.py) |
+| v0.9.2 图生成器 | [docs/gen_figures_v092.py](docs/gen_figures_v092.py) |
+| 构建说明 | [docs/BUILD.md](docs/BUILD.md) |
+
+## 历史发布（out/）
+
+| 版本 | PDF | BOM | 图 |
+|---|---|---|---|
+| v0.9.1 机械 | [机械接口 v0.9.1](out/UDB-1_机械接口_v0.9.1.pdf) | [BOM v0.9.1](out/UDB-1_关键BOM_v0.9.1.xlsx) | [fig9b（旧）](out/figures/fig9b_mechanical_180x120.png) |
+| v0.9 | [升级基线 v0.9](out/UDB-1_升级基线_v0.9.pdf) | [BOM v0.9](out/UDB-1_关键BOM_v0.9.xlsx) | [fig9a](out/figures/fig9a_ui_dashboard.png) |
+| v0.8 | [升级基线 v0.8](out/UDB-1_升级基线_v0.8.pdf) | [BOM v0.8](out/UDB-1_关键BOM_v0.8.xlsx) | [fig7a](out/figures/fig7a_input_power_isolated.png) |
+| v0.7 | [修正基线 v0.7](out/UDB-1_修正基线_v0.7.pdf) | [BOM v0.7](out/UDB-1_关键BOM_v0.7.xlsx) | [fig7a](out/figures/fig7a_input_power_isolated.png) |
+| v0.6 | [修订基线 v0.6](out/UDB-1_修订基线_v0.6.pdf) | [BOM v0.6](out/UDB-1_关键BOM_v0.6.xlsx) | [fig6a](out/figures/fig6a_host_power.png) · [fig6b](out/figures/fig6b_floorplan_160x110.png) |
+| v0.5 | [详细设计基线 v0.5](out/UDB-1_详细设计基线_v0.5.pdf) | [BOM v0.5](out/UDB-1_关键BOM_v0.5.xlsx) | [fig5a](out/figures/fig5a_floorplan.png) |
+| v0.4 | [方案 v0.4](out/UDB-1_通用调试板方案_v0.4.pdf) | — | fig4a/4b |
+| v0.3 | [方案 v0.3](out/UDB-1_通用调试板方案_v0.3.pdf) | — | fig3a/3b |
+| v0.2 | [方案 v0.2](out/UDB-1_通用调试板方案_v0.2.pdf) | — | fig2a/2b |
+| v0.1 | [方案 v0.1](out/UDB-1_通用调试板方案_v0.1.pdf) | — | fig1a/1b |
+
+> 注：v0.9.1 的机械图文件 `fig9b` 已被 v0.9.2 更新覆盖；v0.9.1 PDF 内嵌的是旧版图。历史版本中的图链接仍可用，但以对应版本 PDF 为准。
+
+## 历史源文件
+
+- 报告源：`docs/report.html`、`docs/report_v0.2.html` … `docs/report_v0.9.html`
+- BOM 生成器：`docs/gen_bom_v05.py` … `docs/gen_bom_v092.py`
+- 图生成器：`docs/gen_figures*.py`
+- 机械源：`docs/mechanical_v0.9.1.html`、`docs/mechanical_v0.9.2.html`
+- 全部图在 `out/figures/`（PNG + SVG）。
+
+## 调研与参考
+
+- 调研笔记：[research/system.md](research/system.md)、[research/probe.md](research/probe.md)、[research/serial.md](research/serial.md)。
+- 第三方 datasheet 仅本地留存（`research/refs/`，未纳入 Git）：ISOUSB211、TI SDAA460 应用笔记、Microchip USB2517；来源链接见 [research/refs/README.md](research/refs/README.md)。
+- 第三方名称/商标与再分发限制见 [NOTICE.md](NOTICE.md)。
+
+## 命名约定
+
+- `v0.X`：方案/架构基线；`v0.X.Y`：机械/补充修订。
+- `out/` 为生成物；`docs/` 为源；`research/` 为调研。
+- 当前机械接口：`UDB-1_机械接口_v0.9.2.pdf`；当前功能/UI：`UDB-1_升级基线_v0.9.pdf`；当前 BOM：`v0.9.2`（34 行）。

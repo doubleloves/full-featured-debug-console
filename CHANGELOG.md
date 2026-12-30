@@ -1,0 +1,68 @@
+# Changelog
+
+## v0.9.2 — 2026-12-31
+
+**机械接口：4×M3 孔位优先 + 5×香蕉 3+2 + 2.0″ TFT 螺柱加高。**
+
+- 4×M3 定位孔保留：中心距边 8mm，坐标 (8,8)/(172,8)/(8,112)/(172,112)mm，孔距 164×104mm；Ø3.2 成品孔 / Ø7 禁布（暂定 NPTH）。
+- 右侧 5×4mm 香蕉由单排改 3+2 两排：上行 IN+/IN−/GND，下行 OUT+/OUT−；右缘连接器总高 82mm，孔间净空 97mm；下边间隙收紧至 6mm。
+- 2.0″ TFT 用 4×M2.5 铜柱加高：H=10mm 默认（8–15mm 可调）；屏下器件 ≤8mm；5 键在屏外；4×M3 与显示铜柱独立；外壳顶面仍目标 <32mm。
+- BOM 33 → 34 行，新增“显示安装件”（4×M2.5 铜柱/螺钉）。
+- 文件：[机械接口 v0.9.2](out/UDB-1_机械接口_v0.9.2.pdf)、[BOM v0.9.2](out/UDB-1_关键BOM_v0.9.2.xlsx)、[CSV](out/UDB-1_关键BOM_v0.9.2.csv)、[侧视图](out/figures/fig9c_display_standoff_side.png)。
+
+## v0.9.1 — 2026-12-31
+
+**机械接口：孔位优先初版。** 4×M3、5×香蕉 3+2、右缘 82mm/孔间 97mm；后被 v0.9.2 的显示螺柱加高取代。文件：[机械接口 v0.9.1](out/UDB-1_机械接口_v0.9.1.pdf)、[BOM v0.9.1](out/UDB-1_关键BOM_v0.9.1.xlsx)。
+
+## v0.9 — 2026-12-31
+
+**显示/UI 升级。**
+
+- 1.3″ 128×64 OLED → **2.0″ 240×320 IPS TFT**（ST7789V，SPI，3.3V，无触摸）；像素约 9.4×，5 按键/蜂鸣器/本地宏保留；UI 仪表盘、页面、趋势/日志。
+- 4×M3 定位孔保留与外壳接口；180×120mm 不变；成本约 US$240–370/套（较 v0.8 +US$5–10）。
+- 文件：[升级基线 v0.9](out/UDB-1_升级基线_v0.9.pdf)、[BOM v0.9](out/UDB-1_关键BOM_v0.9.xlsx)、[UI 概念](out/figures/fig9a_ui_dashboard.png)。
+
+## v0.8 — 2026-12-30
+
+**电源、外供与 1.2V/全双工升级。**
+
+- 目标供电 2A 连续 / 3A 限流：30W 5V/6A 隔离、LM5176 5V/8A、eFuse 3A、TPS22975 6A、PTC 4A hold、1.8V/3.3V 3A 级稳压。
+- 外供 0–30V / 5A：5A 高边/保险/香蕉、10mΩ 高量程、1Ω/50mA 低量程、自动量程 30/20mA。
+- 1.2V 全目标接口：JTAG/SWD、2×TTL、目标控制、扩展口；约 15 颗 TXU、TCA39306×2 低/高 I²C 路径 + SW10。
+- 全双工 RS485/RS422：共用 CH D 与 5-pin 端子；THVD1426 半双工 12Mbps / ADM3491 全双工 10Mbps，硬件二选一；SWO 仍在 CH B。
+- 180×120mm；整板隔离；成本约 US$235–360/套（较 v0.7 +US$40–70）。
+- 文件：[升级基线 v0.8](out/UDB-1_升级基线_v0.8.pdf)、[BOM v0.8](out/UDB-1_关键BOM_v0.8.xlsx)、[全双工/1.2V图](out/figures/fig7a_input_power_isolated.png)。
+
+## v0.7 — 2026-12-30
+
+**输入优先/隔离遥测修正。**
+
+- LTC4417 → LTC4359×2 + LM339 比较器 + 背靠背 N-MOS；消除 256ms 掉电窗口。
+- ISO1540 + ISO7741 + 主机侧 3.3V LDO；主机侧输入遥测保留并隔离；ISOUSB211 上游改 5V 母线。
+- 自动量程先高量程、旁路方向；DFP 泄放；5V-only 降载。
+- 文件：[修正基线 v0.7](out/UDB-1_修正基线_v0.7.pdf)、[BOM v0.7](out/UDB-1_关键BOM_v0.7.xlsx)、[输入优先/隔离图](out/figures/fig7a_input_power_isolated.png)。
+
+## v0.6 — 2026-12-30
+
+**双 USB-C PD 优先、手焊友好、160×110mm。**
+
+- J1 DATA+PD 优先、J2 PD POWER 备用；LTC4417 三输入优先；LM5176 5V/4A；RP2040 Stamp；GL852G-60 SSOP-28；FT4232H LQFP-64；160×110mm；BOM 27 行。
+- 文件：[修订基线 v0.6](out/UDB-1_修订基线_v0.6.pdf)、[BOM v0.6](out/UDB-1_关键BOM_v0.6.xlsx)、[架构图](out/figures/fig6a_host_power.png)、[160×110布局](out/figures/fig6b_floorplan_160x110.png)。
+
+## v0.5 — 2026-12-30
+
+**详细设计基线。**
+
+- 固定 4×USB-C、4 口 Hub、FT4232H 通道分配、RP2040 控制通道、150×100mm、目标 1A/2A、PD 15V/3A、自动量程。
+- 给出连接器/USB-C/JTAG/SWD/TTL/RS232/RS485/目标控制/扩展/TRIG/电源引脚；UDB-CTL JSONL 协议、CLI/YAML、关键 BOM。
+- 文件：[详细设计基线 v0.5](out/UDB-1_详细设计基线_v0.5.pdf)、[BOM v0.5](out/UDB-1_关键BOM_v0.5.xlsx)、[150×100布局](out/figures/fig5a_floorplan.png)。
+
+## v0.4 — 2026-12-30
+
+**架构冻结版。** 全 USB-C、4 口 Hub、取消 FT232RNL、SWO 改 FT4232H CH B、SPI/I²C/GPIO 改 RP2040、150×100mm。文件：[方案 v0.4](out/UDB-1_通用调试板方案_v0.4.pdf)。
+
+## v0.3 / v0.2 / v0.1 — 2026-12-30
+
+- v0.3：双 USB-C、PD、1A 目标、自动量程、蜂鸣器、160×105mm；[方案 v0.3](out/UDB-1_通用调试板方案_v0.3.pdf)。
+- v0.2：单板全集成、目标控制、OLED、自动化；[方案 v0.2](out/UDB-1_通用调试板方案_v0.2.pdf)。
+- v0.1：首版方案建议书；[方案 v0.1](out/UDB-1_通用调试板方案_v0.1.pdf)。

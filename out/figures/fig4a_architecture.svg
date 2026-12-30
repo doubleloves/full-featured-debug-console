@@ -1,0 +1,72 @@
+    <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="775" viewBox="0 0 1200 775">
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
+    <rect width="1200" height="775" fill="#ffffff"/>
+    <text x="30" y="38" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="24" font-weight="700" fill="#0b5d57" text-anchor="start">A · UDB-1 v0.4 全 USB-C 优化架构</text>
+<text x="30" y="62" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.2" font-weight="400" fill="#5b6573" text-anchor="start">全 USB-C：DATA + PD + 2×隔离下行 · 4 口 HS Hub · 15W 隔离 · 目标 1A/2A · 紧凑 150×100mm</text>
+<rect x="365" y="100" width="38" height="360" fill="#fdf3e7" opacity="0.85"/>
+<line x1="365" y1="100" x2="365" y2="460" stroke="#d9a066" stroke-width="2" stroke-dasharray="7 6"/>
+<line x1="403" y1="100" x2="403" y2="460" stroke="#d9a066" stroke-width="2" stroke-dasharray="7 6"/>
+<text x="384" y="93" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.5" font-weight="700" fill="#b35c00" text-anchor="middle">电气隔离屏障</text>
+<rect x="30" y="110" width="150" height="80" rx="13" fill="#e8f1f8" stroke="#1f4e79" stroke-width="2.4"/>
+<text x="105" y="139" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="19" font-weight="700" fill="#1f4e79" text-anchor="middle">USB-C DATA</text>
+<text x="105" y="166" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.3" font-weight="400" fill="#1f2937" text-anchor="middle">PC · USB 2.0 HS + 5V</text>
+<rect x="30" y="225" width="150" height="80" rx="13" fill="#fff4d6" stroke="#7a5a00" stroke-width="2.4"/>
+<text x="105" y="254" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="18" font-weight="700" fill="#7a5a00" text-anchor="middle">USB-C PD POWER</text>
+<text x="105" y="281" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.3" font-weight="400" fill="#1f2937" text-anchor="middle">PD 3.0 受电 · 15V/3A</text>
+<rect x="200" y="230" width="145" height="75" rx="11" fill="#fffaf0" stroke="#7a5a00" stroke-width="2.4"/>
+<text x="272" y="258" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="17" font-weight="700" fill="#7a5a00" text-anchor="middle">PD sink</text>
+<text x="272" y="282" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="13.8" font-weight="400" fill="#1f2937" text-anchor="middle">协商 + 5V/3A buck</text>
+<rect x="200" y="135" width="145" height="72" rx="11" fill="#fffaf0" stroke="#7a5a00" stroke-width="2.4"/>
+<text x="272" y="162" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="16" font-weight="700" fill="#7a5a00" text-anchor="middle">输入保护 / ORing</text>
+<text x="272" y="187" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="13.5" font-weight="400" fill="#1f2937" text-anchor="middle">TVS / PTC / 理想二极管</text>
+<polyline points="180,150 200,165" fill="none" stroke="#475569" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<polyline points="180,265 200,267" fill="none" stroke="#475569" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<polyline points="272,230 272,207" fill="none" stroke="#b7882b" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="390" y="130" width="170" height="140" rx="13" fill="#fdebd8" stroke="#b35c00" stroke-width="2.4"/>
+<text x="475" y="163" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="21" font-weight="700" fill="#b35c00" text-anchor="middle">ISOUSB211</text>
+<text x="475" y="191" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="16.5" font-weight="400" fill="#1f2937" text-anchor="middle">USB 隔离中继器</text>
+<text x="475" y="214" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="16.5" font-weight="400" fill="#1f2937" text-anchor="middle">HS 480Mbps</text>
+<text x="475" y="237" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="16.5" font-weight="400" fill="#1f2937" text-anchor="middle">5kVrms 器件级</text>
+<polyline points="345,171 390,195" fill="none" stroke="#475569" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="590" y="150" width="270" height="85" rx="13" fill="#e6f4f1" stroke="#0b5d57" stroke-width="2.4"/>
+<text x="725" y="182" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="18.5" font-weight="700" fill="#0b5d57" text-anchor="middle">TUSB2514B · 4 口 HS Hub</text>
+<text x="725" y="202" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="13.2" font-weight="400" fill="#5b6573" text-anchor="middle">P1 FT4232H · P2 RP2040</text>
+<text x="725" y="221" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="13.2" font-weight="400" fill="#5b6573" text-anchor="middle">P3/P4 隔离 USB-C</text>
+<polyline points="560,200 590,195" fill="none" stroke="#475569" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<polyline points="660,235 660,268 470,268 470,300" fill="none" stroke="#475569" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<polyline points="690,235 690,280 970,280 970,300" fill="none" stroke="#475569" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="895" y="90" width="275" height="75" rx="13" fill="#fff4d6" stroke="#7a5a00" stroke-width="2.4"/>
+<text x="1032" y="121" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="20.5" font-weight="700" fill="#7a5a00" text-anchor="middle">15W 隔离 5V / 3A</text>
+<text x="1032" y="147" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.2" font-weight="400" fill="#1f2937" text-anchor="middle">PD 15V/3A 输入 · 3kVrms 级</text>
+<rect x="895" y="180" width="275" height="55" rx="11" fill="#fffaf0" stroke="#7a5a00" stroke-width="2"/>
+<text x="1032" y="214" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="16.2" font-weight="600" fill="#7a5a00" text-anchor="middle">3.3V · 1.8V_AUX · 目标供电</text>
+<polyline points="1032,165 1032,180" fill="none" stroke="#b7882b" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="430" y="300" width="310" height="160" rx="13" fill="#e6f4f1" stroke="#0b5d57" stroke-width="2.4"/>
+<text x="452" y="330" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="19.0" font-weight="700" fill="#0b5d57" text-anchor="start">FT4232H · 4 通道 USB 桥</text>
+<circle cx="452" cy="357" r="4" fill="#0b5d57"/>
+<text x="468" y="362" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.2" font-weight="500" fill="#1f2937" text-anchor="start">CH A · MPSSE → JTAG</text>
+<circle cx="452" cy="381" r="4" fill="#0b5d57"/>
+<text x="468" y="386" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.2" font-weight="500" fill="#1f2937" text-anchor="start">CH B · UART → SWO / 辅助 UART</text>
+<circle cx="452" cy="405" r="4" fill="#0b5d57"/>
+<text x="468" y="410" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.2" font-weight="500" fill="#1f2937" text-anchor="start">CH C · UART → RS232</text>
+<circle cx="452" cy="429" r="4" fill="#0b5d57"/>
+<text x="468" y="434" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.2" font-weight="500" fill="#1f2937" text-anchor="start">CH D · UART → RS485</text>
+<rect x="770" y="300" width="400" height="160" rx="13" fill="#e6f4f1" stroke="#0b5d57" stroke-width="2.4"/>
+<text x="792" y="330" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="19.0" font-weight="700" fill="#0b5d57" text-anchor="start">RP2040 · 探针 / 自动化 / UI</text>
+<circle cx="792" cy="357" r="4" fill="#0b5d57"/>
+<text x="808" y="362" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.0" font-weight="500" fill="#1f2937" text-anchor="start">SWD CMSIS-DAP v2 · nRESET</text>
+<circle cx="792" cy="381" r="4" fill="#0b5d57"/>
+<text x="808" y="386" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.0" font-weight="500" fill="#1f2937" text-anchor="start">2×TTL UART · RTS/CTS/DTR/DSR · VIO 独立</text>
+<circle cx="792" cy="405" r="4" fill="#0b5d57"/>
+<text x="808" y="410" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.0" font-weight="500" fill="#1f2937" text-anchor="start">SPI / I²C / GPIO 扩展 · 目标控制 · 自动量程</text>
+<circle cx="792" cy="429" r="4" fill="#0b5d57"/>
+<text x="808" y="434" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.0" font-weight="500" fill="#1f2937" text-anchor="start">自动宏 · OLED/按键/蜂鸣器 · PD 状态</text>
+<rect x="430" y="480" width="740" height="75" rx="13" fill="#e8f1f8" stroke="#1f4e79" stroke-width="2.4"/>
+<text x="452" y="509" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="18" font-weight="700" fill="#1f4e79" text-anchor="start">2× 隔离 USB-C 下行口（DFP）</text>
+<text x="452" y="534" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="13.6" font-weight="400" fill="#5b6573" text-anchor="start">P3/P4 · USB 2.0 · 5V/500mA · CC Rp 56kΩ；接原厂探针时用 USB-A→C 线/转接头</text>
+<rect x="30" y="580" width="1140" height="62" rx="11" fill="#f3e8ff" stroke="#6d28d9" stroke-width="2.2" stroke-dasharray="5 4"/>
+<text x="50" y="607" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="18" font-weight="700" fill="#6d28d9" text-anchor="start">本地 UI、蜂鸣器与自动化</text>
+<text x="50" y="631" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.5" font-weight="400" fill="#1f2937" text-anchor="start">1.3″ OLED + 5 按键 + 蜂鸣器 · RP2040 本地宏/状态显示 · 主机 CLI/API 配方 · 目标供电/自动量程见图 B</text>
+<text x="30" y="755" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="13.2" font-weight="400" fill="#5b6573" text-anchor="start">图例：蓝色 = 主机/隔离 USB；橙色 = 隔离；绿色 = 隔离侧控制；黄色 = 电源；紫色 = 自动化/UI。</text>
+<text x="1140" y="755" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="13.2" font-weight="500" fill="#5b6573" text-anchor="end">UDB-1 v0.4 · 全 USB-C · 目标 150×100mm</text>
+    </svg>

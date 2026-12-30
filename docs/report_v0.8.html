@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>UDB-1 通用多协议调试板 升级基线 v0.8</title>
+<link rel="stylesheet" href="report.css">
+<style>
+  .pin td:first-child{text-align:center;white-space:nowrap;font-weight:600;color:var(--navy);}
+  .split thead th{position:sticky;top:0;}
+  .nowrap{white-space:nowrap;}
+  tr{break-inside:avoid;}
+  thead{display:table-header-group;}
+</style>
+</head>
+<body>
+
+<!-- ================= COVER ================= -->
+<section class="cover">
+  <div class="cover-top">
+    <div class="eyebrow">Upgrade Baseline · v0.8 · 2A Target / 0–30V·5A Ext / 1.2V I/O / Full-Duplex</div>
+    <h1>UDB-1<br>通用多协议调试板</h1>
+    <div class="en">UPGRADE BASELINE · v0.8</div>
+    <p class="sub">目标供电 2A 连续 / 3A 限流 · 外部供电与测量 0–30V / 5A<br>JTAG/SWD、2×TTL UART、目标控制、扩展口 1.2–5.5V<br>CH D 共用 5-pin RS485/RS422（半双工/全双工二选一）· 180×120mm · 整板隔离</p>
+    <div class="meta">
+      <span class="tag">升级基线 v0.8</span>
+      <span class="tag">2026-12-30</span>
+      <span class="tag">成本 +US$40–70</span>
+      <span class="tag">全 USB-C · 4 口 Hub 不变</span>
+    </div>
+  </div>
+
+  <div class="cover-body">
+    <div class="spec-grid">
+      <div class="spec"><div class="k">2A / 3A</div><div class="v">目标供电连续 / 限流</div><div class="d">30W 5V/6A 隔离；LM5176 5V/8A；eFuse 3A；PTC 4A hold；3A 级负载开关与稳压</div></div>
+      <div class="spec"><div class="k">0–30V/5A</div><div class="v">外部供电与测量</div><div class="d">5A 高边开关、5A 保险、10mΩ 高量程、1Ω/50mA 低量程；5A 香蕉座</div></div>
+      <div class="spec"><div class="k">1.2–5.5V</div><div class="v">全目标接口电平</div><div class="d">JTAG/SWD、2×TTL UART、目标控制 2×6、扩展口；TXU + TCA39306×2；1.2/2.5V VIO</div></div>
+      <div class="spec"><div class="k">全双工</div><div class="v">RS485/RS422 · CH D</div><div class="d">ADM3491 全双工 10Mbps；THVD1426 半双工 12Mbps；5-pin 端子，硬件二选一</div></div>
+    </div>
+    <div class="recommend">
+      <div class="h">四个已确认选择的落地：2A/3A + 0–30V/5A；全目标接口 1.2V；CH D 共用全双工；180×120mm、+US$40–70</div>
+      <p>本版只做升级增量：<strong>不改整板主机-目标隔离</strong>（目标侧各接口仍共用隔离地），<strong>不增加每端口独立隔离</strong>；<strong>不增加第 5 路 UART 或换 Hub</strong>；<strong>SWO 仍在 CH B</strong>。全双工/半双工共用一个 5-pin 端子，硬件二选一、不能同时使用。1.2V 是<strong>接口电平</strong>支持，目标供电仍是 1.8/3.3/5V，不新增 1.2V 目标电源。</p>
+    </div>
+  </div>
+  <div class="cover-foot">
+    <div><span class="big">升级基线 v0.8</span><br>目标 2A/3A · 外供 0–30V/5A · 1.2V 全接口 · 全双工 RS485/422</div>
+    <div style="text-align:right">180×120mm · 整板隔离<br>2026-12-30 · 关键 BOM 33 行</div>
+  </div>
+</section>
+
+<!-- ================= 01 ================= -->
+<section class="chapter">
+  <h2><span class="num">01</span>本轮升级与边界</h2>
+  <p class="lead">v0.8 把目标供电提高到 2A 连续/3A 限流，外供提高到 0–30V/5A，并把 1.2V 覆盖到全部目标数字接口；同时保留整板隔离、4×USB-C、GL852G 4 口 Hub、FT4232H、RP2040 Stamp 和既有多协议接口。代价是 30W 隔离模块、5V/8A 升降压、5A 外供通路、15 颗 TXU 电平转换和 180×120mm 板面积。</p>
+
+  <table class="compact split">
+    <thead><tr><th style="width:17%">你的要求</th><th style="width:34%">v0.8 方案</th><th>边界 / 不做什么</th></tr></thead>
+    <tbody>
+      <tr><td class="k">目标 &gt;1A 连续、&gt;2A 峰值</td><td><strong>2A 连续 / 3A 限流</strong>；30W 5V/6A 隔离模块；LM5176 5V/8A 升降压；eFuse 3A；TPS22975 6A 负载开关（SON 2×2）；PTC 4A hold；3.3V/1.8V 3A 级稳压；INA226 10mΩ；J13 3A 级端子。</td><td>不承诺 3A 连续；3A 是限流点。5V-only 源不能满载，满载需 PD 15V/3A。目标电压仍为 1.8/3.3/5V，不新增 1.2V 目标供电。</td></tr>
+      <tr><td class="k">外供 &gt;24V/&gt;3A</td><td><strong>0–30V / 5A</strong>；30V/5A 背靠背高边开关；5A 保险；10mΩ 高量程 INA228；1Ω + 50mA 低量程；5A 香蕉座；自动量程 30/20mA 迟滞；先高量程启动。</td><td>外供只给被测板供电/测量，不给本板供电；不与 J13 同时作为 SOURCE；30V/5A 为上限，不做 48V。</td></tr>
+      <tr><td class="k">全双工 RS485/RS422</td><td>与半双工<strong>共用 FT4232H CH D 和同一个 5-pin 端子</strong>：THVD1426 半双工 12Mbps；ADM3491 全双工 10Mbps；硬件模式开关；全双工 DE 由 CH D RTS/TXDEN 控制。</td><td><strong>不能同时使用</strong>；不加第 5 路 UART、不换 Hub、不加 FT232H；SWO 仍在 CH B。全双工 10Mbps，不承诺 12Mbps。</td></tr>
+      <tr><td class="k">1.2V 覆盖</td><td>JTAG/SWD、2×TTL UART、目标控制 2×6、扩展口均为 <strong>1.2–5.5V</strong>；TXU0101/0104/0304 + TCA39306×2（低/高路径）+ SW10；TTL/扩展 VIO 增加 1.2/2.5V 档；1.2V/2.5V VIO LDO。</td><td>RS232/RS485 是线路电平接口，不是 1.2V 逻辑口；不做每端口独立隔离；1.2V 下 JTAG/SWD/UART/SPI 速率要降额，需 EVT 实测。</td></tr>
+      <tr><td class="k">尺寸 / 成本</td><td>工作尺寸 <strong>180×120mm</strong>（6 层）；按键/插座仍用大封装；成本约 <strong>US$235–360/套</strong>（1–10 套），比 v0.7 高约 US$40–70。</td><td>不是冻结结构；若 30W 模块/连接器/散热放不下，需评估 190×130mm。INA226/228、eFuse、TCA39306×2、USB-C、1.27mm SWD 仍有小封装例外。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <div class="h">v0.8 的三个硬边界</div>
+    <p><strong>① 隔离：</strong>仍是整板主机-目标隔离，目标侧 JTAG/SWD/TTL/RS232/RS485/控制/扩展/隔离 USB-C/测量共用一个隔离地，不做每端口独立隔离。<strong>② 1.2V：</strong>仅接口电平支持，不是目标电源；1.2V 目标需外部供电或走外供通道。<strong>③ 全双工：</strong>与半双工硬件二选一，共 CH D 和 5-pin 端子；不能同时，SWO 不受影响。</p>
+  </div>
+
+  <div class="mini-kpi">
+    <div class="box"><b>180×120</b><span>工作尺寸；主机 58mm + 隔离带 10mm + 目标 112mm</span></div>
+    <div class="box"><b>+$40–70</b><span>相对 v0.7；1–10 套 US$235–360/套</span></div>
+    <div class="box"><b>30W</b><span>5V/6A 隔离模块；目标 + 2×USB-C 负载 15/20W；含板卡总输入 18/23W</span></div>
+    <div class="box"><b>33 行</b><span>关键 BOM v0.8；含 30W、5A、1.2V、模式开关</span></div>
+  </div>
+
+  <p class="small">保持不变的已确认项：全 USB-C（无 USB-A）、4×USB-C、GL852G-60 4 口 Hub、FT4232H LQFP-64、RP2040 Stamp、MCP23017 SOIC-28、输入优先 LTC4359×2 + LM339、ISO1540/ISO7741 隔离遥测、ISOUSB211 上游 5V、自动量程、OLED/按键/蜂鸣器、自动下载与 VCP 分工、以及不做 FPGA/SoC 专项和每端口独立隔离。</p>
+</section>
+
+<!-- ================= 02 ================= -->
+<section class="chapter">
+  <h2><span class="num">02</span>电源升级：目标 2A/3A 与外供 0–30V/5A</h2>
+  <p class="lead">目标与外供仍相互独立：30W 隔离模块只服务目标侧；外供只做被测板供电/测量，不给 UDB-1 供电。满载的前提是 PD 15V/3A 输入；5V-only 源只能降载运行。</p>
+
+  <h3><span class="num">2.1</span>目标供电路径</h3>
+  <table class="compact split">
+    <thead><tr><th style="width:18%">环节</th><th style="width:37%">v0.8</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td class="k">输入与 5V 母线</td><td>J1 DATA+PD / J2 PD POWER（15V/3A）→ LTC4359×2 + LM339 优先 → INA226 → <strong>LM5176 5V/8A</strong>；保留 v0.7 的 ISO1540/ISO7741 隔离遥测与 ISOUSB211 上游 5V。</td><td>5V 母线需同时供 30W 模块输入和板卡负载，预留 8A。切换逻辑、上电默认使能和 256ms 消除沿用 v0.7。</td></tr>
+      <tr><td class="k">隔离电源</td><td><strong>30W 5V→5V/6A 隔离模块</strong>（3kVrms 级；具体型号待选）</td><td>目标 2A@5V = 10W，2×隔离 USB-C = 5W，3A 峰值 = 15W；模块负载 15W/20W，30W 模块余量 15W/10W；含板卡总输入 18W/23W。模块损耗约 3–4W，需热测试。</td></tr>
+      <tr><td class="k">目标 5V 输入保护</td><td>TPS25947 eFuse，<strong>3A 限流</strong>（5.5A/28mΩ 级，QFN 2×2，仍为小封装例外）</td><td>eFuse 放 5V 侧（1.8V 低于其最低输入）；3A 为限流点；反接/反向阻断；软启按手册。</td></tr>
+      <tr><td class="k">目标稳压</td><td><strong>3.3V/3A、1.8V/3A</strong>（3A/4A 级 SO-8/HTSSOP 候选）+ 1.8V_AUX；均为开关降压，不用 LDO 承担 2A</td><td>5V 档直通；1.8V/3.3V 档在 2A 连续时应满足热与压降。1.8V_AUX 供 ISOUSB211/TTL 参考。</td></tr>
+      <tr><td class="k">选压 / 防倒灌</td><td>3× 高电流负载开关（<strong>TPS22975</strong> 5.7V/6A、SON 8-pin 2×2、带散热焊盘候选）+ LM66100；先断后合/QOD</td><td>TPS22918 2A 不再适用。需核对封装、上升时间、QOD、热与供货。</td></tr>
+      <tr><td class="k">输出保护/测量</td><td>PTC <strong>4A hold</strong>（eFuse 3A 为主保护）；INA226 + 10mΩ；J13 2-pin 5.08mm</td><td>2A 连续时 3A PTC 在温升后会降额，故用 4A hold 避免误跳；3A 限流由 eFuse 保证。10mΩ 在 3A 为 30mV/90mW。</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="num">2.2</span>功率预算与输入限制</h3>
+  <table class="compact">
+    <thead><tr><th>负载</th><th style="width:20%">连续（2A 档）</th><th style="width:20%">峰值（3A 限流）</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>目标供电（最坏 5V）</td><td>10W（2A）</td><td>15W（3A）</td><td>1.8V/3.3V 档功耗更低；5V 为最坏。</td></tr>
+      <tr><td>2× 隔离 USB-C（500mA）</td><td>5W</td><td>5W</td><td>每口 5V/500mA，未变。</td></tr>
+      <tr><td>板卡逻辑/隔离</td><td>≈3W</td><td>≈3W</td><td>FPGA/SoC 专项不做；按当前逻辑。</td></tr>
+      <tr><td><strong>合计</strong></td><td><strong>≈18W</strong></td><td><strong>≈23W</strong></td><td>30W 模块自身负载 15W/20W，余量 15W/10W；含板卡总输入 18W/23W；5V 侧电流约 3.6–4.6A。</td></tr>
+      <tr><td>输入源</td><td>PD 15V/3A = 45W</td><td>PD 15V/3A = 45W</td><td>15V/3A 是满载前提；5V-only 3A = 15W，PC 5V 口更小。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <div class="h">5V-only 输入是硬限制</div>
+    <p>5V/8A 升降压只是把输入转换成 5V，<strong>不能从 5V/3A 源凭空取出 30W</strong>。5V-only 3A 源最多约 15W：目标 2A（10W）+ 2×隔离 USB-C（5W）+ 板卡（≈3W）会超载。固件必须用隔离后的 U33 遥测限制目标与 2×隔离 USB-C 的总功率；5V-only 时提示降载，PC 500/900mA 口只适合轻载。PD 15V/3A 才按 30W 满功率设计。</p>
+  </div>
+
+  <h3><span class="num">2.3</span>外供 0–30V / 5A 路径</h3>
+  <table class="compact split">
+    <thead><tr><th style="width:18%">环节</th><th style="width:38%">v0.8</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td class="k">输入/保护</td><td>0–30V；5A 保险；TVS；背靠背 30V/5A 高边开关（SO-8/DPAK + 驱动）</td><td>外供输入只接被测板；禁止给 UDB-1 供电；SOURCE=EXT 时 J13 不输出。5A 需热/压降/安规验证。</td></tr>
+      <tr><td class="k">高量程</td><td>10mΩ 分流 + INA228；<strong>0–5A</strong>；5A 时 50mV、250mW</td><td>5A 香蕉座、5A 保险、5A 走线；30V×5A = 150W 通路。</td></tr>
+      <tr><td class="k">低量程</td><td>1Ω + 50mA 保险；<strong>0–40mA</strong>；旁路 N-MOS（漏极 IN+、源极 OUT+）</td><td>上电先高量程，&lt;20mA 延时后切低量程；30/20mA 迟滞；保留强制高量程。</td></tr>
+      <tr><td class="k">测量/量程</td><td>INA228×2（高/低各一）；自动量程 0–40mA / 0–5A；30/20mA 切换</td><td>低→高 &gt;30mA 立即；高→低 &lt;20mA 持续约 100ms；EVT 调延时/阈值。</td></tr>
+      <tr><td class="k">连接器</td><td>5× 4mm 香蕉（IN±/OUT±/GND），约 10mm 间距；5A 级</td><td>香蕉座与线缆按 5A 温升选；30V 爬电/间距按安规。</td></tr>
+    </tbody>
+  </table>
+  <p class="small">外供自动量程与旁路方向沿用 v0.7；仅量程上限从 3A 提升到 5A，保护/分流/连接器相应升级。目标 2A 连续与外部 5A 不叠加到同一路径，各自独立。</p>
+</section>
+
+<!-- ================= 03 ================= -->
+<section>
+  <h2><span class="num">03</span>1.2V 全目标接口：TXU + 双路径 TCA39306</h2>
+  <p class="lead">JTAG/SWD、2×TTL UART、目标控制 2×6、扩展口全部改为 1.2–5.5V 电平。推挽信号用 <strong>TXU0101/0104/0304</strong>（1.1–5.5V，固定方向、三态 OE）。I²C 不能用单颗固定侧 TCA39306 覆盖 1.2–5V 目标，改用<strong>两颗 TCA39306 组成低/高路径 + SW10 档位</strong>（0.9–5.5V，1MHz）。双向的 SWDIO、目标控制 GPIO0–3、扩展 GPIO0–3 用两颗方向受控的 TXU + OE 实现，必须在固件里加方向/死区控制。</p>
+
+  <table class="compact split">
+    <thead><tr><th style="width:14%">接口</th><th style="width:25%">1.2V 实现</th><th style="width:22%">参考 / VIO</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td class="k">JTAG 20-pin</td><td>TCK/TMS/TDI 前向 + TDO 反向：<strong>TXU0304 ×1</strong>；nTRST/nSRST 用开漏 N-MOS + VTREF 上拉</td><td>J5 VTREF，1.2–5.5V；与 SWD/目标控制不共网</td><td>1.2V 下 TCK 需降额；目标 TDO 回到 3.3V；不做 RTCK。</td></tr>
+      <tr><td class="k">SWD 10-pin / 4-pin</td><td>SWCLK 前向、SWO 反向：TXU0304 ×1；<strong>SWDIO 双向：TXU0101 ×2</strong>（前向/反向各一，OE 控制）；nRESET 开漏</td><td>J6/J7 VTREF，1.2–5.5V</td><td>SWDIO 方向切换由 RP2040 固件控制，需加入 turnaround/死区；1.2V 下 SWD 低速验证。4-pin 无 nRESET/SWO。</td></tr>
+      <tr><td class="k">2× TTL UART</td><td>每路 TX/RTS/DTR 前向 + RX/CTS/DSR 反向：<strong>TXU0104 ×2/路</strong>（共 4 颗）</td><td>VIO_UART0/1：<strong>1.2/1.8/2.5/3.3/5V/EXT</strong>；默认 EXT</td><td>每路独立 6 选 1；VIO 仅参考，不输出 VCC；1.2V 下建议从 115.2k–1Mbaud 起测。</td></tr>
+      <tr><td class="k">SWO</td><td>目标 SWO → CH B RXD，经 SWD TXU0304 的反向通道（与 SWD 共用，不增加 TXU）</td><td>SWD VTREF</td><td><strong>仍在 CH B</strong>，不新增 UART；1.2V SWO 速率降额；SWO/辅助 UART 分工不变。</td></tr>
+      <tr><td class="k">目标控制 2×6</td><td>BOOT0/BOOT1/PWR_EN 前向 + PWR_GOOD 反向：<strong>TXU0304 ×1</strong>；GPIO0–3 双向：<strong>TXU0104 ×2</strong>（OE 方向控制）；nRESET 开漏</td><td>J12 VTREF，1.2–5.5V；GPIO 由 MCP23017 3.3V 侧驱动</td><td>PWR_EN 推挽经 TXU（支持 1.2V）；nRESET 开漏+VTREF 上拉；GPIO 方向需固件逐位设置，默认输入/高阻。</td></tr>
+      <tr><td class="k">扩展口 2×10</td><td>SPI SCLK/MOSI/CS0/CS1 前向 TXU0104 + MISO 反向 TXU0101；I²C：<strong>TCA39306 ×2（LOW/HIGH 路径）+ SW10</strong>；GPIO0–3 双向 TXU0104 ×2</td><td>VIO_EXP：<strong>1.2/1.8/2.5/3.3/5V/EXT</strong>；默认 EXT</td><td>1.2V I²C 需目标侧上拉到 VIO_EXT；1MHz 为 EVT 目标；SPI 1.2V 建议 1–4MHz 起测；I²C 低/高档位由 SW10 选。</td></tr>
+      <tr><td class="k">目标电源</td><td>不变：1.8/3.3/5V；eFuse 3A</td><td>—</td><td><strong>不输出 1.2V</strong>；1.2V 目标请外部供电或使用外供通道。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="two-col">
+    <div>
+      <h3><span class="num">3.1</span>VIO / 参考与上电顺序</h3>
+      <ul>
+        <li><strong>JTAG/SWD/目标控制：</strong>用各自的 <strong>VTREF</strong>（1.2–5.5V）作为目标侧 VCCB；VTREF 来自目标，不向目标供电。掉电时 TXU 进入 Ioff/高阻。</li>
+        <li><strong>TTL UART / 扩展口：</strong>SW6/SW7/SW8 改为 <strong>6 选 1</strong>：1.2/1.8/2.5/3.3/5V/EXT，默认 EXT；每路独立。板载 1.2V/2.5V LDO 各 0.5A，仅作 VIO 参考，不向目标供电。</li>
+        <li><strong>目标优先：</strong>先给目标上电，再选择板载 VIO；不得用 VIO_EXT 给目标供电；目标未上电时不要用板载 VIO 档强驱。</li>
+        <li><strong>1.2V/2.5V LDO：</strong>由 3.3V 供电；注意低压差/热；若目标提供 1.2V VIO_EXT，优先 EXT，减少板载 LDO 噪声/功耗。</li>
+        <li><strong>I²C 档位：</strong>SW10 选择 LOW（1.2–3.3V）或 HIGH（5V），与两颗 TCA39306 的 EN 互斥，默认 LOW；VIO=EXT 时按目标实际电平选择。LOW 路径 VREF1=目标、VREF2=3.3V；HIGH 路径 VREF1=3.3V、VREF2=目标 5V。目标侧上拉到 VIO_EXT，主机侧上拉到 3.3V。</li>
+      </ul>
+    </div>
+    <div>
+      <h3><span class="num">3.2</span>方向控制与固件变更</h3>
+      <ul>
+        <li><strong>SWDIO：</strong>前向/反向 TXU0101 的 OE 由 RP2040 控制，任一时刻只使能一侧；SWD 读周期插入 turnaround；默认两侧高阻。</li>
+        <li><strong>目标控制/扩展 GPIO：</strong>每组 2 颗 TXU0104（一正一反），OE 互斥；MCP23017/RP2040 先把数据脚设为输入再切方向，避免同时驱动。</li>
+        <li><strong>默认态：</strong>上电/reset 后全部输入/高阻；目标未上电或 VTREF 丢失时不得输出；I²C 未选路径 EN 拉低。</li>
+        <li><strong>工作量：</strong>TXU 约 15 颗 + TCA39306 2 颗 + SW10；固件新增方向/OE 状态机与 1.2V 速率档位，不能直接沿用 v0.7 的固定方向 LVC 逻辑。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3><span class="num">3.3</span>1.2V 速率：必须降额，需 EVT 实测</h3>
+  <table class="compact">
+    <thead><tr><th>接口</th><th>≥1.8V（v0.5/v0.7 目标）</th><th>1.2V（v0.8 EVT 起始目标）</th><th>原因</th></tr></thead>
+    <tbody>
+      <tr><td class="k">JTAG</td><td>5–15MHz（EVT）</td><td>从 1MHz 起，逐步测到 5MHz；不保证 15MHz</td><td>TXU 在 1.2V 的 tpd 可达 30–100ns；TDO 往返再叠加。</td></tr>
+      <tr><td class="k">SWD</td><td>1–5MHz</td><td>从 500kHz–1MHz 起，测到 2MHz；不保证 5MHz</td><td>SWDIO 方向切换 + OE 使能/关断延迟（可达百 ns 级）。</td></tr>
+      <tr><td class="k">TTL UART</td><td>≤1.5Mbaud（常用）</td><td>从 115.2k–1Mbaud 起测；1.2V 不按 12Mbaud 设计</td><td>TXU 1.2V 输出驱动仅 1.5mA 级；边沿/延迟限制。</td></tr>
+      <tr><td class="k">SWO</td><td>1–2Mbaud</td><td>降额测试；先 1Mbaud 以下</td><td>CH B UART + 反向 TXU。</td></tr>
+      <tr><td class="k">SPI / I²C</td><td>SPI 4–8MHz；I²C 400k/1M</td><td>SPI 1–4MHz；I²C 400k/1M 需实测</td><td>TXU 延迟、1.2V 边沿、线缆电容、目标上拉。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <div class="h">1.2V 的边界与风险</div>
+    <p><strong>不新增 1.2V 目标供电；</strong>1.2V 目标必须由外部供电或外供通道提供。1.2V 下 TXU 的传播延迟/OE 延迟远大于 3.3–5V，JTAG/SWD/UART/SPI 速率必须降额；SWDIO 与 GPIO 的 OE 方向切换增加固件复杂度，不能承诺现有 CMSIS-DAP 直接达到原速率。<strong>TXU 的 VCCB/VCCA 均可 1.1–5.5V</strong>，所以 1.2V 无需双路径；但 1.2V 输出驱动能力弱，长线/大电容需串阻和实测。板载 1.2/2.5V VIO 会经 TXU 输出侧向未上电目标倒灌，必须遵守“目标先上电、默认 EXT、断电切换”。</p>
+  </div>
+
+  <p class="small">TXU 与 TCA39306 选型依据：TI TXU0304（4-bit，3 正+1 反，TSSOP-14，1.1–5.5V，三态 OE）；TXU0104（4-bit 单向）；TXU0101（1-bit）；TCA39306（双路双向 I²C，0.9–5.5V）两颗：LOW 路径 VREF1=目标(1.2–3.3V)/VREF2=3.3V；HIGH 路径 VREF1=3.3V/VREF2=目标(5V)；EN 互斥。具体封装/库存/价格需核对；TCA39306 的 1.2V/5V 路径与 TXU 的 1.2V 时序均以 EVT 为准。</p>
+</section>
+
+<!-- ================= 04 ================= -->
+<section>
+  <h2><span class="num">04</span>全双工 RS485/RS422：共用 CH D 与 5-pin 端子</h2>
+  <p class="lead">不增加第 5 路 UART、不改 Hub、不动 SWO。FT4232H CH D 在两种模式间共用，半双工用 THVD1426（12Mbps 自动方向），全双工/RS422 用 ADM3491（10Mbps），通过硬件模式开关二选一、不能同时使用。</p>
+
+  <table class="compact pin">
+    <thead><tr><th style="width:10%">Pin</th><th style="width:22%">全双工/RS422</th><th style="width:22%">半双工 RS485</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><strong>TX+ (Y)</strong></td><td><strong>A</strong></td><td>全双工发送正；半双工 A。5-pin 端子 pin 1 方形。</td></tr>
+      <tr><td>2</td><td><strong>TX− (Z)</strong></td><td><strong>B</strong></td><td>全双工发送负；半双工 B。</td></tr>
+      <tr><td>3</td><td><strong>RX+ (A)</strong></td><td>NC</td><td>全双工接收正；半双工时端子 pin 3 不参与。</td></tr>
+      <tr><td>4</td><td><strong>RX− (B)</strong></td><td>NC</td><td>全双工接收负；半双工时端子 pin 4 不参与。</td></tr>
+      <tr><td>5</td><td>GND</td><td>GND</td><td>目标侧隔离地；5.08mm 5-pin 插拔端子，带 TVS/保护。</td></tr>
+    </tbody>
+  </table>
+
+  <table class="compact split">
+    <thead><tr><th style="width:16%">模式</th><th style="width:20%">收发器</th><th style="width:20%">CH D 逻辑</th><th>总线 / 终端</th></tr></thead>
+    <tbody>
+      <tr><td class="k">半双工 RS485</td><td><strong>THVD1426</strong>（3.3V，12Mbps，自动方向，fail-safe）</td><td>TXD/RXD；无需 DE/RE；自动方向</td><td>pin1/2 = A/B；120Ω 可切（默认 OFF）；pin3/4 不用。</td></tr>
+      <tr><td class="k">全双工 RS485/RS422</td><td><strong>ADM3491</strong>（3.3V，10Mbps，全双工，SOIC-14）</td><td>TXD/RXD；<strong>DE 由 CH D RTS/TXDEN 控制</strong>；/RE 常低（接收使能），CS 决定何时驱动</td><td>pin1/2 = TX+ (Y)/TX− (Z)；pin3/4 = RX+ (A)/RX− (B)；RX 对 120Ω 可切，TX 对终端可选；fail-safe/偏置按需求。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="two-col">
+    <div>
+      <h3><span class="num">4.1</span>模式开关与互锁</h3>
+      <ul>
+        <li><strong>硬件二选一：</strong>模式开关（多刀双掷，≥6 刀，或两块 4PDT 联动/6 位跳线块）同时切换 <strong>CH D 的 TXD/RXD</strong> 与 <strong>5-pin 端子总线</strong>；不能只切总线，否则两个收发器会同时驱动 CH D RXD 或总线。</li>
+        <li><strong>未选收发器：</strong>断开/禁用；不能让两个驱动器同时上总线。模式切换仅在<strong>断电</strong>时进行，不支持软件热切换。</li>
+        <li><strong>不能同时：</strong>半双工与全双工二选一；SWO 仍走 CH B，不随模式改变。</li>
+        <li><strong>终端：</strong>半双工 A/B 120Ω 可切；全双工 RX 对 120Ω 可切，TX 对按链路决定；默认 OFF，启用时丝印标注。RS422 为 4 线点对点/多点，按链路端接与偏置。</li>
+      </ul>
+    </div>
+    <div>
+      <h3><span class="num">4.2</span>速率与软件</h3>
+      <ul>
+        <li><strong>速率：</strong>半双工 THVD1426 最高 12Mbps；全双工 ADM3491 最高 10Mbps。若必须 12Mbps 全双工，需换用 ≥12Mbps 全双工收发器，v0.8 不承诺。</li>
+        <li><strong>DE 控制：</strong>CH D 具备完整 MODEM 与 TXDEN 信号，全双工用 RTS/TXDEN 控制 DE；半双工自动方向不依赖 RTS。FT4232H 的 CH C/D 仍有完整 MODEM 信号。</li>
+        <li><strong>CLI/COM：</strong>CH D 仍作为同一个 RS485 COM；全双工/半双工由硬件模式决定，不做软件同时使能。SWO 仍是独立 COM（CH B）。</li>
+        <li><strong>保留：</strong>RS232 DB9、SWO CH B、TTL UART 2 路、扩展口均不变。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <div class="h">5-pin 端子的取舍</div>
+    <p>这样可以在不增加 UART 和 Hub 口的前提下，用同一个连接器同时覆盖半双工 A/B 和全双工 TX±/RX±。代价是模式切换必须手动、只能断电操作，且全双工上限为 10Mbps。若以后要求“半双工和全双工同时可用”，就必须增加第 5 路 UART（或更换 Hub/桥），那是另一版架构。</p>
+  </div>
+</section>
+
+<!-- ================= 05 ================= -->
+<section>
+  <h2><span class="num">05</span>180×120mm、成本与风险</h2>
+  <p class="lead">180×120mm 是工作目标，不是结构冻结。主机侧由 v0.7 的 45mm 放宽到 58mm，隔离带 10mm，目标侧 112mm；目标侧仍按 v0.6/v0.7 的连接器组合估算，右侧增加 5-pin 端子宽度。</p>
+
+  <h3><span class="num">5.1</span>边预算（180×120mm）</h3>
+  <table class="compact">
+    <thead><tr><th style="width:16%">板边</th><th style="width:45%">连接器组合</th><th style="width:13%">估算</th><th style="width:10%">可用</th><th>余量</th></tr></thead>
+    <tbody>
+      <tr><td class="k">右边（目标）</td><td>DB9 31 + 5-pin RS485/RS422 25 + 5×4mm 香蕉 50 + 间隙 6</td><td>112mm</td><td>120mm</td><td>≈8mm</td></tr>
+      <tr><td class="k">上边（目标）</td><td>JTAG 20 33 + SWD10 14 + SWD4 10 + TRIG 8 + 2×隔离 USB-C 18 + 间隙 12</td><td>95mm</td><td>112mm</td><td>≈17mm</td></tr>
+      <tr><td class="k">下边（目标）</td><td>2×TTL UART（1×8，各 20.3）+ 目标控制 15.2 + 扩展 25.4 + 目标电源 10 + 间隙 9</td><td>100.2mm</td><td>112mm</td><td>≈11.8mm</td></tr>
+      <tr><td class="k">左边（主机）</td><td>2× USB-C 18；其余主机侧用于 30W 模块、LM5176、输入优先与隔离</td><td>—</td><td>120mm</td><td>需布局确认</td></tr>
+      <tr><td class="k">主机侧深度</td><td>输入/30W 隔离/LM5176/隔离遥测；目标侧从 x=68mm 开始</td><td>58mm + 10mm 隔离带</td><td>180mm</td><td>目标 112mm</td></tr>
+    </tbody>
+  </table>
+  <p class="small">连接器宽度按 v0.6/v0.7 的估算延续；5-pin 端子比原 3-pin 宽约 10mm，已计入右边 112mm。最终以连接器 MPN 实测为准；30W 模块、8A 电感和 5A 通路的实际尺寸/散热可能迫使 180×120mm 放大到 190×130mm。</p>
+
+  <h3><span class="num">5.2</span>成本（关键 BOM 33 行）</h3>
+  <div class="mini-kpi">
+    <div class="box"><b>US$235–360</b><span>1–10 套；不含 PCB/贴装/外壳/线缆/认证</span></div>
+    <div class="box"><b>US$175–270</b><span>100 套量级估算（需实时询价）</span></div>
+    <div class="box"><b>+US$40–70</b><span>相对 v0.7（US$195–290）</span></div>
+    <div class="box"><b>+22.7%</b><span>板面积 160×110 → 180×120mm</span></div>
+  </div>
+  <p class="small">主要增量：30W 隔离模块（替代 15W）、5V/8A 升降压、3A 目标 eFuse/负载开关/PTC、5A 外供高边/保险/分流/香蕉、15 颗 TXU + 2 颗 TCA39306 + 1.2/2.5V VIO、ADM3491 与模式开关、板面积与 30W 模块散热。价格量级参考 2026-12-30，±30–40%，需实时询价。</p>
+
+  <h3><span class="num">5.3</span>必须验证的风险</h3>
+  <table class="compact">
+    <thead><tr><th style="width:24%">风险</th><th style="width:12%">等级</th><th>缓解 / 验证</th></tr></thead>
+    <tbody>
+      <tr><td class="k">30W 模块 / 5V/8A / 180×120 热与尺寸</td><td>高</td><td>先冻结 30W 模块型号与尺寸；30W 模块约 3–4W 损耗，5V/8A 电感/ MOSFET 发热；主机侧 58mm 复核；必要时 190×130mm 或散热结构。</td></tr>
+      <tr><td class="k">5V-only 无法满载</td><td>高</td><td>固件按 U33 隔离遥测限制目标 + 2×隔离 USB-C；UI/CLI 明确提示；满载测试用 PD 15V/3A。</td></tr>
+      <tr><td class="k">1.2V 时序与固件方向控制</td><td>高</td><td>TXU 在 1.2V 的 tpd/OE 延迟；SWDIO/GPIO turnaround；先做 1.2V 低速验证；不承诺原 15MHz/5MHz 速率。</td></tr>
+      <tr><td class="k">全双工 10Mbps / 模式开关 / 端接</td><td>中高</td><td>ADM3491 10Mbps；模式开关逻辑+总线同时切换；CH D RTS/TXDEN DE；120Ω 可切；半/全互斥与 SWO 回归。</td></tr>
+      <tr><td class="k">5A 外供路径热/压降/保护</td><td>高</td><td>5A 保险/香蕉/高边/分流 30V 额定；5A 温升；30/20mA 自动量程与 5A 饱和；低量程 50mA 保险启动。</td></tr>
+      <tr><td class="k">目标 2A 连续压降/热</td><td>中</td><td>eFuse 3A、6A 负载开关、PTC 4A hold、10mΩ、J13 端子、5V 走线；2A 下 5V 目标端压降与 PTC 温升降额。</td></tr>
+      <tr><td class="k">1.2V VIO 倒灌 / 参考误用</td><td>中</td><td>默认 EXT、目标先上电、断电换档；1.2V/2.5V LDO 只作 VIO 参考；TXU Ioff/高阻；目标未上电不驱动。</td></tr>
+      <tr><td class="k">I²C 低/高路径档位</td><td>中</td><td>单颗 TCA39306 固定侧不能覆盖 1.2V 与 5V；两颗分别接 LOW/HIGH 路径，EN 互斥；SW10 默认 LOW；EXT 需按目标电平手动选；1MHz 与目标上拉/电容实测。</td></tr>
+      <tr><td class="k">手工焊接例外</td><td>中</td><td>TPS25947 QFN 2×2、TPS22975 SON 2×2、INA226/228 VSSOP-10、TCA39306×2 VSSOP-8/SOT-23-8、TPS2553/TXU SOT-23、USB-C/1.27mm SWD/DB9；需热风/预贴或小批量贴装。</td></tr>
+    </tbody>
+  </table>
+  <p class="small">v0.7 未关闭的工程项仍适用：CH224K 的 PD3.0/15V 协商/5V 回退与封装、RP2040 Stamp 版本/USB 引脚、GL852G 默认配置/OVC/non-removable、LM5176 限流/热、ISOUSB211 自供电枚举、DFP 放电、自动量程失效测试。v0.8 新增：30W 模块型号、5V/8A 电感/ MOSFET、TPS22975 SON 2×2 封装/散热、3A 稳压器、ADM3491 + 模式开关、TXU 15 颗的供电/时序/面积。</p>
+</section>
+
+<!-- ================= 06 ================= -->
+<section>
+  <h2><span class="num">06</span>协议、验证与下一步</h2>
+  <h3><span class="num">6.1</span>协议 / CLI 边界</h3>
+  <table class="compact split">
+    <thead><tr><th style="width:22%">项目</th><th>v0.8</th></tr></thead>
+    <tbody>
+      <tr><td class="k">目标限流</td><td><code class="inline">power.target.set</code> 的 <code class="inline">ilim_ma</code> 范围扩到 <strong>500–3000mA</strong>；默认仍可设 2000mA，硬件 eFuse 3A 兜底；3A 只作限流点，不作连续承诺。</td></tr>
+      <tr><td class="k">外供量程</td><td><code class="inline">power.ext.*</code> 输入范围 <strong>0–30V/5A</strong>；<code class="inline">power.ext.range.set</code> 的 high = 0–5A，auto = 30/20mA 迟滞；测量读数满量程 5A。</td></tr>
+      <tr><td class="k">RS485/RS422</td><td>不新增 UART/Hub；CH D 共用 5-pin 端子；全双工/半双工由<strong>硬件模式开关</strong>决定，软件不提供同时使能；全双工 DE 由 CH D RTS/TXDEN 控制；SWO 仍在 CH B。</td></tr>
+      <tr><td class="k">1.2V 方向</td><td>SWDIO、目标控制 GPIO0–3、扩展 GPIO0–3 的 OE/方向由 RP2040 固件控制；GPIO 命令新增/明确 direction，默认输入；1.2V 速率档位单独验证。</td></tr>
+      <tr><td class="k">1.2V VIO</td><td>SW6–SW8 硬件 6 选 1（1.2/1.8/2.5/3.3/5V/EXT），默认 EXT；不做软件热切换；切换前断电、目标先上电。</td></tr>
+      <tr><td class="k">1.2V I²C</td><td>SW10 硬件选择 LOW（1.2–3.3V）/HIGH（5V），默认 LOW；两颗 TCA39306 的 EN 互斥；EXT 按目标选择；不能软件同时使能。</td></tr>
+      <tr><td class="k">不变</td><td>JSONL 帧格式、v0.7 input 遥测、power.*/measure.* 其余命令、SWO/RS232/RS485 COM、宏、目标/外供 SOURCE 互锁均不变；只扩展量程/上限。</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="num">6.2</span>v0.8 必测项</h3>
+  <table class="compact split">
+    <thead><tr><th style="width:5%">#</th><th style="width:26%">验证</th><th>通过标准</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>目标 2A 连续 / 3A 限流</td><td>1.8/3.3/5V 三档 2A 连续（长时间温升在限值内）；3A 限流不损坏；eFuse/负载开关/PTC/端子压降与热合格；30W 模块在 20W 系统负载及余量下热测试合格。</td></tr>
+      <tr><td>2</td><td>5V-only 与 PD 满载</td><td>PD 15V/3A 支持 2A + 2×隔离 USB-C 满载；5V-only 3A / PC 5V 口按遥测降载不重启；输入优先与隔离遥测正确。</td></tr>
+      <tr><td>3</td><td>外供 0–30V/5A</td><td>30V/5A 高边、保险、10mΩ、香蕉温升；0–40mA/0–5A 自动量程；30/20mA 迟滞；50mA/5A 保险；旁路失效安全。</td></tr>
+      <tr><td>4</td><td>1.2V 全接口</td><td>JTAG/SWD（含 SWDIO 方向切换、SWO）、2×TTL UART、目标控制、扩展口在 1.2/1.8/2.5/3.3/5V 下功能正确；I²C LOW/HIGH 路径；1.2V 速率达标；无倒灌；默认高阻。</td></tr>
+      <tr><td>5</td><td>1.2V 目标控制 / 扩展</td><td>PWR_EN（推挽）、nRESET（开漏+VTREF 上拉）、BOOT0/1、PWR_GOOD、GPIO0–3 方向/OE；1.2V GPIO 无同时驱动；MCP23017/RP2040 时序。</td></tr>
+      <tr><td>6</td><td>全双工/半双工</td><td>同一 5-pin 端子两种模式；半双工 12Mbps 自动方向；全双工 10Mbps DE/RTS/TXDEN；120Ω；模式开关互锁；不能同时；SWO 仍正常。</td></tr>
+      <tr><td>7</td><td>隔离 / 30W / 5A 安规</td><td>整板隔离与 ISO1540/ISO7741/ISOUSB211 上游 5V；30W 模块隔离耐压；5A 通路爬电/间距/TVS；目标侧共隔离地确认无每端口独立隔离假设。</td></tr>
+      <tr><td>8</td><td>180×120mm / 散热 / 手工焊</td><td>30W 模块、5V/8A、5A 通路、连接器在 180×120mm 内可布；满载温升；大封装可焊/可返修；小封装例外可贴装。</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="num">6.3</span>下一步</h3>
+  <ol>
+    <li><strong>先冻结 5 个器件：</strong>30W 隔离模块型号/尺寸、5V/8A 电感与 MOSFET、TPS22975 负载开关/3A 稳压器、ADM3491 + 模式开关、15 颗 TXU + 2 颗 TCA39306 + SW10 的封装与数量。30W 模块尺寸直接决定 180×120 是否成立。</li>
+    <li><strong>更新 5 页原理图：</strong>输入/隔离电源、目标供电、外供 0–30V/5A、1.2V 电平转换与 VIO、RS485/RS422 模式开关；v0.7 的输入优先/隔离遥测页保留并改 5V/8A 数值。</li>
+    <li><strong>先做 EVT 电源板/接口子板：</strong>在整板前验证 30W/8A 热、5A 外供、1.2V TXU 时序和模式开关；避免把 180×120 的布局和热问题留到整板。</li>
+    <li><strong>再更新固件：</strong>目标 3A 限流/遥测、外供 5A 量程、SWDIO 与 GPIO 方向/OE、1.2V 速率档；主机 CLI/JSONL 只扩展量程/上限，保持兼容。</li>
+  </ol>
+
+  <div class="callout warn">
+    <div class="h">建议</div>
+    <p>v0.8 作为<strong>升级基线</strong>可用于更新原理图，但不要把它当成“已通过布局/热/时序验证”的冻结版。最先要锁定的是 <strong>30W 模块与 5V/8A 电源的尺寸/热</strong>，以及 <strong>1.2V SWDIO/GPIO 的 OE 方向固件</strong>；这两项若不过，180×120mm 和 1.2V 全接口的承诺都要回退。</p>
+  </div>
+</section>
+
+<!-- ================= A ================= -->
+<section>
+  <h2><span class="num">A</span>参考资料、文件索引与版本记录</h2>
+  <ol class="refs">
+    <li>TI, <em>TXU0304 / TXU0104 / TXU0101</em>：4-bit/1-bit 固定方向电平转换，1.1–5.5V，三态 OE；TXU0304 3 正+1 反。<a href="https://www.ti.com/product/TXU0304">https://www.ti.com/product/TXU0304</a>；<a href="https://www.ti.com/product/TXU0101">TXU0101</a>。1.2V 时序见数据手册 Switching Characteristics。</li>
+    <li>TI, <em>TCA39306</em>：双路双向 I²C/SMBus 电平转换，0.9–5.5V，VSSOP-8/SOT-23-8，支持 1MHz；用于扩展口 I²C。单颗固定侧不能同时覆盖 1.2V 与 5V；v0.8 用两颗组成 LOW/HIGH 路径（LOW: VREF1=目标 1.2–3.3V/VREF2=3.3V；HIGH: VREF1=3.3V/VREF2=目标 5V），EN 互斥，SW10 选档。<a href="https://www.ti.com/product/TCA39306">https://www.ti.com/product/TCA39306</a></li>
+    <li>TI, <em>TPS25947</em>：2.7–23V、5.5A、28mΩ eFuse，3A 限流，QFN 2×2；<a href="https://www.ti.com/product/TPS25947">https://www.ti.com/product/TPS25947</a>。TPS22975 / 3A 稳压器候选需核对封装/热。</li>
+    <li>Analog Devices, <em>ADM3491</em>：3.3V、10Mbps、全双工 RS485/RS422，SOIC-14；<a href="https://www.analog.com/en/products/adm3491.html">https://www.analog.com/en/products/adm3491.html</a>。THVD1426 半双工 12Mbps 自动方向保留。</li>
+    <li>FTDI, <em>FT4232H</em>：4 通道 HS USB-UART，CH C/D 具完整 MODEM 信号与 TXDEN；CH D 用于 RS232/RS485（v0.8 全双工 DE 由 RTS/TXDEN 控制）。<a href="https://ftdichip.com/products/ft4232h/">https://ftdichip.com/products/ft4232h/</a></li>
+    <li>v0.7 修正基线：输入优先 LTC4359×2 + LM339、ISO1540/ISO7741 隔离遥测、ISOUSB211 上游 5V、自动量程/DFP 修正；<a href="../out/UDB-1_修正基线_v0.7.pdf">UDB-1_修正基线_v0.7.pdf</a>。其输入拓扑仍适用，数值改为 5V/8A 和 30W。</li>
+    <li>v0.6 修订基线：主 IC 封装策略、GL852G、FT4232H LQFP-64、RP2040 Stamp、连接器类型；<a href="../out/UDB-1_修订基线_v0.6.pdf">UDB-1_修订基线_v0.6.pdf</a>。160×110mm 布局已被 180×120mm 取代。</li>
+    <li>v0.5 详细设计基线：未变化的引脚定义、JTAG/SWD/TTL/RS232/RS485/目标控制/扩展口/TRIG、目标/外供协议；<a href="../out/UDB-1_详细设计基线_v0.5.pdf">UDB-1_详细设计基线_v0.5.pdf</a>。</li>
+  </ol>
+  <div class="divider"></div>
+  <p class="small"><strong>文件索引：</strong>v0.8 PDF（本文件）；关键 BOM <code>out/UDB-1_关键BOM_v0.8.xlsx</code> / <code>out/UDB-1_关键BOM_v0.8.csv</code>（33 行）；源 <code>docs/report_v0.8.html</code>、<code>docs/gen_bom_v08.py</code>。v0.7 输入图 <code>out/figures/fig7a_input_power_isolated.png</code> 的拓扑仍适用，但图中 15W/160×110 数值已被本文件取代；v0.8 未重画 180×120mm 布局图，边预算见 5.1。</p>
+  <p class="tiny">版本记录：v0.8（2026-12-30）— 目标 2A 连续/3A 限流；外供 0–30V/5A；30W 5V/6A 隔离、LM5176 5V/8A、eFuse 3A、PTC 4A hold、3A 稳压/负载开关；JTAG/SWD/TTL/目标控制/扩展口 1.2–5.5V（TXU + TCA39306×2 低/高路径）；CH D 共用 5-pin RS485/RS422，THVD1426/ADM3491 二选一；180×120mm、成本 +US$40–70；整板隔离不变。v0.7 — 输入优先/隔离遥测修正；v0.6 — 双 PD 优先/160×110/大封装；v0.5 — 详细设计；v0.4 — 架构冻结。</p>
+  <p class="tiny">所有器件选型/封装/价格/认证需以数据手册、实时询价和 EVT 实测为准；v0.8 只覆盖本次升级，其余以 v0.7/v0.6/v0.5 为准，冲突处以本文件为准。</p>
+</section>
+
+</body>
+</html>

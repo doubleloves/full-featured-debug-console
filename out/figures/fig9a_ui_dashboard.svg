@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="320" viewBox="0 0 400 320">
+<rect x="0" y="0" width="400" height="320" rx="0" fill="#f7f9fb" stroke="none" stroke-width="0" opacity="1"/>
+<text x="20" y="24" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="12" font-weight="700" fill="#1f2937" text-anchor="start">2.0″ 240×320 IPS TFT · 横向 320×240 · 仪表盘 UI 概念</text>
+<rect x="20" y="36" width="334" height="264" rx="14" fill="#111827" stroke="#0b1220" stroke-width="1.2" opacity="1"/>
+<rect x="27" y="48" width="320" height="240" rx="9" fill="#0b1220" stroke="#1f2937" stroke-width="0.8" opacity="1"/>
+<g transform="translate(27,48)">
+<rect x="0" y="0" width="320" height="240" rx="0" fill="#0b1220" stroke="none" stroke-width="0" opacity="1"/>
+<rect x="0" y="0" width="320" height="22" rx="0" fill="#111d31" stroke="none" stroke-width="0" opacity="1"/>
+<line x1="0" y1="22" x2="320" y2="22" stroke="#23324a" stroke-width="0.5"/>
+<text x="8" y="14.5" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="7.2" font-weight="700" fill="#e2e8f0" text-anchor="start" letter-spacing="0.3">UDB-1</text>
+<circle cx="53" cy="10" r="1.8" fill="#34d399" stroke="none" stroke-width="0"/>
+<text x="58" y="14.5" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.6" font-weight="500" fill="#a7f3d0" text-anchor="start">INPUT  DATA 15.0V · 18.4W</text>
+<text x="312" y="14.5" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.8" font-weight="400" fill="#94a3b8" text-anchor="end">14:32</text>
+<text x="8" y="36" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="8.2" font-weight="700" fill="#f8fafc" text-anchor="start">仪表盘</text>
+<text x="311" y="36" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.6" font-weight="400" fill="#94a3b8" text-anchor="end">1 / 5</text>
+<rect x="6" y="46" width="98" height="116" rx="6" fill="#121c2e" stroke="#20314d" stroke-width="0.8" opacity="1"/>
+<text x="15" y="59" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.2" font-weight="700" fill="#6ee7b7" text-anchor="start" letter-spacing="0.5">INPUT</text>
+<text x="15" y="68" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.4" font-weight="500" fill="#94a3b8" text-anchor="start">输入</text>
+<text x="15" y="91" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="17.5" font-weight="700" fill="#f8fafc" text-anchor="start">15.02</text>
+<text x="58.0" y="91" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="6.2" font-weight="500" fill="#94a3b8" text-anchor="start">V</text>
+<text x="15" y="105" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="7.0" font-weight="600" fill="#e2e8f0" text-anchor="start">0.62</text>
+<text x="33.4" y="105" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="4.8" font-weight="400" fill="#94a3b8" text-anchor="start">A</text>
+<text x="15" y="117" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="7.0" font-weight="600" fill="#e2e8f0" text-anchor="start">9.31</text>
+<text x="33.4" y="117" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="4.8" font-weight="400" fill="#94a3b8" text-anchor="start">W</text>
+<text x="15" y="129" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="4.7" font-weight="400" fill="#94a3b8" text-anchor="start">源: DATA · 隔离 5V</text>
+<line x1="15" y1="138" x2="95" y2="138" stroke="#1f2d44" stroke-width="0.45"/>
+<polyline points="15.0,141.0 22.27,142.8 29.55,141.9 36.82,144.6 44.09,143.7 51.36,146.4 58.64,145.5 65.91,147.3 73.18,146.4 80.45,148.2 87.73,148.2 95.0,150.0" fill="none" stroke="#6ee7b7" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="15" y="158" width="80" height="1.6" rx="0.8" fill="#1e2b42" stroke="none" stroke-width="0" opacity="1"/>
+<rect x="15" y="158" width="46.4" height="1.6" rx="0.8" fill="#6ee7b7" stroke="none" stroke-width="0" opacity="0.9"/>
+<rect x="111" y="46" width="98" height="116" rx="6" fill="#121c2e" stroke="#20314d" stroke-width="0.8" opacity="1"/>
+<text x="120" y="59" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.2" font-weight="700" fill="#7dd3fc" text-anchor="start" letter-spacing="0.5">TARGET</text>
+<text x="120" y="68" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.4" font-weight="500" fill="#94a3b8" text-anchor="start">目标</text>
+<text x="120" y="91" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="17.5" font-weight="700" fill="#f8fafc" text-anchor="start">3.30</text>
+<text x="154.4" y="91" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="6.2" font-weight="500" fill="#94a3b8" text-anchor="start">V</text>
+<text x="120" y="105" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="7.0" font-weight="600" fill="#e2e8f0" text-anchor="start">1.48</text>
+<text x="138.4" y="105" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="4.8" font-weight="400" fill="#94a3b8" text-anchor="start">A</text>
+<text x="120" y="117" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="7.0" font-weight="600" fill="#e2e8f0" text-anchor="start">4.88</text>
+<text x="138.4" y="117" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="4.8" font-weight="400" fill="#94a3b8" text-anchor="start">W</text>
+<text x="120" y="129" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="4.7" font-weight="400" fill="#94a3b8" text-anchor="start">ON · 3.3V · limit 2.0A</text>
+<line x1="120" y1="138" x2="200" y2="138" stroke="#1f2d44" stroke-width="0.45"/>
+<polyline points="120.0,143.7 127.27,144.6 134.55,143.7 141.82,145.5 149.09,144.6 156.36,146.4 163.64,145.5 170.91,146.4 178.18,145.5 185.45,147.3 192.73,146.4 200.0,147.3" fill="none" stroke="#7dd3fc" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="120" y="158" width="80" height="1.6" rx="0.8" fill="#1e2b42" stroke="none" stroke-width="0" opacity="1"/>
+<rect x="120" y="158" width="59.2" height="1.6" rx="0.8" fill="#7dd3fc" stroke="none" stroke-width="0" opacity="0.9"/>
+<rect x="216" y="46" width="98" height="116" rx="6" fill="#121c2e" stroke="#20314d" stroke-width="0.8" opacity="1"/>
+<text x="225" y="59" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.2" font-weight="700" fill="#fcd34d" text-anchor="start" letter-spacing="0.5">EXT</text>
+<text x="225" y="68" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.4" font-weight="500" fill="#94a3b8" text-anchor="start">外供</text>
+<text x="225" y="91" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="17.5" font-weight="700" fill="#f8fafc" text-anchor="start">12.00</text>
+<text x="268.0" y="91" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="6.2" font-weight="500" fill="#94a3b8" text-anchor="start">V</text>
+<text x="225" y="105" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="7.0" font-weight="600" fill="#e2e8f0" text-anchor="start">0.35</text>
+<text x="243.4" y="105" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="4.8" font-weight="400" fill="#94a3b8" text-anchor="start">A</text>
+<text x="225" y="117" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="7.0" font-weight="600" fill="#e2e8f0" text-anchor="start">4.20</text>
+<text x="243.4" y="117" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="4.8" font-weight="400" fill="#94a3b8" text-anchor="start">W</text>
+<text x="225" y="129" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="4.7" font-weight="400" fill="#94a3b8" text-anchor="start">AUTO · HIGH 0–5A</text>
+<line x1="225" y1="138" x2="305" y2="138" stroke="#1f2d44" stroke-width="0.45"/>
+<polyline points="225.0,141.9 232.27,142.8 239.55,142.8 246.82,143.7 254.09,143.7 261.36,144.6 268.64,144.6 275.91,145.5 283.18,145.5 290.45,146.4 297.73,146.4 305.0,147.3" fill="none" stroke="#fcd34d" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="225" y="158" width="80" height="1.6" rx="0.8" fill="#1e2b42" stroke="none" stroke-width="0" opacity="1"/>
+<rect x="225" y="158" width="28.0" height="1.6" rx="0.8" fill="#fcd34d" stroke="none" stroke-width="0" opacity="0.9"/>
+<line x1="6" y1="169" x2="314" y2="169" stroke="#23324a" stroke-width="0.5"/>
+<text x="8" y="181" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.2" font-weight="700" fill="#7dd3fc" text-anchor="start">TARGET</text>
+<text x="36" y="181" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.3" font-weight="400" fill="#cbd5e1" text-anchor="start">ON  3.3V  1.48A  limit 2.0A</text>
+<text x="8" y="191" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.2" font-weight="700" fill="#fcd34d" text-anchor="start">EXT</text>
+<text x="25" y="191" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.3" font-weight="400" fill="#cbd5e1" text-anchor="start">HIGH 0–5A  12.00V  0.35A</text>
+<text x="312" y="181" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.2" font-weight="700" fill="#94a3b8" text-anchor="end">MACRO</text>
+<text x="312" y="191" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="5.0" font-weight="400" fill="#cbd5e1" text-anchor="end">boot_esp32 · 3/4</text>
+<rect x="6.0" y="205" width="56" height="23" rx="5" fill="#162338" stroke="#2a3d5c" stroke-width="0.8" opacity="1"/>
+<text x="34.0" y="219" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="6.2" font-weight="700" fill="#f8fafc" text-anchor="middle" letter-spacing="0.4">PWR</text>
+<rect x="68.2" y="205" width="56" height="23" rx="5" fill="#162338" stroke="#2a3d5c" stroke-width="0.8" opacity="1"/>
+<text x="96.2" y="219" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="6.2" font-weight="700" fill="#f8fafc" text-anchor="middle" letter-spacing="0.4">RST</text>
+<rect x="130.4" y="205" width="56" height="23" rx="5" fill="#162338" stroke="#2a3d5c" stroke-width="0.8" opacity="1"/>
+<text x="158.4" y="219" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="6.2" font-weight="700" fill="#f8fafc" text-anchor="middle" letter-spacing="0.4">BOOT</text>
+<rect x="192.60000000000002" y="205" width="56" height="23" rx="5" fill="#162338" stroke="#2a3d5c" stroke-width="0.8" opacity="1"/>
+<text x="220.60000000000002" y="219" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="6.2" font-weight="700" fill="#f8fafc" text-anchor="middle" letter-spacing="0.4">AUTO</text>
+<rect x="254.8" y="205" width="56" height="23" rx="5" fill="#0e7490" stroke="#22d3ee" stroke-width="0.8" opacity="1"/>
+<text x="282.8" y="219" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="6.2" font-weight="700" fill="#f8fafc" text-anchor="middle" letter-spacing="0.4">MENU</text>
+</g>
+<text x="27" y="312" font-family="'Helvetica Neue','PingFang SC','Hiragino Sans GB',Arial,sans-serif" font-size="7.0" font-weight="400" fill="#64748b" text-anchor="start">概念示意；最终页面/字体/图标以固件为准。</text>
+</svg>

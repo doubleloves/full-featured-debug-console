@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>UDB-1 机械接口 v0.9.2 — 4×M3 孔位优先 + 2.0″ TFT 螺柱加高</title>
+<link rel="stylesheet" href="report.css">
+<style>
+  .mech-head{background:var(--teal);color:#fff;border-radius:12px;padding:20px 24px;position:relative;overflow:hidden;}
+  .mech-head h1{font-size:25pt;line-height:1.25;margin:8px 0 4px;font-weight:700;}
+  .mech-head .sub{font-size:11.4pt;line-height:1.65;margin:8px 0 0;opacity:.95;}
+  .mech-head .eyebrow{font-size:8.4pt;letter-spacing:.14em;text-transform:uppercase;opacity:.8;font-weight:600;}
+  .mech-head .en{font-size:10pt;letter-spacing:.05em;opacity:.85;margin-top:2px;}
+  .compact-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;margin:9px 0;}
+  .compact-kpi .box{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--soft);}
+  .compact-kpi b{display:block;color:var(--teal);font-size:13pt;}
+  .compact-kpi span{display:block;color:var(--muted);font-size:8pt;line-height:1.45;margin-top:2px;}
+  .notice{background:var(--teal-soft);border:1px solid #c5e2dc;border-left:4px solid var(--teal2);border-radius:9px;padding:10px 13px;font-size:9.6pt;line-height:1.7;margin:10px 0;}
+  .notice b{color:var(--teal2);}
+  .figcap{font-size:8.3pt;color:var(--muted);line-height:1.55;margin-top:5px;}
+  .figcap b{color:var(--ink);}
+</style>
+</head>
+<body>
+
+<section>
+  <div class="mech-head">
+    <div class="eyebrow">Mechanical Interface Freeze · v0.9.2 · Raised TFT</div>
+    <h1>UDB-1 机械接口 v0.9.2</h1>
+    <div class="en">4×M3 LOCATING HOLES · 5× BANANA 3+2 · 2.0″ TFT ON STANDOFFS · 180×120mm</div>
+    <p class="sub">孔位优先：4×M3 定位孔按四角保留；右侧 5×4mm 香蕉改 3+2 两排；2.0″ TFT 用 4×M2.5 铜柱抬高（H=10mm 默认），屏下释放为器件区；v0.9 的 UI 与 v0.8 的电源/1.2V/全双工不变。</p>
+  </div>
+
+  <p class="lead" style="margin-top:10px">你已确认<strong>孔位优先</strong>，并补充<strong>屏幕通过螺柱加高、不影响 PCB 器件、节约空间</strong>。本文件同时冻结 4×M3/3+2 香蕉排布，并给出 2.0″ TFT 的螺柱加高、屏下器件限高与外壳高度方案。<strong>v0.9 功能/显示/UI 基线不变</strong>；本文件替代 v0.9 第 08 章中“孔位/香蕉排布待确认”的部分。</p>
+
+  <div class="compact-kpi">
+    <div class="box"><b>4×M3</b><span>中心距边 8mm；孔距 164×104mm；Ø3.2 成品孔 / Ø7 禁布（暂定 NPTH）</span></div>
+    <div class="box"><b>3+2</b><span>5×4mm 香蕉：上行 IN+/IN−/GND；下行 OUT+/OUT−；约 30×20mm 包络</span></div>
+    <div class="box"><b>82 / 97mm</b><span>右缘 DB9+5-pin+香蕉 82mm；孔间净空 97mm；余量 15mm</span></div>
+    <div class="box"><b>H=10mm</b><span>2.0″ TFT 4×M2.5 铜柱默认高度；屏下器件 ≤8mm；5 键在屏外</span></div>
+  </div>
+
+  <div class="figure" style="margin-top:8px">
+    <img src="../out/figures/fig9b_mechanical_180x120.png" alt="UDB-1 v0.9.2 机械接口与 4×M3 定位孔">
+    <div class="figcap"><b>图 M1　v0.9.2 顶层机械接口概念（孔位优先）。</b>4×M3 孔位已冻结为中心距板边 8mm；右侧 5×4mm 香蕉由单排改为 3+2 两排，腾出四角孔。2.0″ TFT 由 4×M2.5 铜柱抬高（H=10mm 默认），屏下可布低矮器件；2.0″ TFT 由 4×M2.5 铜柱抬高（H=10mm 默认），屏下可布低矮器件；连接器/显示/按键位置为区域示意，最终按 PCB 结构图与 MPN 实测冻结。</div>
+  </div>
+
+</section>
+
+<section class="chapter">
+  <h2><span class="num">01</span>孔位、香蕉与边预算</h2>
+
+  <div class="notice">
+    <b>孔位优先的代价：</b>右侧 DB9 31 + 5-pin 25 + 香蕉两排 20 + 间隙 6 = <strong>82mm</strong>（原单排 112mm），右缘孔间净空 97mm，余量扩大到 15mm。香蕉由单排 50mm 高变成约 30×20mm 包络；前面板要按 3+2 两排开孔，且上行/下行定义固定。下边连接器间隙由 9mm 收紧到 6mm，以给右下孔让位。
+  </div>
+
+
+  <h3><span class="num">1.1</span>4×M3 定位孔（已按孔位优先定案）</h3>
+  <table class="compact">
+    <thead><tr><th style="width:18%">项目</th><th>v0.9.2 机械基线</th></tr></thead>
+    <tbody>
+      <tr><td class="k">板框 / 板厚</td><td>180×120mm；6 层；1.6mm；四角 R 角待结构确认。</td></tr>
+      <tr><td class="k">定位孔数量/规格</td><td><strong>4×M3</strong>；成品孔 Ø3.2mm（暂定，按 M3 螺丝/铜柱确认）；NPTH（非金属化）为默认；如需机壳接地可另加接地焊盘/金属化方案。</td></tr>
+      <tr><td class="k">孔中心坐标</td><td>以板左下角为原点、X 向右/Y 向上：<strong>(8, 8)、(172, 8)、(8, 112)、(172, 112) mm</strong>；即距相邻板边均为 8mm。</td></tr>
+      <tr><td class="k">孔距 / 禁布</td><td>孔中心距 164×104mm；孔周 Ø7mm 禁布走线/铜（待结构确认）；铜柱外径/高度在结构冻结时定。</td></tr>
+      <tr><td class="k">与显示/UI 关系</td><td>2.0″ TFT 由 4×M2.5 铜柱抬高（H=10mm 默认），屏下可布低矮器件；5 键在屏外；显示/按键区不得压住 4×M3 孔及 Ø7 禁布区；4×M3 可复用为外壳固定点。</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="num">1.2</span>5×4mm 香蕉：3+2 两排</h3>
+  <table class="compact">
+    <thead><tr><th style="width:18%">位置</th><th>定义</th></tr></thead>
+    <tbody>
+      <tr><td class="k">上行（靠近 DB9/5-pin）</td><td><strong>EXT IN+ / EXT IN− / GND</strong>（从左到右；以选定 4mm 香蕉座丝印为准）。</td></tr>
+      <tr><td class="k">下行</td><td><strong>EXT OUT+ / EXT OUT−</strong>（左到右）；第 3 位空置/防呆。</td></tr>
+      <tr><td class="k">间距 / 包络</td><td>4mm 香蕉，10mm 间距；3+2 约 <strong>30×20mm</strong> 包络；5A 电流等级；具体座体/焊盘以 MPN 定。</td></tr>
+      <tr><td class="k">其他</td><td>外供仅给被测板供电/测量，不给 UDB-1 供电；SOURCE 互锁不变。</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="num">1.3</span>边预算（孔位优先修正）</h3>
+  <table class="compact">
+    <thead><tr><th style="width:15%">板边</th><th style="width:44%">连接器组合</th><th style="width:12%">合计</th><th style="width:11%">可用</th><th>余量</th></tr></thead>
+    <tbody>
+      <tr><td class="k">右边（目标）</td><td>DB9 31 + 5-pin RS485/RS422 25 + 5×4mm 香蕉两排 20 + 间隙 6</td><td>82mm</td><td>97mm</td><td>≈15mm</td></tr>
+      <tr><td class="k">上边（目标）</td><td>JTAG 20 33 + SWD10 14 + SWD4 10 + TRIG 8 + 2×隔离 USB-C 18 + 间隙 12</td><td>95mm</td><td>100.5mm</td><td>≈5.5mm</td></tr>
+      <tr><td class="k">下边（目标）</td><td>2×TTL UART（1×8，各 20.3）+ 目标控制 15.2 + 扩展 25.4 + 目标电源 10 + 间隙 6</td><td>97.2mm</td><td>100.5mm</td><td>≈3.3mm</td></tr>
+      <tr><td class="k">左边（主机）</td><td>2× USB-C 18；孔位在四角，连接器避开角部禁布</td><td>18mm</td><td>97mm</td><td>大</td></tr>
+      <tr><td class="k">深度方向</td><td>主机 58mm + 隔离带 10mm + 目标侧 112mm</td><td>180mm</td><td>—</td><td>—</td></tr>
+    </tbody>
+  </table>
+  <p class="small">“可用”按 4×M3 孔中心 8mm、Ø7 禁布（半径 3.5mm）计算：上/下边目标段从 x=68 到 168.5mm，长 100.5mm；右边两孔禁布之间 y=11.5–108.5mm，长 97mm。最终以连接器 MPN 外形/伸出量与孔径/铜柱确认；上边余量仅 5.5mm，下边仅 3.3mm，需结构复核。</p>
+
+  <h3><span class="num">1.4</span>外壳接口汇总</h3>
+  <table class="compact split">
+    <thead><tr><th style="width:15%">位置</th><th>需要预留</th></tr></thead>
+    <tbody>
+      <tr><td class="k">左侧</td><td>2× USB-C（J1 DATA+PD、J2 PD POWER）。</td></tr>
+      <tr><td class="k">上边</td><td>JTAG 20、SWD 10、SWD 4、TRIG、2×隔离 USB-C。</td></tr>
+      <tr><td class="k">右侧</td><td>DB9（RS232）、5-pin RS485/RS422、5×4mm 香蕉 <strong>3+2 两排</strong>；前面板丝印上行 IN+/IN−/GND、下行 OUT+/OUT−。</td></tr>
+      <tr><td class="k">下边</td><td>2×TTL UART、目标控制 2×6、扩展 2×10、目标电源 2-pin。</td></tr>
+      <tr><td class="k">顶面</td><td>2.0″ TFT 显示窗（有效显示区约 40.8×30.6mm 横向 + 边框公差；屏幕由 4×M2.5 铜柱抬高 H=10mm 默认）；5 按键孔、蜂鸣器出声孔；显示/按键具体位置待布局冻结。</td></tr>
+      <tr><td class="k">高度/散热</td><td>顶面限高目标 &lt;32mm；30W 模块/5V/8A 区域散热孔；散热孔避开隔离带；隔离带 ≥8mm 无铜/开槽。</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="num">1.5</span>仍未冻结（下一步结构图）</h3>
+  <ul>
+    <li><strong>已冻结：</strong>4×M3 孔中心坐标与 8mm 边距；孔距 164×104mm；孔位优先；5×香蕉 3+2 两排；右缘 82mm/下边 6mm 间隙的排布原则。</li>
+    <li><strong>待冻结：</strong>连接器 MPN 外形/伸出量、TFT 模块/排针/背光/4 安装孔、显示窗/按键/蜂鸣器精确位置、M2.5/M3 铜柱高度、外壳壁厚/内壁间隙、右下角与香蕉 3+2 的装配避让。</li>
+    <li><strong>BOM：</strong>v0.9.2 关键 BOM <strong>34 行</strong>；连接器行改为“5×4mm 香蕉（3+2 两排）”，结构行改为 4×M3 8mm 边距/164×104 孔距，新增“显示安装件”4×M2.5 铜柱/螺钉。</li>
+  </ul>
+
+  <div class="notice">
+    <b>与 v0.9 的关系：</b>v0.9 升级基线（2.0″ TFT、UI、电源、1.2V、全双工、整板隔离）继续有效；本文件只冻结机械接口。v0.9.2 BOM 取代 v0.9 BOM 的连接器/结构行，并新增显示安装件行（34 行）；其余 33 行不变。外壳按本文件图 M1/M2 与坐标建模；连接器/显示/按键最终位置以 PCB 结构图为准。
+  </div>
+</section>
+
+
+<section class="chapter">
+  <h2><span class="num">02</span>显示螺柱加高：屏下释放为器件区</h2>
+  <p class="lead">2.0″ TFT 不再贴在 PCB 上，而是用 <strong>4×M2.5 铜柱</strong>抬高：默认 <strong>H=10mm</strong>（可用 8–15mm 调整），屏下只受“铜柱孔 + 器件限高 + FPC/排线让位”约束。这样显示器下方可以放 RP2040、自动量程、INA 等低矮器件，不再需要整块显示禁布区，板面利用更充分。</p>
+
+  <div class="figure">
+    <img src="../out/figures/fig9c_display_standoff_side.png" alt="2.0 英寸 TFT 螺柱加高侧视概念">
+    <div class="figcap"><b>图 M2　2.0″ TFT 螺柱加高侧视概念。</b>4×M2.5 铜柱 H=10mm 默认；屏下器件 ≤8mm；铜柱 4 点固定；5 键在屏外；4×M3 板角定位孔与显示铜柱是两组独立孔。侧视不按比例，只表达堆叠关系。</div>
+  </div>
+
+  <table class="compact">
+    <thead><tr><th style="width:19%">项目</th><th>v0.9.2 显示安装/堆叠规则</th></tr></thead>
+    <tbody>
+      <tr><td class="k">显示模块</td><td>2.0″ 240×320 IPS TFT，模块需带 <strong>4 个安装孔</strong>；若所选模块无孔，需加 3D 打印框/转接板，不接受仅靠排针或胶粘固定。</td></tr>
+      <tr><td class="k">铜柱 / 高度</td><td><strong>4×M2.5 铜柱</strong>（黄铜或尼龙，防松/绝缘），默认 <strong>H=10mm</strong>；可按屏下最高件调整（8–15mm），规则：<strong>H ≥ 屏下最高器件高度 + 2mm</strong>。</td></tr>
+      <tr><td class="k">屏下器件区</td><td>默认屏下最高器件 <strong>≤8mm</strong>；可放 RP2040/自动量程/INA 等低矮 SMD；不得放高连接器、大电解、高晶振/继电器等；铜柱孔、FPC/排线、背光走线让位。</td></tr>
+      <tr><td class="k">屏幕 / 按键</td><td>5 个按键仍在显示模块<strong>外侧/下方</strong>，不能被屏盖住；4×M3 板角定位孔不用于显示安装；显示铜柱与 4×M3 是两组独立孔。</td></tr>
+      <tr><td class="k">高度</td><td>H=10mm + 模块厚度（约 3–5mm）+ PCB 1.6mm ≈ 15–17mm；外壳顶面仍目标 <strong>&lt;32mm</strong>；若屏下器件 >8mm 或 H 加大，重新核顶面高度（必要时允许 38mm）。</td></tr>
+      <tr><td class="k">外壳</td><td>显示窗按 2.0″ 有效区 + 边框公差；屏可由外壳上盖/泡棉/铜柱共同限位；铜柱与外壳顶面之间留装配公差；背光/FPC 不压折。</td></tr>
+      <tr><td class="k">BOM / 成本</td><td>新增“显示安装件”行：4×M2.5 铜柱 + 螺钉/垫片（1 组），BOM 33 → <strong>34 行</strong>；增量约 <strong>US$1–3</strong>（含在 ±30–40% 估算内）。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="two-col">
+    <div>
+      <h3><span class="num">2.1</span>屏下允许 / 禁止</h3>
+      <ul>
+        <li><strong>允许：</strong>低矮 SMD、RP2040 Stamp、自动量程比较器/分流/MOSFET、INA228 等；尽量靠下/靠内，避开铜柱和 FPC。</li>
+        <li><strong>禁止：</strong>高连接器、大电解、继电器、高晶振/高发热件；背光/升压电路远离 INA 模拟前端。</li>
+        <li><strong>只保留：</strong>4 个 M2.5 铜柱孔（含禁布/焊盘）、FPC/排线让位、屏下器件限高；不再要求整块屏幕投影区无器件。</li>
+      </ul>
+    </div>
+    <div>
+      <h3><span class="num">2.2</span>与 4×M3 / 外壳的关系</h3>
+      <ul>
+        <li><strong>4×M3 不变：</strong>四角孔仍为 (8,8)/(172,8)/(8,112)/(172,112)mm，用于外壳固定；显示用 4×M2.5 铜柱，不占用 4×M3。</li>
+        <li><strong>外壳：</strong>顶面显示窗与屏对齐；屏由铜柱抬高，上盖可加泡棉/支撑筋；前面板按键在屏外。</li>
+        <li><strong>装配：</strong>先固定显示铜柱/模块，再装外壳；注意螺钉长度不穿透显示模块；尼龙柱可避免与屏背金属短路。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="notice">
+    <b>结论：</b>屏幕通过 4×M2.5 铜柱加高后，<strong>屏下不用再留整块禁布区</strong>，只保留铜柱孔、屏下器件 ≤8mm（默认）和 FPC/排线让位；5 键仍在屏外，4×M3 定位孔与显示铜柱独立。外壳顶面仍按 &lt;32mm 目标；若屏下放更高器件，按“H=最高件+2mm”加高铜柱并复核顶面高度。
+  </div>
+</section>
+
+</body>
+</html>

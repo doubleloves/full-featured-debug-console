@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>UDB-1 通用多协议调试板 方案建议书 v0.2（单板全集成）</title>
+<link rel="stylesheet" href="report.css">
+</head>
+<body>
+
+<!-- ================= COVER ================= -->
+<section class="cover">
+  <div class="cover-top">
+    <div class="eyebrow">Hardware Proposal · v0.2 · Single-board Full Integration</div>
+    <h1>UDB-1<br>通用多协议调试板</h1>
+    <div class="en">UNIVERSAL MULTI-PROTOCOL DEBUG BOARD · v0.2</div>
+    <p class="sub">多电压 JTAG / SWD · 双路 TTL UART · RS232 · RS485 · 隔离 USB<br>目标控制 · 外部供电测量 · 自动化引擎 · 1.3″ 本地显示</p>
+    <div class="meta">
+      <span class="tag">方案建议书 v0.2</span>
+      <span class="tag">2026-12-30</span>
+      <span class="tag">单板全集成</span>
+      <span class="tag">无 FPGA / SoC 专项</span>
+    </div>
+  </div>
+
+  <div class="cover-body">
+    <div class="spec-grid">
+      <div class="spec"><div class="k">8 类</div><div class="v">目标接口与控制</div><div class="d">JTAG、SWD、2×TTL UART、RS232、RS485、SPI/I²C/GPIO、目标控制、SWO</div></div>
+      <div class="spec"><div class="k">1.65–5.5V</div><div class="v">JTAG / SWD 目标电平</div><div class="d">覆盖 1.8 / 2.5 / 3.3 / 5V；VTREF 自动跟随；SWO 独立 COM</div></div>
+      <div class="spec"><div class="k">2× USB-A</div><div class="v">隔离下行口</div><div class="d">5V/500mA 限流；可接 J-Link/ST-Link、逻辑分析仪、USB-CAN 等</div></div>
+      <div class="spec"><div class="k">自动化</div><div class="v">电源 · 启动 · 下载 · 测流 · 触发</div><div class="d">RP2040 序列引擎 + 主机 CLI/API；1.3″ OLED + 5 按键</div></div>
+    </div>
+
+    <div class="recommend">
+      <div class="h">单板全集成：7 口 HS Hub + 三控制器 + 双隔离 USB + 自动化/显示</div>
+      <p>USB-C / 辅助 5V 输入 → ISOUSB211 → <strong>USB2517 7 口 HS Hub</strong> → FT4232H（JTAG、SPI/I²C、RS232、RS485）+ RP2040（SWD、2×TTL UART、自动化/遥测/显示）+ FT232RNL（SWO）+ 2× 隔离 USB-A。目标供电支持软件选压与循环，外部供电可测 0–24V/3A 与 0–24V/20mA，SWO、TRIG、OLED、按键全部上板。</p>
+      <p style="margin-top:6px">不做 FPGA/SoC 专项：不配 ETM/并行 Trace、高速 JTAG、MIPI 与 Vivado/Quartus 原厂下载链；JTAG/SWD 聚焦 MCU/CPLD。</p>
+    </div>
+
+      <div class="three-col" style="margin-top:6mm">
+    <div class="card" style="padding:9px 11px">
+      <h4 style="font-size:10pt">v0.2 新增硬件</h4>
+      <ul style="font-size:8pt;margin:0;padding-left:15px">
+        <li>7 口 HS Hub、FT232RNL SWO、2× 隔离 USB-A；</li>
+        <li>目标控制排针、软件选压/循环、DTR/DSR；</li>
+        <li>外供 0–24V/3A 与 0–24V/20mA、TRIG_IN/OUT；</li>
+        <li>10W 隔离 + 辅助 5V/3A、1.3″ OLED + 5 按键。</li>
+      </ul>
+    </div>
+    <div class="card" style="padding:9px 11px">
+      <h4 style="font-size:10pt">自动化</h4>
+      <ul style="font-size:8pt;margin:0;padding-left:15px">
+        <li>RP2040 原始命令 + 本地宏 + 时间戳；</li>
+        <li>主机 <code class="inline">udbctl</code> CLI / Python SDK / YAML 配方；</li>
+        <li>上电→复位→自动下载→抓串口→测流→触发；</li>
+        <li>OLED 本地显示电压/电流/状态/宏进度。</li>
+      </ul>
+    </div>
+    <div class="card" style="padding:9px 11px">
+      <h4 style="font-size:10pt">明确边界</h4>
+      <ul style="font-size:8pt;margin:0;padding-left:15px">
+        <li>无 FPGA/SoC 专项：不做 ETM、高速 JTAG、MIPI；</li>
+        <li>逻辑分析仪/CAN/LIN/原厂探针经隔离 USB-A；</li>
+        <li>板载目标 300mA 连续，大电流走外部供电通道；</li>
+        <li>不做 USB-PD、1.2V/2.5V TTL、全双工 485/422。</li>
+      </ul>
+    </div>
+  </div>
+
+</section>
+
+<!-- ================= 1 SUMMARY ================= -->
+<section class="chapter">
+  <h2><span class="num">01</span>v0.2 方案摘要</h2>
+  <p class="lead">v0.2 把“单板全集成、尽量自动化、小屏显示、无 FPGA/SoC 专项”落到具体架构：保留 v0.1 的整板 USB 隔离与 FT4232H + RP2040 双控制器，升级为 <strong>7 口 HS Hub</strong>，增加 <strong>FT232RNL SWO 桥、2×隔离 USB-A、目标控制排针、外部供电测量、软件控压/控电、OLED/按键与自动化引擎</strong>。目标侧全部接口与主机电气隔离；带 10W 隔离电源并支持辅助 5V/3A 输入。</p>
+
+  <div class="two-col">
+    <div class="callout ok" style="margin-top:0">
+      <div class="h">单板全集成结论</div>
+      <p>板上集成目标控制、电源循环、SWO、触发、双隔离 USB、OLED 与本地宏；原厂探针（J-Link/ST-Link）、逻辑分析仪、USB-CAN/LIN 通过板上的 2× 隔离 USB-A 接入，不再另做主底板 + 子板。</p>
+    </div>
+    <div class="callout info" style="margin-top:0">
+      <div class="h">明确不做</div>
+      <p>FPGA/SoC 专项（ETM/ETB 并行 Trace、高速 JTAG、MIPI-20/34、Vivado/Quartus 原厂工具）；板载逻辑分析仪/CAN/LIN；USB-PD；1.2V/2.5V TTL；全双工 RS485/RS422。</p>
+    </div>
+  </div>
+
+  <h3><span class="num">1.1</span>v0.2 新增 / 变化一览</h3>
+  <table class="compact">
+    <tr><th style="width:18%">模块</th><th style="width:33%">v0.1</th><th>v0.2 方案</th></tr>
+    <tr><td class="k">USB Hub</td><td>TUSB2514B，4 口 HS；2 口空闲</td><td><strong>USB2517，7 口 HS</strong>；P1–P5 使用，P6/P7 预留</td></tr>
+    <tr><td class="k">控制器</td><td>FT4232H + RP2040</td><td>增加 <strong>FT232RNL</strong>，专门接收 SWO / 辅助 UART（独立 COM）</td></tr>
+    <tr><td class="k">隔离 USB</td><td>无</td><td><strong>2× 隔离 USB 2.0-A</strong>，5V/500mA 限流，可接原厂探针/分析仪/USB-CAN</td></tr>
+    <tr><td class="k">目标供电</td><td>1.8/3.3/5V 手动选一；手动通断；300mA 连续 / 500mA 限流</td><td><strong>软件选压 + 软件通断/循环</strong>；TPS22918 ×3 选一；源码级 SOURCE = OFF/INT/EXT；300mA 连续 / 500mA 限流</td></tr>
+    <tr><td class="k">外部供电</td><td>无</td><td><strong>0–24V/3A 高量程</strong>（INA228 + 高边开关 + 香蕉端子）与 <strong>0–24V/20mA 低量程</strong>（INA228 + 2Ω）</td></tr>
+    <tr><td class="k">目标控制</td><td>仅 JTAG/SWD nRESET</td><td><strong>2×6 目标控制排针</strong>：BOOT0/BOOT1/nBOOT/nRESET/PWR_EN/PWR_GOOD/4×GPIO；TTL UART 增加 DTR/DSR</td></tr>
+    <tr><td class="k">SWO / 触发</td><td>SWO 硬件预留，未实现</td><td>SWO 经 FT232RNL 成独立 COM；TRIG_IN/TRIG_OUT 3.3V 接口</td></tr>
+    <tr><td class="k">本地 UI</td><td>无</td><td><strong>1.3″ 128×64 OLED + 5 按键</strong>；显示电源、测量、自动化步骤、故障</td></tr>
+    <tr><td class="k">自动化</td><td>手动为主；遥测只读</td><td>RP2040 命令/序列引擎 + <code class="inline">udbctl</code> CLI / Python SDK / YAML 配方；上电→复位→下载→抓串口→测流→触发</td></tr>
+    <tr><td class="k">供电/结构</td><td>5W 隔离 5V；USB-C 供电；约 140×100mm</td><td><strong>10W 隔离 5V</strong> + 辅助 5V/3A 输入；约 <strong>180×120mm</strong>；6 层</td></tr>
+    <tr><td class="k">FPGA/SoC</td><td>RTCK、高速 JTAG、Xilinx/Altera 适配等</td><td><strong>全部移出主线</strong>；JTAG/SWD 仅面向 MCU/CPLD</td></tr>
+  </table>
+
+  <h3><span class="num">1.2</span>核心规格</h3>
+  <table class="compact">
+    <tr><th style="width:17%">项目</th><th>v0.2 规格</th></tr>
+    <tr><td class="k">JTAG</td><td>20-pin 2.54mm；1.65–5.5V；FT4232H CH A MPSSE；起步 1–5MHz，实用 5–15MHz；OpenOCD；不做 FPGA 原厂链</td></tr>
+    <tr><td class="k">SWD</td><td>10-pin 1.27mm + 4-pin 2.54mm；1.65–5.5V；RP2040 CMSIS-DAP v2；预期 1–5MHz；SWO 由 FT232RNL 独立接收</td></tr>
+    <tr><td class="k">TTL UART</td><td>2 路独立；8-pin：GND/TX/RX/RTS/CTS/DTR/DSR/VIO_EXT；VIO 每路 1.8/3.3/5V；不输出 VCC</td></tr>
+    <tr><td class="k">RS232</td><td>1 路 DB9 公头 DTE；TRSF3243E；全 9 线预留；RTS/CTS；最高 1Mbps</td></tr>
+    <tr><td class="k">RS485</td><td>1 路半双工；THVD1426 自动方向；最高 12Mbps；120Ω 可切换；TVS + 共模电感 + PTC 焊盘</td></tr>
+    <tr><td class="k">扩展</td><td>SPI / I²C / 4×GPIO；FT4232H CH B MPSSE；2×10 排针；VIO 1.8/3.3/5V</td></tr>
+    <tr><td class="k">目标控制</td><td>2×6 排针；nRESET/nBOOT 开漏；BOOT0/BOOT1/PWR_EN/4×GPIO；PWR_GOOD；1.65–5.5V；VTREF 参考</td></tr>
+    <tr><td class="k">目标电源</td><td>1.8/3.3/5V 软件选一；300mA 连续 / 500mA 限流；eFuse + TPS22918 ×3 + LM66100 + PTC + INA226；source OFF/INT/EXT</td></tr>
+    <tr><td class="k">外部供电</td><td>高量程 0–24V/3A（INA228 + 10mΩ + 高边开关）；低量程 0–24V/20mA（INA228 + 2Ω）；独立输入/输出端子</td></tr>
+    <tr><td class="k">隔离 USB</td><td>2× USB 2.0-A；每口 5V/500mA 限流；TPS2553 + ESD；2 个 Hub 口预留</td></tr>
+    <tr><td class="k">SWO/触发</td><td>SWO 经 FT232RNL 独立 COM；TRIG_IN/TRIG_OUT 3.3V；主机可同步示波器/逻辑分析仪</td></tr>
+    <tr><td class="k">本地 UI</td><td>1.3″ 128×64 I²C OLED；5 按键（PWR/RST/BOOT/AUTO/MENU）；状态灯；本地宏</td></tr>
+    <tr><td class="k">主机接口</td><td>USB-C 5V + 辅助 5V/3A（满载推荐）；USB 2.0 HS；不做 USB-PD/USB 3.x</td></tr>
+  </table>
+</section>
+
+<!-- ================= 2 REQUIREMENTS ================= -->
+<section>
+  <h2><span class="num">02</span>需求、范围与验收</h2>
+  <p>v0.2 按你的选择收敛：<strong>单板全塞、尽量自动化、小屏显示、没有 FPGA/SoC 测试</strong>。在这一版中，板上集成的范围和通过隔离 USB 外接的工具明确分开，避免“全塞”导致无限扩张。</p>
+
+  <div class="two-col">
+    <div class="card">
+      <h4>本版确认需求</h4>
+      <ul>
+        <li>单块 PCB 集成全部推荐功能，不做主底板 + 可换模块；</li>
+        <li>不针对 FPGA/SoC：不配 ETM/并行 Trace、高速 JTAG、MIPI、原厂 FPGA 下载链；</li>
+        <li>尽量自动化：目标电源、启动模式、复位、下载、抓串口、测流、触发和脚本化执行；</li>
+        <li>小屏幕显示：1.3″ OLED + 5 按键，本地可看电压/电流/状态/宏；</li>
+        <li>无 FPGA/SoC 后，JTAG/SWD 聚焦 MCU/CPLD 日常调试。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>v0.2 默认假设</h4>
+      <ul>
+        <li>目标电源 300mA 连续 / 500mA 限流；更大电流走外部 0–24V/3A 通道；</li>
+        <li>2× 隔离 USB-A（USB 2.0，500mA/口）；不使用 USB-C 下行口；</li>
+        <li>10W 隔离电源；满载需辅助 5V/3A 输入；</li>
+        <li>板卡约 180×120mm，6 层，1.6mm；OLED 与按键在顶面；</li>
+        <li>逻辑分析仪、CAN/LIN、J-Link/ST-Link 经隔离 USB-A 外接，不在板上再做；</li>
+        <li>TTL UART 使用 8-pin（含 DTR/DSR）；目标控制使用 2×6 排针。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout info">
+    <div class="h">为什么逻辑分析仪/CAN 仍然建议外接</div>
+    <p>板载逻辑分析仪需要额外的 FX2/FPGA 与固件栈，CAN FD/LIN 需要独立控制器与协议栈；它们都不是“调试器主链路”的必需件。单板全塞已经把最影响日常效率的“控电、控启动、抓日志、测电流、触发、接原厂工具”做上板，并留出 2 个隔离 USB-A 口；这样板卡面积和成本不会失控，外部仪器也能共享同一隔离域。</p>
+  </div>
+
+  <h3><span class="num">2.1</span>验收口径 / EVT 必测</h3>
+  <div class="two-col">
+    <div class="card">
+      <h4>电气与接口</h4>
+      <ul>
+        <li>USB HS 枚举/眼图；USB2517 7 口 Hub 稳定枚举；2× 隔离 USB-A 接 J-Link/ST-Link/分析仪；</li>
+        <li>JTAG 1.8/3.3/5V；SWD 1.8/3.3/5V；VTREF 掉电高阻；SWO 独立 COM 接收；</li>
+        <li>TTL 每路 VIO 1.8/3.3/5V 独立；RTS/CTS/DTR/DSR；目标未上电不驱动；</li>
+        <li>RS232 全 9 线 / 921600 / 1Mbps；DCE 交叉；RS485 1/12Mbps、120Ω、长线；</li>
+        <li>目标控制 2×6 全信号电平/方向；自动下载时序；TRIG_IN/OUT。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>电源、测量与自动化</h4>
+      <ul>
+        <li>目标 1.8/3.3/5V 软件选压；300mA 连续；500mA 限流；power cycle；</li>
+        <li>外部高量程 0–24V/3A、低量程 0–24V/20mA；INA228 精度/零点；高边通断；</li>
+        <li>10W 隔离 + 辅助 5V/3A；满载温升；USB-C 单供/辅助供电切换；</li>
+        <li>OLED/按键；本地宏；主机 CLI/API/YAML 配方；断电/心跳丢失安全态；</li>
+        <li>隔离耐压（按需）、ESD、EMC 预扫；反接/过流/倒灌/误接保护。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3><span class="num">2.2</span>明确不做</h3>
+  <p class="small">FPGA/SoC 专项（ETM/ETB、MIPI-20/34、高速 JTAG、Vivado/Quartus 原厂工具）；板载逻辑分析仪、CAN/LIN、USB-PD；1.2V/2.5V TTL；全双工 RS485/RS422；板载 >300mA 目标供电；USB 3.x。其中逻辑分析仪、CAN/LIN 与原厂探针可通过 2× 隔离 USB-A 外接；USB-PD 等电源类扩展另行评估。P6/P7 两个 Hub 口可作为后续内部扩展预留。</p>
+</section>
+
+<!-- ================= 3 ARCHITECTURE ================= -->
+<section>
+  <h2><span class="num">03</span>系统架构</h2>
+  <p>主机侧由 USB-C（数据 + 5V）和辅助 5V/3A DC 输入组成，经保护/理想二极管 ORing 后进入 ISOUSB211 与 10W 隔离电源。隔离侧由 USB2517 7 口 HS Hub 扩展：P1 接 FT4232H，P2 接 RP2040，P3 接 FT232RNL，P4/P5 引出隔离 USB-A；P6/P7 预留。RP2040 同时承担 SWD 探针、2×TTL UART、自动化状态机、电源/测量控制与 OLED/按键。</p>
+
+  <div class="figure" style="width:94%;margin-left:auto;margin-right:auto">
+    <img src="../out/figures/fig2a_architecture.png" alt="UDB-1 v0.2 单板全集成架构">
+    <div class="caption"><b>图 2A　UDB-1 v0.2 单板全集成架构。</b>7 口 HS Hub 在隔离侧；FT4232H、RP2040、FT232RNL 与 2× 隔离 USB-A 全部由隔离 5V 供电；目标接口与主机 USB 电气隔离。</div>
+  </div>
+
+  <h3><span class="num">3.1</span>Hub 端口与控制器资源</h3>
+  <table class="compact">
+    <tr><th style="width:10%">Hub 口</th><th style="width:23%">设备</th><th>职责</th></tr>
+    <tr><td class="k">P1</td><td>FT4232H</td><td>CH A JTAG；CH B SPI/I²C/GPIO；CH C RS232；CH D RS485</td></tr>
+    <tr><td class="k">P2</td><td>RP2040</td><td>SWD CMSIS-DAP；2×TTL UART；自动化/电源/测量/触发；OLED/按键/I²C 扩展</td></tr>
+    <tr><td class="k">P3</td><td>FT232RNL</td><td>SWO 接收，独立 VCP COM 口；也可作为辅助 UART</td></tr>
+    <tr><td class="k">P4 / P5</td><td>2× 隔离 USB 2.0-A</td><td>5V/500mA 限流；接 J-Link/ST-Link、逻辑分析仪、USB-CAN、目标 USB 等</td></tr>
+    <tr><td class="k">P6 / P7</td><td>预留</td><td>后续内部扩展（如 FX2LP 逻辑分析仪或第二探针）；本版不贴</td></tr>
+  </table>
+
+  <table class="compact">
+    <tr><th style="width:18%">控制器 / 扩展</th><th>资源与分配</th></tr>
+    <tr><td class="k">FT4232H</td><td>4 通道；A/B 支持 MPSSE；C/D UART + 完整 MODEM；HS 480Mbps；最高 12Mbaud。CH A JTAG、CH B 扩展、CH C RS232、CH D RS485。</td></tr>
+    <tr><td class="k">RP2040</td><td>USB FS 12Mbps；SWD（PIO）；2×UART；I²C0（INA/OLED/MCP23017）；ADC（VTREF）；GPIO（DTR/DSR、触发、控制）。慢速 I/O 通过 2× MCP23017 扩展。</td></tr>
+    <tr><td class="k">FT232RNL</td><td>USB FS；独立 VCP；SWO 经 LVC1T45 进入 RXD；主机按 SWO/ITM 解码。</td></tr>
+    <tr><td class="k">MCP23017 ×2</td><td>I²C GPIO 扩展：按键/LED、电源开关使能、外部高边开关、目标控制慢速信号；统一由 RP2040 管理。</td></tr>
+    <tr><td class="k">USB2517</td><td>7 口 HS Hub；3.3V；64-QFN；24MHz 晶振；内部 1.8V 稳压；P6/P7 预留。</td></tr>
+  </table>
+
+  <h3><span class="num">3.2</span>为什么这样分工</h3>
+  <ul>
+    <li><strong>JTAG 仍由 FT4232H CH A 负责</strong>：MPSSE 原生 JTAG，OpenOCD 生态成熟；RP2040 官方 debugprobe 只做 SWD，正好分工。</li>
+    <li><strong>SWD 由 RP2040 负责</strong>：CMSIS-DAP v2 兼容 OpenOCD/pyOCD/Keil；SWO 交给 FT232RNL，绕开官方 debugprobe 不支持 SWO 的限制；没有 ETM 需求。</li>
+    <li><strong>2×TTL UART 放 RP2040</strong>：FT4232H 的 A 通道给 JTAG、B 通道给扩展后，只剩 C/D 两路；把 2 路 TTL 放 RP2040，才能同时保留 2×TTL + RS232 + RS485 共 4 路串口与 JTAG/SPI 扩展。</li>
+    <li><strong>7 口 Hub</strong>：4 口 Hub 不够同时放 FT4232H、RP2040、FT232RNL 与 2×隔离 USB；7 口 USB2517 留出 2 个预留口。</li>
+    <li><strong>FT232RNL 只做 SWO</strong>：不需要改 RP2040 CMSIS-DAP 固件去收 SWO；代价是多一个 COM 口/驱动。若只要有线调试，这是最省事的做法。</li>
+    <li><strong>不做 FPGA/SoC 专项</strong>：去掉 RTCK、高速 JTAG、ETM/并行 Trace、MIPI 和原厂 FPGA 工具兼容；把面积/预算留给自动化、电源测量、隔离 USB 和显示。</li>
+  </ul>
+</section>
+
+<!-- ================= 4 SUBSYSTEMS ================= -->
+<section>
+  <h2><span class="num">04</span>关键子系统设计</h2>
+
+  <h3><span class="num">4.1</span>主机、隔离、Hub 与供电</h3>
+  <ul>
+    <li><strong>USB-C：</strong>仅 USB 2.0 HS；CC1/CC2 各 5.1kΩ 下拉；VBUS 加 TVS/PTC；D+/D−、CC 用 TPD4E05U06（5.5V、0.5pF）做 ESD。不申请 PD。</li>
+    <li><strong>辅助 5V/3A：</strong>5.5×2.1mm DC 输入；与 USB-C VBUS 通过 3A 级理想二极管/power mux ORing；输入加 TVS、PTC/保险丝；满载或双 USB-A 同时 500mA 时必须使用辅助输入。</li>
+    <li><strong>ISOUSB211：</strong>HS/FS/LS 480Mbps、5kVrms 器件级、免晶振、内置 LDO；隔离侧优先外供 3.3V/1.8V 降低自热；90Ω 差分、隔离带开槽。</li>
+    <li><strong>隔离电源：</strong>10W 级 5V/2A、3kVrms 隔离模块；3.3V 逻辑 buck；1.8V_AUX LDO（供 ISOUSB211 隔离侧、TTL/扩展电平转换）。10W 是总预算，不是每个口都同时满载；满载推荐辅助 5V/3A。</li>
+    <li><strong>USB2517：</strong>7 口 HS Hub；24MHz 晶振；3.3V；P1–P5 使用，P6/P7 预留；下游内部设备自供电，2×USB-A 由 5V_ISO 经 TPS2553 限流供电。</li>
+    <li><strong>2× 隔离 USB-A：</strong>每口 5V/500mA，TPS2553 可调限流 + FAULT 到 RP2040；端口侧 ESD；USB 2.0 only。可插 J-Link/ST-Link、逻辑分析仪、USB-CAN/LIN 或目标 USB 设备。</li>
+  </ul>
+
+  <div class="callout warn">
+    <div class="h">供电预算（重点）</div>
+    <p>板卡电子（含 7 口 Hub、FT4232H、RP2040、FT232RNL、电平转换、收发器、OLED、MCP23017）约 <strong>2.5–3.0W</strong>；目标供电 300mA@5V 约 <strong>1.5W</strong>（500mA 限流）；2× 隔离 USB-A 满口 5V/500mA 约 <strong>5W</strong>。合计约 <strong>9–9.5W</strong>，故升级 10W 隔离电源并推荐辅助 5V/3A。若仅 USB-C 5V/2A 供电，需在固件/操作上限制 2×USB-A 与目标总负载；如需 500mA 连续目标且同时两 USB 口满载，建议改用更大隔离电源或只开必要端口。</p>
+  </div>
+
+  <div class="callout info">
+    <div class="h">隔离边界</div>
+    <p>整板 USB 隔离隔开主机 USB 与目标侧；2×隔离 USB-A、外部供电测量、目标供电和目标控制都在隔离侧。若外部供电或目标 USB 设备本身接大地，目标侧可能通过电缆接地，但主机 USB 仍隔离；这不等于每个端口对外部地独立隔离。需要端口级全隔离时，应改用隔离收发器/隔离电源或外接隔离模块。</p>
+  </div>
+
+  <h3><span class="num">4.2</span>目标供电、外部供电与测量</h3>
+  <div class="figure">
+    <img src="../out/figures/fig2b_power_automation.svg" alt="UDB-1 v0.2 电源、测量与自动化链路">
+    <div class="caption"><b>图 2B　电源、测量与自动化链路。</b>目标供电支持软件选压与 power cycle；外部供电提供 0–24V/3A 高量程与 0–24V/20mA 低量程；RP2040 统一负责时序、遥测、触发与本地 UI。</div>
+  </div>
+  <ul>
+    <li><strong>目标供电：</strong>隔离 5V → TPS25947 eFuse（0.5A 输入限流、反接/反向阻断）→ 5V 直通 / 3.3V buck / 1.8V buck → TPS22918 ×3（软件选一，先断后合）→ LM66100 理想二极管 → PTC → INA226 → 2-pin 目标电源端子。1.8V 低于常见 eFuse 最低工作电压，因此 eFuse 在 5V 输入侧，输出端由理想二极管/PTC 保护。</li>
+    <li><strong>规格：</strong>1.8/3.3/5V 单路；默认 300mA 连续、500mA 限流；电压和通断可由 USB/OLED/按键控制。更高的 500mA 连续并不作为默认承诺；大电流/高电压走外部供电通道。</li>
+    <li><strong>SOURCE 三档：</strong>OFF / INT（板载）/ EXT（外部直通）机械开关。INT 与 EXT 硬件互锁不同时使能；目标自供电时只用 OFF/VTREF；默认 OFF；固件再做一次状态校验。使能 INT 前先检测外部 VTREF：若已存在（目标自供电），禁止打开 INT，直到切到 OFF/EXT；INT 打开后目标侧出现 VTREF 属于正常供电结果。</li>
+    <li><strong>外部高量程：</strong>0–24V/3A；4mm 香蕉 IN/OUT；30V/3A 级高边开关（软件 power cycle）→ 10mΩ 分流 + INA228 → 输出；输入保险丝/TVS/反接保护。用于目标自供电、12V/24V 目标或 >300mA 负载。</li>
+    <li><strong>外部低量程：</strong>0–24V/20mA；4-pin 端子；2Ω 分流 + INA228；20mA 保险丝；仅测量，不承担大电流供电。用于电池/低功耗目标的 µA–mA 睡眠电流测量（目标供电应关闭）。</li>
+    <li><strong>INA228：</strong>20-bit、85V 共模、1µV 失调；高量程与低量程各一颗；INA226 用于目标输出（10mΩ）。所有测量走 I²C 到 RP2040，带时间戳/能量累计，可 CSV/JSONL 记录。</li>
+    <li><strong>物理接口：</strong>目标电源 2-pin 5.08mm；外部高量程 4mm 香蕉 ×4（IN+/IN−/OUT+/OUT−）；低量程 4-pin 5.08mm；4mm GND 香蕉；均需清晰丝印/极性标识。</li>
+  </ul>
+
+  <h3><span class="num">4.3</span>JTAG 通道（MCU/CPLD）</h3>
+  <ul>
+    <li><strong>控制器：</strong>FT4232H CH A MPSSE；OpenOCD/FTDI；20-pin 2.54mm ARM JTAG；1.65–5.5V VTREF 自动电平。</li>
+    <li><strong>电平与保护：</strong>TCK/TMS/TDI 经 SN74LVC8T245 正向；TDO 经 LVC1T45 反向；nSRST/nTRST 用 LVC1G07 开漏 + 10kΩ 上拉到 VTREF；33Ω 串阻 + TPD4E05U06；VTREF 分压 + 钳位到 ADC。</li>
+    <li><strong>性能边界：</strong>MPSSE 起步 1–5MHz，实用 5–15MHz；不做 RTCK/自适应时钟、不做高速 FPGA 下载；无 Xilinx/Altera 专用适配承诺。若需要原厂探针，插隔离 USB-A。</li>
+    <li><strong>工具：</strong>OpenOCD；Keil 通过 RP2040 CMSIS-DAP 走 SWD（需实测）；STM32CubeProgrammer/ST-Link、J-Link 通过隔离 USB-A 外接。FTDI MPSSE 不原生支持 Keil+JTAG。</li>
+  </ul>
+
+  <h3><span class="num">4.4</span>SWD 与 SWO</h3>
+  <ul>
+    <li><strong>SWD：</strong>RP2040 + CMSIS-DAP v2；10-pin 1.27mm Cortex Debug + 4-pin 2.54mm；1.65–5.5V；预期 1–5MHz。SWDIO 方向由 RP2040 OEn（低有效）反相控制；nRESET 开漏；目标侧上拉一律接 VTREF。</li>
+    <li><strong>SWO：</strong>10-pin 连接器 pin 6（SWO/TDO）→ LVC1T45 → FT232RNL RXD；主机把 FT232RNL 当作独立 COM 口，用 SWO/ITM 解码工具接收。官方 debugprobe 不引 SWO，本方案通过额外桥解决。</li>
+    <li><strong>不做 ETM/并行 Trace：</strong>没有 FPGA/SoC 需求；若未来要 ETM，通过隔离 USB-A 外接支持 Trace 的探针。</li>
+    <li><strong>保护：</strong>SWCLK/SWDIO/SWO/nRESET 串联 33Ω + TPD4E05U06；VTREF 掉电高阻；4-pin 非标准线序需清晰丝印。</li>
+  </ul>
+
+  <h3><span class="num">4.5</span>双路 TTL UART</h3>
+  <ul>
+    <li>RP2040 UART0/1 经 CDC；每路独立 VIO 1.8/3.3/5V；<strong>8-pin</strong> 定义：1 GND、2 TX（板→目标 RX）、3 RX（目标 TX→板）、4 RTS（板→目标）、5 CTS（目标→板）、6 DTR（板→目标）、7 DSR（目标→板）、8 VIO_EXT（输入参考，可选）。</li>
+    <li>每信号 SN74LVC1T45；RTS/CTS/DTR/DSR 支持常见自动下载/握手；VIO 只作 I/O 参考，<strong>不输出 VCC</strong>；目标主电源走目标电源或 EXT 通道。</li>
+    <li>DTR/DSR 由 RP2040 GPIO 控制，配合 RTS 可实现 ESP32 等自动下载时序；也可用目标控制排针的 BOOT0/BOOT1/nRESET 做 STM32 UART ISP。</li>
+    <li>保护：33Ω/100Ω 串阻 + ESD；VIO_EXT 目标未上电时高阻；板载 VIO 档位时目标应先上电。速率常用 ≤1.5Mbaud，需固件实测。</li>
+  </ul>
+
+  <h3><span class="num">4.6</span>RS232 / RS485 / 扩展口</h3>
+  <div class="two-col">
+    <div>
+      <h4>RS232</h4>
+      <ul>
+        <li>FT4232H CH C UART → TRSF3243E（3T/5R、3–5.5V、1Mbps、±15kV HBM / ±8kV IEC 接触 ESD）。</li>
+        <li>DB9 公头 DTE 全 9 线；RTS/CTS 必验；配交叉转接头支持 DCE；保护/隔离由整板承担。</li>
+      </ul>
+    </div>
+    <div>
+      <h4>RS485</h4>
+      <ul>
+        <li>FT4232H CH D UART → THVD1426（12Mbps、自动方向、±12kV IEC、fail-safe）。</li>
+        <li>3-pin 端子 A/B/GND；120Ω 可切换；CDSOT23-SM712 + 10Ω + 可选共模电感/PTC；半双工；全双工/RS422 走隔离 USB 外接。</li>
+      </ul>
+    </div>
+  </div>
+  <p><strong>扩展口：</strong>FT4232H CH B MPSSE 提供 SPI、I²C、4×GPIO，2×10 2.54mm 排针；VIO 1.8/3.3/5V；SPI/GPIO 用 LVC1T45，I²C 用 PCA9306；主机用 pyftdi/LibMPSSE。目标控制排针另提供 4×GPIO，与扩展口分开。</p>
+
+  <h3><span class="num">4.7</span>目标控制排针与自动下载</h3>
+  <table class="compact">
+    <tr><th style="width:8%">Pin</th><th style="width:18%">信号</th><th style="width:12%">方向</th><th>说明</th></tr>
+    <tr><td>1</td><td>GND</td><td>—</td><td>目标地</td></tr>
+    <tr><td>2</td><td>VTREF</td><td>输入</td><td>1.65–5.5V，电平转换参考；无 VTREF 时高阻/外接</td></tr>
+    <tr><td>3</td><td>nRESET</td><td>输出</td><td>开漏，低有效；10kΩ 上拉到 VTREF</td></tr>
+    <tr><td>4</td><td>BOOT0</td><td>输出</td><td>推挽；1.65–5.5V</td></tr>
+    <tr><td>5</td><td>BOOT1 / nBOOT</td><td>输出</td><td>推挽/开漏可选</td></tr>
+    <tr><td>6</td><td>PWR_EN</td><td>输出</td><td>目标稳压器使能/电源开关；开漏或推挽可选</td></tr>
+    <tr><td>7</td><td>PWR_GOOD</td><td>输入</td><td>目标电源好；接 ADC/GPIO</td></tr>
+    <tr><td>8–11</td><td>GPIO0–GPIO3</td><td>双向</td><td>1.65–5.5V；电平转换；默认高阻</td></tr>
+    <tr><td>12</td><td>KEY / GND</td><td>—</td><td>防呆/地</td></tr>
+  </table>
+  <p class="small">目标控制由 RP2040 + MCP23017 经 LVC8T245/LVC1T45/LVC1G07 电平转换；所有输出默认高阻/安全态，VTREF 掉电时不驱动。TRIG_IN/OUT 另设 1×3 2.54mm 排针（3.3V、GND），不与目标电平混用。OLED/按键与自动化执行见 6.4 节。</p>
+
+  <h3><span class="num">4.8</span>保护与连接器摘要</h3>
+  <table class="compact split">
+    <thead><tr><th style="width:17%">接口</th><th style="width:25%">连接器</th><th>保护 / 备注</th></tr></thead>
+    <tbody>
+    <tr><td class="k">JTAG</td><td>20-pin 2.54mm</td><td>33Ω + TPD4E05U06；VTREF 自动电平；nSRST/nTRST 开漏</td></tr>
+    <tr><td class="k">SWD / SWO</td><td>10-pin 1.27mm + 4-pin 2.54mm</td><td>LVC1T45；nRESET 开漏；SWO 到 FT232RNL；33Ω + ESD</td></tr>
+    <tr><td class="k">TTL UART ×2</td><td>2× 8-pin 2.54mm</td><td>LVC1T45；VIO 1.8/3.3/5V 独立；33Ω/ESD；不输出 VCC</td></tr>
+    <tr><td class="k">RS232</td><td>DB9 公头 DTE</td><td>TRSF3243E 内置 ±15kV HBM / ±8kV IEC；可选 TVS</td></tr>
+    <tr><td class="k">RS485</td><td>3-pin 端子</td><td>SM712 + 10Ω + 可选共模/PTC；120Ω 可切换</td></tr>
+    <tr><td class="k">目标控制</td><td>2×6 2.54mm</td><td>LVC 电平转换 + LVC1G07 开漏；33Ω + ESD；默认高阻</td></tr>
+    <tr><td class="k">隔离 USB-A ×2</td><td>2× USB-A</td><td>TPS2553 500mA 限流 + FAULT；ESD；USB 2.0 only</td></tr>
+    <tr><td class="k">目标电源</td><td>2-pin 5.08mm</td><td>eFuse + LM66100 + PTC + INA226；SOURCE 开关/互锁</td></tr>
+    <tr><td class="k">外部供电</td><td>高：4mm 香蕉 ×4；低：4-pin 5.08mm</td><td>高边开关/保险/TVS；低量程 20mA 保险；INA228 ×2</td></tr>
+    <tr><td class="k">USB-C / AUX</td><td>USB-C + 5.5×2.1mm DC</td><td>TVS/PTC；3A ORing；CC 5.1kΩ</td></tr>
+    <tr><td class="k">扩展 / 触发</td><td>2×10 + 1×3 排针</td><td>SPI/I²C/GPIO：LVC1T45/PCA9306；TRIG 3.3V + ESD</td></tr>
+  </tbody>
+  </table>
+</section>
+
+<!-- ================= 5 BOM ================= -->
+<section>
+  <h2><span class="num">05</span>关键器件与成本</h2>
+  <p>下表是 v0.2 的关键器件；新增部分以 10W 隔离电源、7 口 Hub、2×隔离 USB-A、外部供电测量、SWO 桥和 OLED/自动化为核心。</p>
+  <table class="compact split">
+    <thead><tr><th style="width:27%">器件</th><th style="width:22%">关键参数</th><th>选择理由 / 备注</th></tr></thead>
+    <tbody>
+    <tr><td class="k">ISOUSB211DPR</td><td>HS/FS/LS 480Mbps；5kVrms；28-SSOP</td><td>整板隔离核心；隔离侧外供 3.3V/1.8V 以降自热</td></tr>
+    <tr><td class="k">USB2517</td><td>7 口 USB 2.0 HS Hub；3.3V；64-QFN；24MHz</td><td>替代 TUSB2514B；P1–P5 使用，P6/P7 预留；比级联两个 4 口 Hub 简单</td></tr>
+    <tr><td class="k">FT4232H + 93LC56B</td><td>4 通道；A/B MPSSE；C/D UART + MODEM；HS</td><td>JTAG/SPI/I²C/RS232/RS485；EEPROM 配置通道模式；FTDI 驱动成熟，成本较高</td></tr>
+    <tr><td class="k">RP2040 + W25Q16</td><td>USB FS；2×UART；SWD；PIO；ADC/I²C</td><td>SWD、2×TTL、自动化、测量、OLED/按键、I²C 扩展；固件复杂度上升</td></tr>
+    <tr><td class="k">FT232RNL</td><td>USB FS 转 UART；VCP；内部时钟</td><td>SWO/辅助 UART 独立 COM；避免改 RP2040 debugprobe 去收 SWO</td></tr>
+    <tr><td class="k">MCP23017 ×2</td><td>16 位 I²C GPIO 扩展</td><td>按键/LED、电源使能、高边开关、目标控制慢速 I/O；缓解 RP2040 引脚压力</td></tr>
+    <tr><td class="k">TPS22918 ×3</td><td>1–5.5V、2A 负载开关；可调上升时间/QOD</td><td>1.8/3.3/5V 软件选一；先断后合；输出放电</td></tr>
+    <tr><td class="k">INA226 + INA228 ×2</td><td>16-bit/20-bit；INA228 85V、1µV 失调</td><td>目标输出、外部高量程 0–24V/3A、低量程 0–24V/20mA；能量/电荷累计</td></tr>
+    <tr><td class="k">TPS2553 ×2</td><td>2.5–6.5V；75mA–1.7A；反向阻断</td><td>2× 隔离 USB-A 5V/500mA 限流；FAULT 到 RP2040</td></tr>
+    <tr><td class="k">TPS25947</td><td>eFuse 2.7–23V；0.5–6A 可调；反接/反向阻断</td><td>目标供电 5V 输入 0.5A 限流（1.8V 输出不直接串 eFuse）</td></tr>
+    <tr><td class="k">LM66100 + PTC</td><td>理想二极管 1.5–5.5V/1.5A</td><td>目标输出防倒灌；输出 PTC 第二重保护</td></tr>
+    <tr><td class="k">TRSF3243E</td><td>3T/5R；3–5.5V；1Mbps；±15kV HBM / ±8kV IEC</td><td>RS232 全 9 线 DTE；RTS/CTS 必验</td></tr>
+    <tr><td class="k">THVD1426</td><td>12Mbps；自动方向；±12kV IEC；fail-safe</td><td>RS485 半双工；外置 120Ω；TVS/共模/PTC</td></tr>
+    <tr><td class="k">SN74LVC8T245 / LVC1T45 / LVC1G07</td><td>1.65–5.5V；Ioff；方向控制</td><td>JTAG/SWD/TTL/目标控制/触发等电平转换与开漏驱动</td></tr>
+    <tr><td class="k">10W 隔离电源模块</td><td>5V 输入/5V 2A；3kVrms 级；具体型号待选</td><td>板卡+目标+2×USB-A 总预算；也可评估双 SN6505B 方案；需确认认证/尺寸/EMC</td></tr>
+    <tr><td class="k">高边开关/保险/TVS + 香蕉端子</td><td>0–24V/3A；30V/3A 级通断</td><td>外部供电直通与软件 power cycle；反接/过流保护</td></tr>
+    <tr><td class="k">1.3″ OLED + 5 按键 + 蜂鸣/灯</td><td>128×64 I²C；3.3V</td><td>本地显示与手动操作；宏进度/故障</td></tr>
+    <tr><td class="k">USB-A ×2 + ESD + 连接器</td><td>USB 2.0；500mA/口</td><td>隔离下行口；接原厂探针/分析仪/USB-CAN/目标 USB</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="num">5.1</span>成本量级</h3>
+  <div class="mini-kpi">
+    <div class="box"><b>≈US$155–240</b><span>v0.2 核心 BOM / 套（1–10 套，±30–40%，不含 PCB/贴装/外壳/线缆/认证）</span></div>
+    <div class="box"><b>≈US$110–175</b><span>100 套量级核心 BOM 估算（需询价）</span></div>
+    <div class="box"><b>+US$50–90</b><span>相对 v0.1 增量；主要来自 10W 隔离、7 口 Hub、隔离 USB、测量、OLED/端子</span></div>
+    <div class="box"><b>关键成本项</b><span>FT4232H、ISOUSB211、10W 隔离、USB2517、连接器/香蕉端子、2×USB-A 限流</span></div>
+  </div>
+  <p class="small">若先控制成本，可去掉 2× 隔离 USB-A/第二路 USB、OLED、低量程通道或 SWO 桥；但“单板全塞 + 自动化”会打折扣。建议先按 v0.2 完整版做 EVT，再按实测使用频率决定是否减配。以上不含 J-Link/ST-Link、逻辑分析仪、USB-CAN、目标 USB 等外接工具；USB-PD 不在本版范围。</p>
+  <p class="tiny">价格/供货为 2026-12-30 调研量级；FT4232H 立创快照约 ¥282.61；ISOUSB211 约 ¥52.56；RP2040 约 ¥6.64；USB2517、10W 隔离模块、INA228、FT232RNL 等以实时询价为准。</p>
+</section>
+
+<!-- ================= 6 SOFTWARE ================= -->
+<section>
+  <h2><span class="num">06</span>软件、自动化与本地显示</h2>
+  <p>主机侧会看到一个 USB Hub 下的 FT4232H、RP2040、FT232RNL，以及 P4/P5 上外接的设备。自动化分成“板上确定性时序 + 主机复杂编排”两层：板上保证电源/复位/启动/触发/采样等硬时序，主机负责下载工具、UART/SWO 日志、断言与报告。</p>
+
+  <h3><span class="num">6.1</span>主机看到什么</h3>
+  <table class="compact">
+    <tr><th style="width:18%">功能</th><th style="width:26%">USB 呈现</th><th>驱动 / 工具</th></tr>
+    <tr><td class="k">JTAG</td><td>FT4232H CH A（MPSSE）</td><td>OpenOCD（ftdi）；配套目标配置；原厂工具用隔离 USB-A 外接探针</td></tr>
+    <tr><td class="k">SWD</td><td>RP2040 CMSIS-DAP v2</td><td>OpenOCD / pyOCD / Keil MDK / IAR；Keil 兼容性需实测</td></tr>
+    <tr><td class="k">SWO / 辅助 UART</td><td>FT232RNL 独立 VCP COM</td><td>FTDI VCP 驱动 + SWO/ITM 解码器；也可当普通串口</td></tr>
+    <tr><td class="k">SPI/I²C/GPIO</td><td>FT4232H CH B（MPSSE）</td><td>pyftdi / libftdi / FTDI LibMPSSE；Python 示例</td></tr>
+    <tr><td class="k">RS232 / RS485</td><td>FT4232H CH C/D（VCP）</td><td>FTDI VCP；RS485 由 THVD1426 自动方向</td></tr>
+    <tr><td class="k">TTL UART 0/1</td><td>RP2040 CDC ACM ×2</td><td>系统自带 usbser/CDC；DTR/DSR 由固件控制</td></tr>
+    <tr><td class="k">自动化/遥测</td><td>RP2040 控制/遥测 CDC</td><td><code class="inline">udbctl</code> CLI / Python SDK；JSON 行协议</td></tr>
+    <tr><td class="k">隔离 USB-A</td><td>Hub P4/P5 下游设备</td><td>按所插设备（J-Link/ST-Link/分析仪/USB-CAN）的驱动</td></tr>
+  </table>
+
+  <h3><span class="num">6.2</span>自动化三层结构</h3>
+  <div class="three-col">
+    <div class="card">
+      <h4>① 板上固件（RP2040）</h4>
+      <ul>
+        <li>确定性时序：目标选压/通断/循环、SOURCE 互锁、BOOT0/BOOT1/nRESET、TRIG、DTR/RTS。</li>
+        <li>采样：INA226/INA228、VTREF、PWR_GOOD、端口故障；时间戳/能量累计。</li>
+        <li>本地宏：存 Flash；由 AUTO 按钮或主机触发；OLED 显示步骤/通过/失败。</li>
+        <li>安全态：默认 OFF；心跳丢失策略可配；看门狗；故障自动断电。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>② 主机 CLI / SDK</h4>
+      <ul>
+        <li><code class="inline">udbctl</code>：枚举设备、电源、启动、触发、测流、串口/SWO、宏、自检。</li>
+        <li>Python SDK：提供同步/异步 API；YAML/JSON 配方；断言/重试；CSV/JSONL 记录。</li>
+        <li>编排 OpenOCD/pyOCD/ST-Link/J-Link、esptool、串口日志、示波器触发。</li>
+        <li>CI/远程：非零退出码；报告；可在实验室 PC 上通过 SSH/CI 运行。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>③ 外接工具（隔离 USB-A）</h4>
+      <ul>
+        <li>J-Link/ST-Link：原厂 IDE/下载链、高速 SWD；</li>
+        <li>逻辑分析仪：sigrok/PulseView 等；</li>
+        <li>USB-CAN/LIN、目标 USB；</li>
+        <li>通过 TRIG_IN/OUT 与板载电源/复位事件同步。</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3><span class="num">6.3</span>命令与配方示例</h3>
+  <pre class="code"><span class="c"># 常用桌面命令（示意；最终以 udbctl --help 为准）</span>
+udbctl info
+udbctl power target set 3.3
+udbctl power target cycle --off-ms 200 --on-ms 0
+udbctl boot set --boot0 0 --boot1 0
+udbctl reset pulse --ms 50
+udbctl measure --channel target --duration 2s --csv boot_current.csv
+udbctl uart ttl0 --baud 115200 --log console.log
+udbctl swo --baud 2000000 --log swo.bin
+udbctl trigger pulse --ms 1
+udbctl sequence run recipes/esp32_download.yaml</pre>
+
+  <pre class="code"><span class="c"># recipes/esp32_download.yaml（示意）</span>
+name: esp32_auto_download
+steps:
+  - power: {source: int, target: 3.3, on: true}
+  - boot: {boot0: 1, boot1: 0}          <span class="c"># 进入下载模式（按实际目标定义）</span>
+  - reset: {pulse_ms: 50}
+  - wait: {ms: 300}
+  - run: "esptool.py --port {ttl1} write_flash 0x0 firmware.bin"
+  - boot: {boot0: 0, boot1: 0}
+  - reset: {pulse_ms: 50}
+  - uart: {port: ttl0, baud: 115200, duration_ms: 3000, log: boot.log}
+  - trigger: {out: pulse, ms: 1}
+  - power: {source: int, on: false}</pre>
+
+  <p>本地宏可采用同一套原语（不依赖 Python 环境）：如“上电→测启动电流→复位→抓 2 秒串口”“BOOT 切换→复位→进入下载”“循环 100 次上电/断电并记录失败”。配方/宏的“断言”在主机执行：例如串口出现指定字符串、电流在窗口内、PWR_GOOD 拉高、SWO 出现指定事件；失败即中止并保持安全态。</p>
+
+  <h3><span class="num">6.4</span>OLED 页面与按键</h3>
+  <div class="two-col">
+    <div class="screen">
+      <span class="dim">UDB-1 v0.2</span>  <span class="hot">AUTO: boot_current</span><br>
+      TARGET  <span class="hot">3.30 V</span>   <span class="hot">0.182 A</span>  0.60 W<br>
+      SRC INT   VTREF 3.31V   PWR_GOOD: 1<br>
+      EXT-HI  —      LOW-I  —<br>
+      USB-A: P4 OK   P5 FAULT<br>
+      <span class="dim">[PWR] [RST] [BOOT] [AUTO] [MENU]</span>
+    </div>
+    <div class="card">
+      <h4>按键定义（默认）</h4>
+      <ul>
+        <li><strong>PWR：</strong>短按开/关目标供电；长按 3s 执行 power cycle。</li>
+        <li><strong>RST：</strong>短按发 nRESET 脉冲；长按进入下载模式（可配置）。</li>
+        <li><strong>BOOT：</strong>切换 BOOT0/BOOT1 组合并显示当前值。</li>
+        <li><strong>AUTO：</strong>运行/停止当前本地宏；OLED 显示步骤与结果。</li>
+        <li><strong>MENU：</strong>切换页面/选择宏；长按进入设置（电压默认值、告警）。</li>
+      </ul>
+    </div>
+  </div>
+  <p class="small">OLED 页面：主页面（目标 V/I/P、VTREF、SOURCE、PWR_GOOD）；外部供电页（高/低量程、能量/电荷）；USB/故障页；自动化页（宏/步骤/结果）；设置页。屏幕不显示复杂日志，完整数据由主机保存。</p>
+
+  <h3><span class="num">6.5</span>固件与配置要点</h3>
+  <ul>
+    <li><strong>RP2040：</strong>Pico SDK / TinyUSB + Raspberry Pi debugprobe 的 CMSIS-DAP；加 2 路 CDC UART + 控制/遥测 CDC；I²C 管理 INA226/INA228、MCP23017、OLED；GPIO 处理 DTR/DSR、触发、按键；定时器/状态机保证上电/复位/下载时序。</li>
+    <li><strong>FT232RNL：</strong>USB VCP，SWO 接收；主机按 SWO/ITM 解码，波特率与目标匹配；也可作为辅助 UART。</li>
+    <li><strong>FT4232H：</strong>EEPROM 93LC56B 配 CH A/B MPSSE、CH C/D UART；VREGOUT→VCORE、VCCIO、VPHY/VPLL 滤波、12MHz 晶振按手册。</li>
+    <li><strong>USB2517：</strong>参考设计；P6/P7 预留；如需自定义 VID/PID 或端口重排，预留配置 EEPROM 位置。</li>
+    <li><strong>驱动：</strong>FTDI VCP（FT4232H CH C/D、FT232RNL）；RP2040 CDC 免驱；CMSIS-DAP WinUSB/HID 说明；Linux udev；macOS 驱动说明。</li>
+    <li><strong>版本/恢复：</strong>RP2040 BOOTSEL；OLED 显示固件版本；主机 <code class="inline">udbctl selftest</code> 做 INA 零点/量程、端口、电源与按钮自检。</li>
+  </ul>
+  <div class="callout info">
+    <div class="h">自动下载与工具链</div>
+    <p>ESP32 可用 DTR/RTS 或目标控制 GPIO 完成自动下载；STM32 UART ISP 可用 BOOT0+nRESET；SWD/JTAG 下载用 OpenOCD/pyOCD；若需要 STM32CubeProgrammer/ST-Link、J-Link、Keil+JTAG，直接把原厂探针插到隔离 USB-A，再用 <code class="inline">udbctl</code> 做上电/复位/抓串口/测流。当前架构不保证“自制调试器”被所有原厂 IDE 识别，但隔离 USB-A 提供了兼容通道。</p>
+  </div>
+</section>
+
+<!-- ================= 7 PCB ================= -->
+<section>
+  <h2><span class="num">07</span>PCB、结构与可制造性</h2>
+  <div class="two-col">
+    <div>
+      <h3><span class="num">7.1</span>板卡与叠层</h3>
+      <ul>
+        <li>尺寸约 <strong>180×120mm</strong>，6 层，1.6mm，ENIG；4×M3 安装孔；高度 &lt;30mm（含 OLED/端子）。</li>
+        <li>叠层：L1 器件/高速信号，L2 GND，L3 信号/电源，L4 电源，L5 GND，L6 低速/连接器；USB 90Ω 差分、等长、少过孔。</li>
+        <li>USB-C 与辅助 DC 输入在主机侧；ISOUSB211 + 10W 隔离模块跨隔离带；目标侧为全部目标接口、2×USB-A、目标电源/外供测量、OLED/按键。</li>
+        <li>隔离带 ≥8mm、无铜、开槽；目标连接器集中在板边，ESD 器件贴连接器；OLED/按键在顶面易操作位置。</li>
+      </ul>
+      <h3><span class="num">7.2</span>散热与电源</h3>
+      <ul>
+        <li>10W 隔离模块、3.3V buck、目标 buck、TPS25947/TPS22918、2×TPS2553 与高边开关留铜/热过孔；满载温升实测。</li>
+        <li>辅助 5V/3A 输入用 3A 级 ORing/保护；USB-C 与 AUX 输入都加 TVS/PTC；反接保护。</li>
+        <li>2× 隔离 USB-A 的 5V 电源靠近 TPS2553；每口 100µF 级 bulk + 0.1µF；热插拔浪涌/限流实测。</li>
+        <li>外部供电 0–24V 输入/输出与 4mm 香蕉端子，线径/间距满足 3A；高压与低压分区、丝印警告。</li>
+      </ul>
+    </div>
+    <div>
+      <h3><span class="num">7.3</span>可测试性与制造</h3>
+      <ul>
+        <li>测试点：VBUS、5V_ISO、3.3V_ISO、1.8V_AUX、目标三路、外供高/低量程、VTREF、PWR_GOOD、UART/JTAG/SWD、触发、INA 输出、USB 口 VBUS。</li>
+        <li>指示灯：输入/隔离/目标电源/故障、USB-A 口故障、自动化运行/通过/失败；OLED 为主显示。</li>
+        <li>自检：INA226/INA228 零点/量程、目标选压、电源循环、USB 口限流、OLED/按键、SWO 回环；产线记录序列号。</li>
+        <li>DFM：7 口 QFN、FT4232H、ISOUSB211、10W 模块、香蕉端子；关键器件预留替代料；连接器可维修。</li>
+      </ul>
+      <h3><span class="num">7.4</span>合规</h3>
+      <ul>
+        <li>2.5kV 为设计目标，器件级 5kVrm，不等于整机安规；若目标接市电，另按工作电压/污染等级/外壳评估。</li>
+        <li>CE EMC/RoHS、FCC Part 15B 如需；USB-IF 标志另测；10W 隔离模块认证需确认。</li>
+        <li>外部 0–24V 输入/输出需防反接/过流/误接；低量程 20mA 保险；OLED/按键防误触。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 8 RISKS ================= -->
+<section>
+  <h2><span class="num">08</span>风险、验证与计划</h2>
+  <h3><span class="num">8.1</span>主要风险与对策</h3>
+  <table class="compact">
+    <tr><th style="width:20%">风险</th><th style="width:36%">影响</th><th>对策 / 验证</th></tr>
+    <tr><td class="k">10W 电源 / 辅助输入 / 满载</td><td>2×USB-A 满载 + 目标 300mA + 板卡逻辑接近 10W；USB-C 单供可能过流/掉压；温升</td><td>辅助 5V/3A 输入；10W 模块留余量；固件功率预算/端口优先级；EVT 满载热测试；必要时限制双口同时 500mA</td></tr>
+    <tr><td class="k">7 口 Hub + 多设备枚举</td><td>Hub/外接 USB 设备枚举不稳定、USB 带宽/驱动问题</td><td>P0 验证 USB2517 与 FT4232H/RP2040/FT232RNL/2×USB-A；HS 眼图；逐口热插拔/FAULT；P6/P7 预留</td></tr>
+    <tr><td class="k">外部供电安全</td><td>0–24V/3A 高量程误接、反接、短路；低量程 20mA 过载；高边开关失效</td><td>保险/TVS/反接保护；SOURCE 机械互锁；低量程 20mA 保险；高边开关/继电器降额；EVT 短路/反接/误接</td></tr>
+    <tr><td class="k">自动化时序与互锁</td><td>INT/EXT 同时使能、目标自供电误开、BOOT/nRESET 时序错误、主机失联</td><td>硬件 SOURCE 开关优先；默认 OFF；固件二次校验；状态机/看门狗/心跳策略；对 ESP32/STM32 实测下载时序</td></tr>
+    <tr><td class="k">SWO 经 FT232RNL</td><td>SWO 不是普通串口，波特率/ITM 解码不匹配；部分目标 SWO 不输出</td><td>用已知目标验证 2Mbaud 等速率；与 OpenOCD SWD 并行测试；提供 SWO 解码示例；不承诺 ETM</td></tr>
+    <tr><td class="k">OLED/按键/固件工作量</td><td>RP2040 固件复杂度上升；界面/宏/状态机占用开发时间</td><td>先实现最小 UI/宏；主机 CLI 优先；MCP23017 分担 I/O；分阶段交付（UI 可后补）</td></tr>
+    <tr><td class="k">面积/成本</td><td>180×120mm、10W 模块、7 口 Hub、2×USB-A、香蕉端子使成本/面积上升</td><td>EVT 先完整版；按实测使用频率决定是否减配；P6/P7 与部分扩展可 DNP</td></tr>
+    <tr><td class="k">隔离与外部地</td><td>外部供电/USB 设备接大地，目标侧可能接地；不等于端口级隔离</td><td>文档/丝印明确；需要端口级隔离时用隔离收发器/隔离电源；不把外部供电当隔离源</td></tr>
+    <tr><td class="k">FT4232H/ISOUSB211 供货</td><td>BOM 高、交期波动</td><td>关键料提前打样；保留 CH348/单 MCU 等替代评估；V1 不以最低 BOM 为目标</td></tr>
+  </table>
+
+  <h3><span class="num">8.2</span>建议验证阶段</h3>
+  <table class="compact">
+    <tr><th style="width:15%">阶段</th><th style="width:16%">周期</th><th>内容与出口条件</th></tr>
+    <tr><td class="k">P0 关键器件</td><td>2 周</td><td>USB2517 + 7 设备枚举；FT232RNL SWO；2×USB-A 限流/热插拔；目标选压/循环；INA228 高低量程；10W + 辅助输入；OLED/按键初版</td></tr>
+    <tr><td class="k">P1 原理图/PCB</td><td>2–3 周</td><td>原理图评审、6 层 PCB、隔离带/90Ω/电源/热、EVT 5 块、BOM 冻结</td></tr>
+    <tr><td class="k">P2 EVT 调试</td><td>3 周</td><td>JTAG/SWD/TTL/RS232/RS485；SWO；目标控制/自动下载；外部供电高/低量程；自动化配方；满载温升/EMC 预扫/隔离耐压</td></tr>
+    <tr><td class="k">P3 DVT/小批</td><td>2 周</td><td>5–10 台一致性；OLED 界面/本地宏；自检治具；用户手册/引脚卡；问题闭环</td></tr>
+  </table>
+  <p class="small">总周期约 10–12 周，取决于固件/自动化/OLED 与 EMC；可先交付硬件与基础 CLI，再迭代本地宏/UI。</p>
+</section>
+
+<!-- ================= 9 DECISIONS ================= -->
+<section class="chapter">
+  <h2><span class="num">09</span>已定方案与待确认项</h2>
+  <p>以下按你的要求已经写进 v0.2：<strong>单板全集成、尽量自动化、小屏显示、无 FPGA/SoC 专项</strong>。剩余是少量默认值确认；如果都接受，下一步直接进入接口引脚定义、自动化协议和正式 BOM 询价。</p>
+  <table class="decision compact">
+    <tr><th style="width:5%">#</th><th style="width:18%">项目</th><th style="width:28%">v0.2 默认</th><th>需要确认</th></tr>
+    <tr><td>1</td><td>目标供电</td><td>1.8/3.3/5V 软件选一；300mA 连续 / 500mA 限流；默认 OFF</td><td>是否需要 500mA 连续？如需要，建议 12W 隔离或限制双 USB-A 口。</td></tr>
+    <tr><td>2</td><td>外部供电测量</td><td>0–24V/3A 高量程 + 0–24V/20mA 低量程；高边通断</td><td>低量程 20mA 是否够（睡眠电流）；是否需要自动量程切换？</td></tr>
+    <tr><td>3</td><td>隔离 USB 口</td><td>2× USB-A 2.0；5V/500mA；P6/P7 预留</td><td>2× USB-A 是否合适（还是 USB-C/单口）？</td></tr>
+    <tr><td>4</td><td>外接工具</td><td>J-Link/ST-Link、LA、USB-CAN/LIN 经 USB-A</td><td>是否坚持板载逻辑分析仪或 CAN FD？如坚持，建议加 FX2LP/独立 CAN 控制器，另做 v0.3。</td></tr>
+    <tr><td>5</td><td>本地 UI</td><td>1.3″ OLED + 5 按键（PWR/RST/BOOT/AUTO/MENU）</td><td>按键定义/屏幕尺寸是否合适；是否需要蜂鸣器。</td></tr>
+    <tr><td>6</td><td>自动化</td><td>RP2040 原始命令/本地宏 + 主机 CLI/Python/YAML</td><td>是否接受“板上简单宏、主机复杂配方”的分层；是否需要远程/CI 方案。</td></tr>
+    <tr><td>7</td><td>结构与供电</td><td>180×120mm；10W 隔离；辅助 5V/3A DC 输入</td><td>是否有外壳/尺寸约束；是否可接受辅助电源适配器。</td></tr>
+    <tr><td>8</td><td>TTL / 目标控制</td><td>TTL 8-pin（DTR/DSR）；目标控制 2×6；1.65–5.5V</td><td>是否需要 1.2V/2.5V TTL 或更多 GPIO？</td></tr>
+  </table>
+
+  <div class="callout ok">
+    <div class="h">建议下一步</div>
+    <p>确认第 1–3 项后，我建议输出：①全部连接器引脚定义；②自动化命令集/配方协议（含 ESP32/STM32/UART 下载示例）；③正式 BOM（含 10W 模块/USB2517/INA228 等第二来源与询价）；④原理图框图与 EVT 布局建议。硬件上先验证 USB2517 + FT232RNL + 目标选压/测量这一组新增链路，再定整板。</p>
+  </div>
+
+  <div class="signature">
+    <div>UDB-1 方案建议书 v0.2 · 2026-12-30</div>
+    <div>单板全集成 · 自动化 · 无 FPGA/SoC 专项</div>
+  </div>
+</section>
+
+<!-- ================= APPENDIX ================= -->
+<section class="chapter">
+  <h2><span class="num">A</span>参考资料与说明</h2>
+  <p class="small">以下为方案中关键器件的厂商资料。参数、封装、供货与价格以最新数据手册和实时询价为准；本方案为架构建议，不构成最终选型/认证结论。</p>
+  <ol class="refs">
+    <li>TI, <em>ISOUSB211 High/Full/Low Speed Isolated USB Repeater</em>：<a href="https://www.ti.com/product/ISOUSB211">https://www.ti.com/product/ISOUSB211</a>；<em>Powering the ISOUSB211</em> (SDAA460)：<a href="https://www.ti.com/lit/pdf/SDAA460">https://www.ti.com/lit/pdf/SDAA460</a></li>
+    <li>Microchip, <em>USB2517 7-Port USB 2.0 Hi-Speed Hub Controller</em>：<a href="https://www.microchip.com/en-us/product/USB2517">https://www.microchip.com/en-us/product/USB2517</a>；数据手册：<a href="https://ww1.microchip.com/downloads/en/DeviceDoc/USB2517-USB2517i-Data-Sheet-00001598C.pdf">USB2517 DS</a></li>
+    <li>FTDI, <em>FT4232H Quad High Speed USB to Multipurpose UART/MPSSE</em>：<a href="https://ftdichip.com/wp-content/uploads/2024/05/DS_FT4232H.pdf">FT4232H DS</a>；<em>FT232RNL</em>：<a href="https://ftdichip.com/products/ft232rnl/">https://ftdichip.com/products/ft232rnl/</a></li>
+    <li>Raspberry Pi, <em>RP2040 Datasheet</em> 与 <em>debugprobe</em>：<a href="https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf">RP2040 DS</a>；<a href="https://github.com/raspberrypi/debugprobe">debugprobe</a>（官方仅 SWD+UART）</li>
+    <li>TI, <em>SN74LVC1T45 / SN74LVC8T245</em>：<a href="https://www.ti.com/product/SN74LVC1T45">LVC1T45</a>；<a href="https://www.ti.com/product/SN74LVC8T245">LVC8T245</a>；<em>SN74LVC1G07</em> 开漏缓冲器</li>
+    <li>TI, <em>TRSF3243E RS-232 Transceiver</em>：<a href="https://www.ti.com/product/TRSF3243E">https://www.ti.com/product/TRSF3243E</a>；<em>THVD1426 RS-485</em>：<a href="https://www.ti.com/product/THVD1426">https://www.ti.com/product/THVD1426</a></li>
+    <li>TI, <em>TPS22918 Load Switch</em>：<a href="https://www.ti.com/product/TPS22918">https://www.ti.com/product/TPS22918</a>；<em>TPS25947 eFuse</em>：<a href="https://www.ti.com/product/TPS25947">https://www.ti.com/product/TPS25947</a>；<em>TPS2553</em>：<a href="https://www.ti.com/product/TPS2553">https://www.ti.com/product/TPS2553</a></li>
+    <li>TI, <em>INA226</em>：<a href="https://www.ti.com/product/INA226">https://www.ti.com/product/INA226</a>；<em>INA228</em>（20-bit/85V/1µV）：<a href="https://www.ti.com/product/INA228">https://www.ti.com/product/INA228</a>；<em>LM66100</em>：<a href="https://www.ti.com/product/LM66100">https://www.ti.com/product/LM66100</a></li>
+    <li>TI, <em>TPD4E05U06 ESD</em>：<a href="https://www.ti.com/product/TPD4E05U06">https://www.ti.com/product/TPD4E05U06</a>；<em>SN6505B</em>：<a href="https://www.ti.com/product/SN6505B">https://www.ti.com/product/SN6505B</a></li>
+    <li>Microchip, <em>MCP23017 16-bit I²C GPIO Expander</em>；SSD1306 / 1.3″ 128×64 OLED（通用器件，具体厂家待选）。</li>
+    <li>ADI, <em>ADM2582E / ADM3252E</em>（隔离收发器备选）：<a href="https://www.analog.com/en/products/adm2582e.html">ADM2582E</a>；<a href="https://www.analog.com/en/products/adm3252e.html">ADM3252E</a></li>
+  </ol>
+  <div class="divider"></div>
+  <p class="tiny">内部调研备忘：<code>research/serial.md</code>、<code>research/system.md</code>、<code>research/probe.md</code>。本报告把调研结论与 v0.1 评审意见收敛为单板全集成方案；若与最新数据手册不一致，以数据手册与实测为准。</p>
+  <p class="tiny">版本记录：v0.2（2026-12-30）— 增加目标控制、软件选压/循环、外部供电高/低量程测量、SWO、2×隔离 USB-A、7 口 Hub、OLED/按键、10W 隔离与辅助 5V/3A、自动化 CLI/配方；移除 FPGA/SoC 专项。下一步：确认第 09 节默认项，输出引脚定义、自动化协议与正式 BOM。</p>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>UDB-1 通用多协议调试板 修订基线 v0.6</title>
+<link rel="stylesheet" href="report.css">
+<style>
+  .pin td:first-child{text-align:center;white-space:nowrap;font-weight:600;color:var(--navy);}
+  .pin td:nth-child(2){white-space:nowrap;font-weight:600;}
+  .tiny-code{font-family:"SFMono-Regular",Menlo,Consolas,monospace;font-size:8.2pt;}
+  .split thead th{position:sticky;top:0;}
+</style>
+</head>
+<body>
+
+<!-- ================= COVER ================= -->
+<section class="cover">
+  <div class="cover-top">
+    <div class="eyebrow">Revision Baseline · v0.6 · Dual-PD Priority + Hand-Solder Friendly</div>
+    <h1>UDB-1<br>通用多协议调试板</h1>
+    <div class="en">REVISION BASELINE · v0.6</div>
+    <p class="sub">DATA C 支持 PD 并优先供电 · PD POWER 备用<br>LTC4417 优先 PowerPath · LM5176 升降压 · RP2040 Stamp · 160×110mm</p>
+    <div class="meta">
+      <span class="tag">修订基线 v0.6</span>
+      <span class="tag">2026-12-30</span>
+      <span class="tag">手工焊接友好</span>
+      <span class="tag">全 USB-C · 4 口 Hub</span>
+    </div>
+  </div>
+
+  <div class="cover-body">
+    <div class="spec-grid">
+      <div class="spec"><div class="k">DATA+PD</div><div class="v">J1 数据 + PD；J2 PD 备用</div><div class="d">CH224K ×2；LTC4417 三输入优先选源；DATA 高压 PD 优先</div></div>
+      <div class="spec"><div class="k">160×110mm</div><div class="v">不再压缩，换大封装</div><div class="d">主 IC 换 LQFP/SSOP/SOIC；连接器放宽；RP2040 用预焊 Stamp</div></div>
+      <div class="spec"><div class="k">5–15V → 5V</div><div class="v">LM5176 5V/4A 升降压</div><div class="d">兼容 DATA/PD 的 5V 与 15V VBUS；5V fallback；目标 1A/2A 不变</div></div>
+      <div class="spec"><div class="k">手工焊接</div><div class="v">RP2040 Stamp + 大封装主 IC</div><div class="d">FT4232H LQFP-64、GL852G SSOP-28、LTC4417 SSOP-24；0603/0805</div></div>
+    </div>
+
+    <div class="recommend">
+      <div class="h">v0.6 修订：供电优先 DATA，板子放大到 160×110mm，主 IC 换大封装</div>
+      <p>按你的选择：<strong>保留双 C</strong>，J1 DATA C 同时做 USB 2.0 与 PD sink，并优先供电；J2 PD POWER 作为备用。板子由 150×100mm 放宽到约 <strong>160×110mm</strong>，主 IC 改 LQFP/SSOP/SOIC，RP2040 改用预焊 <strong>RP2040 Stamp</strong> 模块，TTL UART 回到 1×8、SWD 4-pin 回到 1×4、4mm 香蕉改 10mm 间距，方便手工焊接与接线。</p>
+      <p style="margin-top:6px">这项修订替换 v0.5 的主机 USB-C/供电输入、板尺寸、封装策略、RP2040/Hub、连接器形式、关键 BOM 与输入协议；其余引脚定义（JTAG/SWD 10、RS232、RS485、目标控制、扩展口、TRIG、目标/外供电源）沿用 v0.5。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 1 DECISIONS ================= -->
+<section class="chapter">
+  <h2><span class="num">01</span>本轮变更与边界</h2>
+  <p class="lead">v0.6 是对 v0.5 的架构修订，不再继续压缩尺寸：当前 150×100mm 已被目标侧连接器占满，换成大封装、预焊 RP2040 模块和更大连接器后，160×110mm 是能兼顾手工焊接与全功能的现实尺寸。</p>
+
+  <div class="two-col">
+    <div class="callout ok" style="margin-top:0">
+      <div class="h">已确认</div>
+      <p>① 保留双 C：<strong>DATA 优先、PD POWER 备用</strong>；② 板子放宽到约 <strong>160×110mm</strong>；③ 关键 IC 换 LQFP/SSOP/SOIC，RP2040 用<strong>预焊 Stamp 模块</strong>；④ 小尺寸不再作为首要目标。</p>
+    </div>
+    <div class="callout info" style="margin-top:0">
+      <div class="h">保持不变</div>
+      <p>全 USB-C（4× USB-C）、4 口 Hub（GL852G 替代 TUSB2514B，架构仍是 P1–P4）、FT4232H 四通道分配、目标 1A 连续/2A 限流、15W 隔离、外部自动量程、OLED/按键/蜂鸣器与无 FPGA/SoC 专项。</p>
+    </div>
+  </div>
+
+  <h3><span class="num">1.1</span>v0.5 → v0.6 变更清单</h3>
+  <table class="compact split">
+    <thead><tr><th style="width:20%">项目</th><th style="width:33%">v0.5</th><th>v0.6</th></tr></thead>
+    <tbody>
+    <tr><td class="k">主机输入</td><td>J1 DATA 5V + J2 PD POWER；J1 CC 5.1kΩ Rd</td><td>J1 <strong>DATA+PD</strong>（CC→CH224K）；J2 PD POWER；J1 CC 不再 5.1kΩ；DATA 高压 PD 优先；J2 备用</td></tr>
+    <tr><td class="k">输入电源路径</td><td>PD 15V→5V/4A buck + DATA 5V ORing</td><td><strong>LTC4417 三输入优先 PowerPath</strong>（DATA 9–20V / PD POWER 4.5–20V / DATA 5V）→ <strong>LM5176 5–15V→5V/4A 升降压</strong></td></tr>
+    <tr><td class="k">板尺寸</td><td>150×100mm</td><td><strong>160×110mm</strong>；不再进一步压缩</td></tr>
+    <tr><td class="k">USB Hub</td><td>TUSB2514B 36-VQFN</td><td><strong>GL852G-60 SSOP-28</strong>（4 口 HS、MTT、内置 LDO、12MHz、默认无需 EEPROM）</td></tr>
+    <tr><td class="k">USB 桥</td><td>FT4232H（封装按供货）</td><td><strong>FT4232H LQFP-64</strong>，便于手工焊</td></tr>
+    <tr><td class="k">探针 MCU</td><td>RP2040 QFN-56 + W25Q16</td><td><strong>RP2040 Stamp 预焊模块</strong>（8MB Flash/USB/GPIO 已带）；不再单贴 RP2040/W25Q16</td></tr>
+    <tr><td class="k">GPIO 扩展</td><td>MCP23017（小封装）</td><td>MCP23017 <strong>SOIC-28</strong></td></tr>
+    <tr><td class="k">连接器</td><td>TTL UART 2×4；SWD 4-pin 2×2；4mm 香蕉约 9mm 间距</td><td>TTL UART <strong>1×8</strong>；SWD 4-pin <strong>1×4</strong>；香蕉约 <strong>10mm</strong> 间距；更好焊/好接线</td></tr>
+    <tr><td class="k">输入协议</td><td>pd 通道（仅 PD POWER）</td><td>input 通道/事件（DATA 或 PD POWER 当前源）；pd 作为别名保留</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="num">1.2</span>DATA 优先策略（硬件自动）</h3>
+  <table class="compact">
+    <tr><th style="width:10%">优先级</th><th style="width:34%">输入窗口</th><th>选中源</th></tr>
+    <tr><td>1</td><td>DATA VBUS 9–20V（PD 已协商）</td><td><strong>DATA</strong>（首选）</td></tr>
+    <tr><td>2</td><td>PD POWER VBUS 4.5–20V</td><td>PD POWER（DATA 不在高压或不可用）</td></tr>
+    <tr><td>3</td><td>DATA VBUS 4.5–5.5V</td><td>DATA 5V 兜底（仅当 PD POWER 不在位）</td></tr>
+    <tr><td>—</td><td>都无效</td><td>OFF</td></tr>
+  </table>
+  <p class="small">CH224K 在 J1/J2 上均请求 15V/3A；J1 若只得到 5V（PD 未成功或源不支持 15V），由 LTC4417 的 V3 窗口兜底。若此时 J2 PD POWER 在位且为 4.5–20V，LTC4417 会优先选 J2（为了带载能力）；也就是“<strong>DATA 高压 PD 优先；DATA 只有 5V 时 PD POWER 优先，PD POWER 不在位才用 DATA 5V</strong>”。如果要求 DATA 5V 也绝对优先，需要增加受控开关/MCU 仲裁，另做硬件取舍。</p>
+  <p class="small">注意：DATA 口和 PD POWER 口都改为 PD sink 后，<strong>两个口都不再使用 5.1kΩ Rd 固定 5V</strong>；CC 交给 CH224K。J1 的数据 D+/D− 仍然直连 GL852G 上行口，PD 协商只在 CC/VBUS 上，不影响 USB 2.0 数据。</p>
+</section>
+
+<!-- ================= 2 POWER ================= -->
+<section>
+  <h2><span class="num">02</span>新主机输入与供电架构</h2>
+  <div class="figure">
+    <img src="../out/figures/fig6a_host_power.png" alt="UDB-1 v0.6 主机输入与供电优先架构">
+    <div class="caption"><b>图 6A　v0.6 主机输入、优先选源与 5V 升降压。</b>J1 DATA+PD 与 J2 PD POWER 各由 CH224K 协商；LTC4417 按 V1/V2/V3 窗口选择 5–15V；LM5176 输出 5V/4A；RP2040 读取 VALID 与 INA226。</div>
+  </div>
+
+  <ul>
+    <li><strong>J1 DATA+PD：</strong>USB 2.0 D+/D− 直连 GL852G P1；CC1/CC2 接 CH224K #1；VBUS 经保护后送 LTC4417 V1（9–20V 窗口）与 V3（4.5–5.5V 窗口）；不再接 5.1kΩ Rd。J1 用 C-to-C 才能协商 PD；A-to-C 仅 5V，可作为 5V 兜底。</li>
+    <li><strong>J2 PD POWER：</strong>CC1/CC2 接 CH224K #2；D+/D− 不接；VBUS 经保护后送 LTC4417 V2（4.5–20V）。J2 作为 DATA 高压 PD 不可用时的备用/大功率输入。</li>
+    <li><strong>LTC4417：</strong>SSOP-24；三个输入分别为 DATA HV、PD POWER、DATA 5V 兜底；外置 3× P-MOSFET（30V 级，SO-8/DPAK）；256ms 有效判定、UV/OV 可调、反灌与交叉导通阻断；VALID1/2/3 开漏输出到 RP2040（3.3V 上拉）。</li>
+    <li><strong>LM5176：</strong>HTSSOP-28 四开关升降压控制器；输入 5–15V，输出 5V/4A；外置 4× N-MOSFET（SO-8/DPAK）与电感；带软启动、逐周期限流、UVLO；I²C 不需要，直接硬件设定 5V/4A。</li>
+    <li><strong>测量：</strong>U33 INA226 + 10mΩ 放在 LTC4417 输出与 LM5176 输入之间，测总输入 V/I/P；当前源由 VALID1/2/3 判定；OLED/协议显示 DATA 15V、PD POWER 15V 或 DATA 5V。</li>
+    <li><strong>供电能力：</strong>板卡 2.5–3W、目标 1A@5V 5W、2× 隔离 USB-C 满载 5W，合计 12.5–13W；5V/4A 升降压给 15W 隔离模块输入留余量；15W 模块与目标 2A 峰值上限不变。</li>
+    <li><strong>5V-only 源：</strong>两个 C 口都可以以 5V 工作（CH224K 无 15V 时保持/回退 5V，需实测）；LM5176 在 5V 输入时升压/直通输出 5V。仅 5V/500mA 的 PC 口仍会限功率，固件应按输入功率限制隔离口与目标负载。</li>
+  </ul>
+
+  <div class="callout warn">
+    <div class="h">LTC4417 切换 / 5V 边界</div>
+    <p>LTC4417 有 256ms 输入有效判定与快速非交叠切换；从 DATA 15V 掉到 PD POWER 或 DATA 5V 会有短暂切换过程，5V/4A 输入端需留足 bulk 电容。LTC4417 的 UV/OV 分压、V1/V2/V3 窗口与 P-MOS 栅极网络要在原理图阶段按数据手册计算；CH224K 的 15V 请求、5V 回退与两路同时接入行为需 EVT 实测。</p>
+  </div>
+</section>
+
+<!-- ================= 3 PACKAGES ================= -->
+<section>
+  <h2><span class="num">03</span>封装与主 IC 替换</h2>
+  <p>原则：<strong>关键 IC 全部用 LQFP/SSOP/SOIC 或预焊模块</strong>；电源 MOSFET、分流、阻容和连接器用大焊盘/大封装；不再为了 150×100mm 强行使用 2×4 TTL UART 或 2×2 SWD 等紧凑接插件。这样做的代价是板面积约增加 17%（150×100 → 160×110mm），但可焊性和返修性明显提高。</p>
+
+  <h3><span class="num">3.1</span>主 IC 与模块替换</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:18%">功能</th><th style="width:25%">v0.5</th><th style="width:27%">v0.6</th><th>说明</th></tr></thead>
+    <tbody>
+    <tr><td class="k">USB Hub</td><td>TUSB2514B，36-VQFN 6×6mm</td><td><strong>GL852G-60，SSOP-28</strong>（209mil，12MHz）</td><td>4 口 HS/FS/LS、MTT；内置 5V→3.3V 与 3.3V→1.8V LDO；默认 mask ROM 无需 EEPROM；SSOP-28 易于手工焊</td></tr>
+    <tr><td class="k">USB 桥</td><td>FT4232H，QFN/LQFP 按供货</td><td><strong>FT4232H LQFP-64</strong></td><td>通道分配、93LC56B、JTAG/SWO/RS232/RS485 不变；0.5mm 间距可拖焊</td></tr>
+    <tr><td class="k">探针 MCU</td><td>RP2040 QFN-56 + W25Q16</td><td><strong>RP2040 Stamp 预焊模块</strong>（1×1 inch）</td><td>RP2040、8MB Flash、12MHz、3.3V LDO 已焊好；USB 和全部 GPIO 用 2mm 半孔/排针引出；不再单贴 RP2040</td></tr>
+    <tr><td class="k">GPIO 扩展</td><td>MCP23017 小封装</td><td><strong>MCP23017 SOIC-28</strong></td><td>按键/蜂鸣器/电源使能/自动量程旁路/慢速 IO；1.27mm 间距</td></tr>
+    <tr><td class="k">PD 受电</td><td>单路 PD sink（候选 QFN/SOP）</td><td><strong>CH224K ×2</strong>（SOP/ESSOP，封装待核实）</td><td>J1 DATA 与 J2 PD POWER 各一颗；只走 CC，无 I²C；请求 15V/3A</td></tr>
+    <tr><td class="k">输入优先</td><td>5V/4A buck + ORing</td><td><strong>LTC4417 SSOP-24 + 3× P-MOSFET</strong></td><td>三输入优先 PowerPath；外置 SO-8/DPAK P-MOS；VALID 状态给 RP2040</td></tr>
+    <tr><td class="k">5V 母线</td><td>5V/4A buck</td><td><strong>LM5176 HTSSOP-28</strong> + 4× N-MOS + 电感</td><td>5–15V 输入、5V/4A 输出；四开关升降压；外置 MOSFET 均为 SO-8/DPAK</td></tr>
+    <tr><td class="k">隔离核心</td><td>ISOUSB211DPR 28-SSOP</td><td>保持 28-SSOP</td><td>0.65mm 间距，可手工焊</td></tr>
+    <tr><td class="k">其他 IC</td><td>TRSF3243E、THVD1426、TPS2553、TPS22918、LM66100 等</td><td>优先 SSOP/SSOP-28/SOIC/SOT-23 大封装版本</td><td>型号后缀按可焊封装选；SOT-23 仍易焊</td></tr>
+    <tr><td class="k">阻容</td><td>0402/0603 混用</td><td><strong>0603/0805</strong> 为主；大容量用 1206/电解/固态</td><td>焊盘加大；具体去耦/上下拉见原理图</td></tr>
+    </tbody>
+  </table>
+
+  <h3><span class="num">3.2</span>仍不可避免的小间距/小封装件</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:23%">器件</th><th style="width:20%">封装</th><th>处理建议</th></tr></thead>
+    <tbody>
+    <tr><td class="k">INA226 / INA228 ×4</td><td>VSSOP-10（0.5mm）</td><td>手工焊用助焊剂 + 拖焊/热风；或预留 INA 模块焊盘；若全部要大封装，需改 INA219/外置模块并重新校准</td></tr>
+    <tr><td class="k">TPS25947 eFuse</td><td>QFN（小）</td><td>可预贴/热风；或改分立 P-MOS + PTC + 比较器（需重新验证 2A 限流/反接）</td></tr>
+    <tr><td class="k">TPS2553 / TPS22918 / LM66100</td><td>SOT-23-6 / 小封装</td><td>SOT-23 间距较大，手工可焊；LM66100 很小，可预贴</td></tr>
+    <tr><td class="k">USB-C 16-pin / SWD 1.27mm / DB9 等</td><td>连接器</td><td>无法避免；大焊盘、助焊剂、预热；USB-C 外壳固定脚需足够焊锡</td></tr>
+    <tr><td class="k">LTC4417 / LM5176 / FT4232H</td><td>SSOP-24 / HTSSOP-28 / LQFP-64</td><td>0.5–0.65mm，属可手工拖焊范围；比 QFN 容易返修</td></tr>
+    </tbody>
+  </table>
+  <p class="small">结论：主 IC 已按“大封装优先”重选；剩下的是传感器、eFuse 和连接器。<strong>如果要求整板完全没有 QFN/0.5mm 器件</strong>，需要把 INA/eFuse/连接器也模块化或改插件方案，面积会再增加，建议另做一版“教学/全插件”设计，而不是继续压缩。</p>
+
+  <h3><span class="num">3.3</span>RP2040 Stamp 与 GL852G 的集成要点</h3>
+  <ul>
+    <li><strong>RP2040 Stamp：</strong>用其 USB D+/D− 引出脚接 GL852G P2；确认模块版本（1×1 inch、8MB、USB 引出、全部 GPIO）与供货；不装 LiPo 电池，5V 从隔离 5V 供给；RP2040 的 3.3V LDO 仅供模块自身，板级 3.3V/2A 仍由 U16 提供；SWD 调试口与 BOOTSEL/复位按键保留测试点。</li>
+    <li><strong>GL852G-60：</strong>SSOP-28；4 个下行口 P1–P4（P1 FT4232H、P2 RP2040 Stamp、P3/P4 隔离 USB-C）；12MHz 晶振与负载电容按手册；5V_ISO 输入到内置 LDO；默认 mask ROM 配置即可工作，EEPROM 不贴；如需自定义 VID/PID 再预留 24C02/SMBus。</li>
+    <li><strong>FT4232H：</strong>LQFP-64；93LC56B 配置 CH A MPSSE、CH B/C/D UART；12MHz 晶振；通道定义与 v0.5 相同。</li>
+    <li><strong>LTC4417/LM5176：</strong>UV/OV 分压、P-MOS 栅极、LM5176 补偿/电感/MOSFET 选型需按数据手册；大电流回路（输入→P-MOS→LM5176→5V 母线）短而宽；所有功率 MOSFET 用 SO-8/DPAK，栅极电阻靠近器件。</li>
+  </ul>
+</section>
+
+<!-- ================= 4 CONNECTORS ================= -->
+<section>
+  <h2><span class="num">04</span>接口与引脚变更</h2>
+  <p>v0.6 仅改变主机 USB-C 的 CC/PD 接法与连接器物理形式。JTAG 20-pin、SWD 10-pin、TTL UART 8 信号、RS232 DB9 全 9 线、RS485 3-pin、目标控制 2×6、扩展口 2×10、TRIG、目标电源、外部 5×4mm 香蕉的<strong>信号定义与引脚顺序沿用 v0.5</strong>；没变的表不再重复，按 v0.5 第 2–5 章执行。</p>
+
+  <h3><span class="num">4.1</span>J1 / J2 的 USB-C 与 PD 接法</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:15%">端口</th><th style="width:20%">CC1/CC2</th><th style="width:21%">D+/D−</th><th style="width:20%">VBUS</th><th>角色</th></tr></thead>
+    <tbody>
+    <tr><td class="k">J1 USB-C DATA+PD</td><td>→ CH224K #1（PD sink）</td><td>→ GL852G 上行 D+/D−</td><td>→ 保护 → LTC4417 V1/V3；不直接进 5V 母线</td><td>数据 + 首选 PD 电源</td></tr>
+    <tr><td class="k">J2 USB-C PD POWER</td><td>→ CH224K #2（PD sink）</td><td>NC</td><td>→ 保护 → LTC4417 V2</td><td>仅供电，DATA 高压 PD 不可用时备用</td></tr>
+    <tr><td class="k">J3/J4 隔离 USB-C</td><td>Rp 56kΩ→3.3V_AUX（DFP）</td><td>← GL852G 下行 P3/P4</td><td>5V_ISO → TPS2553（500mA/口）</td><td>隔离下行 DFP（不变）</td></tr>
+    <tr><td class="k">J1/J2 连接器</td><td>16-pin USB-C 母座；3A VBUS 触点；建议 24-pin 兼容封装 </td><td>USB 2.0 only；高速对 NC</td><td>TVS/PTC；J1 数据口 VBUS 也不允许倒灌到 PC</td><td>均不请求 USB 3.x</td></tr>
+    </tbody>
+  </table>
+  <p class="small">关键变化：<strong>J1 的 CC 不再是 5.1kΩ Rd 固定 5V，而是接 CH224K 做 PD 协商</strong>。J1 仍可为无 PD 的 PC/A-to-C 源提供 5V 通路（LTC4417 V3 窗口）。J1/J2 的 PD 协商只影响 CC/VBUS，D+/D− 数据路径不经过 PD 控制器。两路同时接入时，LTC4417 的优先级/窗口见第 1.2、2 节。</p>
+
+  <h3><span class="num">4.2</span>为了手工焊接而放宽的连接器</h3>
+  <table class="compact tight">
+    <tr><th style="width:22%">连接器</th><th style="width:30%">v0.5</th><th>v0.6</th></tr>
+    <tr><td class="k">TTL UART0/1</td><td>2×4 2.54mm（紧凑）</td><td><strong>1×8 2.54mm</strong>；8 信号顺序与 v0.5 相同；更好插杜邦线/排线</td></tr>
+    <tr><td class="k">SWD 4-pin</td><td>2×2 2.54mm（紧凑）</td><td><strong>1×4 2.54mm</strong>；Pin 1 VTREF、2 SWDIO、3 SWCLK、4 GND；无 nRESET/SWO</td></tr>
+    <tr><td class="k">4mm 香蕉</td><td>约 9mm 紧凑间距</td><td>约 <strong>10mm</strong> 间距；焊接/接线空间更大</td></tr>
+    <tr><td class="k">板尺寸</td><td>150×100mm，目标侧边密度很紧</td><td><strong>160×110mm</strong>；右侧余量约 8mm、顶部约 10mm、底部约 5mm（见第 5 章）</td></tr>
+  </table>
+  <p class="small">JTAG 20-pin 2.54、SWD 10-pin 1.27、RS232 DB9、RS485 3-pin、目标控制 2×6、扩展口 2×10、TRIG、目标电源 2-pin 5.08 的连接器形式不变。JTAG/SWD 仍按 probe 侧公座，标准母-母排线接目标。</p>
+
+  <h3><span class="num">4.3</span>I²C 与监控地址变化</h3>
+  <table class="compact tight">
+    <tr><th style="width:26%">器件</th><th style="width:16%">地址</th><th>说明</th></tr>
+    <tr><td class="k">INA226 目标输出 (U11)</td><td>0x40</td><td>目标 10mΩ；不变</td></tr>
+    <tr><td class="k">INA226 输入监测 (U33)</td><td>0x41</td><td>由 v0.5 的 PD 输入 INA 改为 LTC4417 输出处；测当前输入源总 V/I/P</td></tr>
+    <tr><td class="k">INA228 外供高/低 (U12/U13)</td><td>0x44 / 0x45</td><td>A1:A0 = 10 / 11；不变</td></tr>
+    <tr><td class="k">OLED / MCP23017</td><td>0x3C / 0x20, 0x21</td><td>不变</td></tr>
+    <tr><td class="k">CH224K ×2 / LTC4417</td><td>非 I²C</td><td>CH224K 由 CC/电阻配置；LTC4417 用硬件窗口；VALID 由 GPIO 读；GL852G 默认无 EEPROM</td></tr>
+    <tr><td class="k">PD sink 状态</td><td>—</td><td>无 I²C 合同寄存器；当前输入源靠 LTC4417 VALID1/2/3 判定，输入 V/I/P 靠 U33</td></tr>
+  </table>
+</section>
+
+<!-- ================= 5 LAYOUT ================= -->
+<section>
+  <h2><span class="num">05</span>160×110mm 布局与边预算</h2>
+  <p>160×110mm 的布局原则是“先保证大封装、大焊盘与连接器空间，再谈密度”：主机侧 45mm 全部留给双 PD 输入、LTC4417、LM5176 与隔离电源；目标侧 105mm 放 GL852G、FT4232H、RP2040 Stamp、目标电源/测量与 UI。连接器沿上/右/下三边分组，右侧留给 DB9/RS485/4mm 香蕉，上边留给 JTAG/SWD/TRIG/隔离 USB-C，下边留给 TTL UART/目标控制/扩展/目标电源。相比 v0.5，连接器从紧凑件放宽为 1×8/1×4/10mm 香蕉，给手工焊和现场接线留出空间。</p>
+  <div class="figure">
+    <img src="../out/figures/fig6b_floorplan_160x110.png" alt="UDB-1 v0.6 160×110mm 顶层布局分区">
+    <div class="caption"><b>图 6B　UDB-1 v0.6 160×110mm 顶层布局分区（手工焊接优先，概念稿）。</b>主机侧 45mm，隔离带 10mm，目标侧 105mm；连接器放宽；RP2040 Stamp 与 LQFP/SSOP/SOIC 主 IC。最终位置以结构/连接器 MPN 实测为准。</div>
+  </div>
+
+  <h3><span class="num">5.1</span>目标侧连接器边预算（160×110mm）</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:15%">板边</th><th style="width:48%">连接器组合</th><th style="width:12%">估算边宽</th><th style="width:10%">可用</th><th>余量</th></tr></thead>
+    <tbody>
+    <tr><td class="k">上边（目标侧）</td><td>JTAG 20 33 + SWD10 14 + SWD4 1×4 10 + TRIG 8 + 2×隔离 USB-C 18</td><td>83 + 间隙12 = 95mm</td><td>105mm</td><td>≈10mm</td></tr>
+    <tr><td class="k">右边（目标侧）</td><td>RS232 DB9 31 + RS485 15 + 5×4mm 香蕉（10mm 间距）50</td><td>96 + 间隙6 = 102mm</td><td>110mm</td><td>≈8mm</td></tr>
+    <tr><td class="k">下边（目标侧）</td><td>2×TTL UART（1×8，各20.3）+ 目标控制 15.2 + 扩展 25.4 + 目标电源 10</td><td>91.2 + 间隙9 = 100.2mm</td><td>105mm</td><td>≈5mm</td></tr>
+    <tr><td class="k">左边（主机侧）</td><td>2× USB-C 18</td><td>18mm</td><td>110mm</td><td>大</td></tr>
+    </tbody>
+  </table>
+  <p class="small">与 v0.5 的 150×100mm 相比：面积约增加 17%，右侧余量从约 5mm 提高到约 8mm，连接器也从 2×4/2×2/9mm 香蕉放宽到 1×8/1×4/10mm。再缩小（例如回到 150×100）就必须恢复紧凑连接器或减接口，这与“大封装手焊”冲突，因此 v0.6 不再压缩。上/下/右仍为 5–10mm 余量，连接器 MPN 选型后要复核伸出量与高度。</p>
+
+  <h3><span class="num">5.2</span>分区与结构</h3>
+  <div class="two-col">
+    <div>
+      <h3 style="margin-top:0"><span class="num">5.2.1</span>主机侧（45×110mm）</h3>
+      <ul>
+        <li>J1/J2 靠左板边；CC/保护/CH224K ×2 靠连接器；LTC4417 + 3×P-MOS 居中；LM5176 + 4×N-MOS + 电感在下方；INA226 靠近 LTC4417 输出。</li>
+        <li>大电流回路：J1/J2 VBUS → PTC/TVS → CH224K/保护 → LTC4417 → INA226 → LM5176 → 5V 母线；输入/开关节点铜宽至少按 3A 载流与热设计；P-MOS 栅极驱动靠近 LTC4417。</li>
+        <li>ISOUSB211 与 15W 模块跨隔离带；主机 GND 与目标 GND 分离。</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="margin-top:0"><span class="num">5.2.2</span>目标侧与结构</h3>
+      <ul>
+        <li>GL852G、FT4232H、RP2040 Stamp 在目标侧中上部；RP2040 Stamp 靠 GL852G P2 近放，USB D+/D− 短；模块天线/按键不遮挡。</li>
+        <li>目标电源/测量与 4mm 香蕉靠右下；模拟地/功率地单点；大电流路径短；数字区与香蕉/DB9 分区。</li>
+        <li>OLED/按键/蜂鸣器顶面右上；连接器沿边；6 层 1.6mm；高度目标 &lt;30mm（Stamp、香蕉、DB9 最高）；4×M3 四角内侧。</li>
+      </ul>
+    </div>
+  </div>
+  <p class="small"><strong>叠层/焊接建议：</strong>6 层（L1 信号/器件，L2 GND，L3 信号/电源，L4 电源，L5 GND，L6 低速/连接器）；USB 90Ω 差分按板厂计算；隔离带 ≥8mm 无铜/开槽；0805/0603 焊盘加大；所有 IC 加丝印极性/1 脚标记；连接器/测试点留手焊空间。</p>
+</section>
+
+<!-- ================= 6 BOM ================= -->
+<section>
+  <h2><span class="num">06</span>BOM 变化与成本</h2>
+  <p>随附 <strong>UDB-1_关键BOM_v0.6.xlsx / .csv</strong> 是完整修订清单（27 行）。下表只列与 v0.5 相比最影响面积/成本/可焊性的变化。</p>
+  <table class="compact split tight">
+    <thead><tr><th style="width:22%">项目</th><th style="width:29%">v0.5</th><th>v0.6</th></tr></thead>
+    <tbody>
+    <tr><td class="k">Hub</td><td>TUSB2514B 36-VQFN</td><td><strong>GL852G-60 SSOP-28</strong>；内置 LDO、12MHz、无需 EEPROM；省 24MHz 晶振与 QFN 焊接</td></tr>
+    <tr><td class="k">USB 桥</td><td>FT4232H（封装按供货）</td><td><strong>LQFP-64</strong> 优先</td></tr>
+    <tr><td class="k">RP2040</td><td>RP2040 QFN-56 + W25Q16</td><td><strong>RP2040 Stamp 模块</strong>（含 8MB Flash、12MHz、3.3V LDO）；BOM 去掉裸 RP2040/W25Q16，模块成本上升</td></tr>
+    <tr><td class="k">PD 受电</td><td>1× PD sink</td><td><strong>CH224K ×2</strong>；J1 DATA 也可做 PD sink</td></tr>
+    <tr><td class="k">输入电源路径</td><td>PD 15V→5V/4A buck + DATA 5V ORing</td><td><strong>LTC4417 SSOP-24 + 3× P-MOS + LM5176 HTSSOP-28 + 4× N-MOS + 电感</strong>；去掉 5V/4A buck 与简单 ORing</td></tr>
+    <tr><td class="k">目标/逻辑电源</td><td>3.3V/1.8V/1.8V_AUX（小封装候选）</td><td>优先 SO-8 / 大封装候选（TPS54331 类）；实际型号按热/噪声选</td></tr>
+    <tr><td class="k">连接器</td><td>TTL 2×4、SWD4 2×2、香蕉 9mm、150×100mm</td><td>TTL <strong>1×8</strong>、SWD4 <strong>1×4</strong>、香蕉 <strong>10mm</strong>、板 <strong>160×110mm</strong></td></tr>
+    </tbody>
+  </table>
+
+  <div class="mini-kpi" style="break-inside:avoid">
+    <div class="box"><b>≈US$185–275</b><span>v0.6 关键 BOM / 套（1–10 套，±30–40%；不含 PCB/贴装/外壳/线缆/认证）</span></div>
+    <div class="box"><b>≈US$130–205</b><span>100 套量级估算（需实时询价）</span></div>
+    <div class="box"><b>+US$25–35</b><span>相对 v0.5：RP2040 Stamp、LTC4417、LM5176 + MOSFET、第二颗 CH224K；更大板面积另计</span></div>
+    <div class="box"><b>长交期</b><span>RP2040 Stamp、LTC4417、FT4232H LQFP、GL852G、15W 模块、CH224K</span></div>
+  </div>
+  <p class="small">价格为 2026-12-30 量级；FT4232H/ISOUSB211/RP2040 参考快照仅覆盖分立件，Stamp 模块、LTC4417、LM5176、GL852G、CH224K 需实时询价；板面积 160×110mm 的 PCB/贴装成本另计。候选型号（CH224K、GL852G 默认端口、RP2040 Stamp 版本、LM5176 外部器件）在原理图冻结前核实。</p>
+</section>
+
+<!-- ================= 7 PROTOCOL ================= -->
+<section>
+  <h2><span class="num">07</span>输入源协议与 CLI 增量</h2>
+  <p>v0.5 的命令集、JSONL 帧格式、YAML 配方与绝大多数行为不变。v0.6 只把“PD 输入”扩展成“输入源”概念：当前可能来自 DATA（高压或 5V）或 PD POWER，CH224K 不提供 I²C 合同信息，RP2040 用 LTC4417 的 VALID1/2/3 与 U33 INA226 判断。</p>
+  <table class="compact split tight">
+    <thead><tr><th style="width:18%">项目</th><th style="width:38%">v0.6</th><th>说明</th></tr></thead>
+    <tbody>
+    <tr><td class="k">info.result.input</td><td>{active, mv, ma, mw, valid:[...]}</td><td>active ∈ data_hv / pd_power / data_5v / none；valid 为 LTC4417 三个窗口；mv/ma/mw 来自 U33</td></tr>
+    <tr><td class="k">measure.read</td><td>channel: "input"（旧 "pd" 作为别名保留）</td><td>对当前输入 V/I/P 采样；切换源时返回 active 字段</td></tr>
+    <tr><td class="k">telemetry.start</td><td>channels: ["target","ext","input"]</td><td>周期 telemetry.sample 增加 input 对象；旧 pd 名称兼容为 input</td></tr>
+    <tr><td class="k">input.state 事件</td><td>{active, valid, ts_ms}</td><td>LTC4417 VALID 变化或选源切换时异步推送</td></tr>
+    <tr><td class="k">selftest</td><td>增加输入源项</td><td>校验 VALID1/2/3、U33 读数、DATA/PD POWER 切换逻辑（需外部源配合）</td></tr>
+    <tr><td class="k">其他命令</td><td>不变</td><td>power.target.* / power.ext.* / boot / reset / gpio / spi / i2c / trigger / buzzer / macro / fault.clear 与 v0.5 相同</td></tr>
+    </tbody>
+  </table>
+  <pre class="code">→ {"id":1,"cmd":"info"}
+← {"id":1,"ok":true,"result":{"input":{"active":"data_hv","mv":15020,"ma":620,
+    "mw":9312,"valid":["data_hv","pd_power","data_5v"]}}}
+→ {"id":2,"cmd":"measure.read","args":{"channel":"input","duration_ms":1000}}
+← {"id":2,"ok":true,"result":{"active":"data_hv","avg_mv":15018,"avg_ma":618,"max_ma":720}}
+← {"event":"input.state","ts_ms":123456,"data":{"active":"pd_power",
+    "valid":["pd_power","data_5v"],"ts_ms":123456}}</pre>
+  <p class="small">示例为排版换行；实际每帧一行。CLI：<code class="inline">udbctl info</code> 显示当前输入源；<code class="inline">udbctl measure --channel input --duration 2s --csv input.csv</code>；其它 CLI 不变。固件只读输入源，不主动控制 CH224K/LTC4417；DATA 优先与 5V 兜底由硬件窗口自动完成。</p>
+</section>
+
+<!-- ================= 8 VERIFY / NEXT ================= -->
+<section>
+  <h2><span class="num">08</span>验证、风险与下一步</h2>
+  <h3><span class="num">8.1</span>新增 P0 验证项</h3>
+  <table class="compact split tight">
+    <thead><tr><th style="width:5%">#</th><th style="width:24%">验证项</th><th>通过标准 / 重点</th></tr></thead>
+    <tbody>
+    <tr><td>1</td><td>DATA C PD 协商</td><td>J1 接支持 15V/3A 的源：CH224K 协商 15V；接仅 5V PC 口：J1 保持 5V 且 USB 数据枚举正常；J1 数据不受 PD 影响</td></tr>
+    <tr><td>2</td><td>双源优先逻辑</td><td>覆盖：DATA 15V + PD POWER 15V → DATA；DATA 5V + PD POWER 15V → PD POWER；DATA 5V + 无 PD POWER → DATA 5V；双 5V → PD POWER（当前窗口策略）；切换瞬态/掉电</td></tr>
+    <tr><td>3</td><td>LM5176 5V/4A 升降压</td><td>5V 输入与 15V 输入均输出 5V；满载 4A 效率/温升；5V 输入带 13W 负载；UVLO/软启/短路</td></tr>
+    <tr><td>4</td><td>RP2040 Stamp</td><td>USB D+/D− 接 GL852G P2 枚举；2×TTL UART/SPI/I²C/GPIO；SWD 调试；8MB Flash/BOOTSEL；模块 3.3V LDO 不影响板级 3.3V</td></tr>
+    <tr><td>5</td><td>GL852G Hub</td><td>4 口 HS 枚举；P1–P4 映射；12MHz；内置 LDO；4 口同时热插拔；HS 眼图</td></tr>
+    <tr><td>6</td><td>手工焊可制造性</td><td>LQFP-64/SSOP-28/SSOP-24/HTSSOP-28 实测拖焊；RP2040 Stamp 半孔/排针焊；0603/0805；USB-C/1.27mm 连接器可返修；160×110mm 连接器高度/伸出量</td></tr>
+    <tr><td>7</td><td>热/功率预算</td><td>DATA 15V 单源满载 13W；PD POWER 15V 备用；双 5V 限制策略；LTC4417/LM5176 温升；15W 隔离模块</td></tr>
+    <tr><td>8</td><td>既有接口回归</td><td>JTAG/SWD/SWO/TTL/RS232/RS485/目标控制/扩展/自动量程/OLED/宏 按 v0.5 回归；目标 1A/2A</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn">
+    <div class="h">待关闭的工程项（无产品决策）</div>
+    <p>① CH224K 的封装/后缀、15V 协商与 5V 回退、两路同时接入表现；② LTC4417 的 UV/OV 分压、V1/V2/V3 窗口、P-MOS 选型与 256ms 切换；③ LM5176 外部 MOSFET/电感/补偿与热；④ RP2040 Stamp 版本、USB 引脚与供货；⑤ GL852G 默认端口配置、12MHz 晶振与 5V 供电；⑥ INA226/INA228、TPS25947、LM66100 等小封装例外是否有替代；⑦ 160×110mm 连接器伸出量/安装孔/高度；⑧ 成本和询价。</p>
+  </div>
+  <p class="small">下一步：按 v0.6 更新原理图（主机输入/供电页需重画），其余页沿用 v0.5 并替换封装；先验证 DATA 15V + 5V 兜底、双源优先、LM5176 与 RP2040 Stamp；EVT 5 块。v0.6 不再需要确认尺寸/双 C 等产品决策。</p>
+</section>
+
+<!-- ================= APPENDIX ================= -->
+<section>
+  <h2><span class="num">A</span>参考资料、文件索引与版本记录</h2>
+  <ol class="refs">
+    <li>Analog Devices, <em>LTC4417 Prioritized PowerPath Controller</em>（SSOP-24 / QFN；三输入、UV/OV、256ms 有效判定）：<a href="https://www.analog.com/en/products/ltc4417.html">https://www.analog.com/en/products/ltc4417.html</a>；数据手册：<a href="https://www.analog.com/media/en/technical-documentation/data-sheets/ltc4417.pdf">LTC4417 DS</a></li>
+    <li>TI, <em>LM5176 55-V Wide VIN Synchronous 4-Switch Buck-Boost Controller</em>（HTSSOP-28 / QFN-28）：<a href="https://www.ti.com/product/LM5176">https://www.ti.com/product/LM5176</a></li>
+    <li>Genesys Logic, <em>GL852G USB 2.0 4-Port Hub Controller</em>（SSOP-28、QFN-28、LQFP-48；内置 LDO、12MHz、MTT）：<a href="https://www.genesyslogic.com.tw/en/product-detail/USB2_Hub/GL852G">https://www.genesyslogic.com.tw/en/product-detail/USB2_Hub/GL852G</a></li>
+    <li>Solder Party, <em>RP2040 Stamp</em>（1×1 inch、预焊 RP2040/8MB/12MHz/3.3V LDO、USB/GPIO 引出）：<a href="https://www.solder.party/docs/rp2040-stamp/">https://www.solder.party/docs/rp2040-stamp/</a></li>
+    <li>WCH, <em>CH224K USB PD/QC 受电芯片</em>（候选，封装/后缀与协议回退需核实）：<a href="https://www.wch.cn/">https://www.wch.cn/</a></li>
+    <li>受电端 USB-C/PD 规范：USB Type-C Cable and Connector Specification、USB Power Delivery Specification；本方案为 PD sink，不作 source。</li>
+    <li>v0.5 参考：FT4232H、ISOUSB211、GL852G 替代前 TUSB2514B、INA226/INA228、TPS2553/TPS22918/TPS25947、JTAG 20-pin/SWD 10-pin、目标侧各接口的详细引脚表与协议见 <code>out/UDB-1_详细设计基线_v0.5.pdf</code>。</li>
+  </ol>
+  <div class="divider"></div>
+  <p class="small"><strong>文件索引：</strong>v0.6 PDF（本文件）；v0.5 详细设计基线；v0.4 架构冻结版；图 <code>out/figures/fig6a_host_power.png</code>、<code>out/figures/fig6b_floorplan_160x110.png</code>；BOM <code>out/UDB-1_关键BOM_v0.6.xlsx</code> / CSV；源 <code>docs/report_v0.6.html</code>、<code>docs/gen_figures_v06.py</code>、<code>docs/gen_bom_v06.py</code>。</p>
+  <p class="tiny">版本记录：v0.6（2026-12-30）— 按确认修订：J1 DATA C 支持 PD 并优先供电，J2 PD POWER 备用；LTC4417 三输入优先 PowerPath + LM5176 5–15V→5V/4A 升降压；板 150×100 → 160×110mm；TUSB2514B → GL852G SSOP-28；FT4232H → LQFP-64；RP2040 → 预焊 Stamp；连接器放宽；BOM/成本/输入协议更新。v0.5（2026-12-30）— 详细设计基线；v0.4（2026-12-30）— 全 USB-C/4 口 Hub/取消 FT232RNL/150×100mm；v0.3–v0.1 见 v0.4/v0.5 附录。</p>
+  <p class="tiny">说明：v0.6 是修订基线，未重印 v0.5 中未变化的引脚表、目标控制/扩展/电源接口、既有协议与验证清单；这些内容仍以 v0.5 为准，若 v0.6 与本文件冲突，以本文件为准。所有器件选型/封装/价格/认证需以数据手册、实时询价和 EVT 实测为准。</p>
+</section>
+
+</body>
+</html>

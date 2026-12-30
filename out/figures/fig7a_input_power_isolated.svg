@@ -1,0 +1,81 @@
+    <svg xmlns="http://www.w3.org/2000/svg" width="1500" height="830" viewBox="0 0 1500 830">
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker></defs>
+    <rect width="1500" height="830" fill="#ffffff"/>
+    <text x="30" y="38" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="22" font-weight="700" fill="#0b5d57" text-anchor="start">A · UDB-1 v0.7 修正：双 C 输入、LTC4359 理想二极管 + 比较器优先 + 隔离遥测</text>
+<text x="30" y="64" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.0" font-weight="400" fill="#5b6573" text-anchor="start">取消 LTC4417 三窗口；DATA 常开理想二极管；PD POWER 背靠背 N-MOS 由比较器控制；U33/比较器经 ISO1540/ISO7741 隔离到 RP2040</text>
+<rect x="30" y="110" width="190" height="76" rx="9" fill="#e8f1f8" stroke="#1f4e79" stroke-width="1.8"/>
+<text x="125" y="137" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.5" font-weight="700" fill="#1f4e79" text-anchor="middle">J1 DATA+PD</text>
+<text x="125" y="158" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.4" font-weight="400" fill="#5b6573" text-anchor="middle">USB2 → GL852G</text>
+<rect x="30" y="225" width="190" height="76" rx="9" fill="#e8f1f8" stroke="#1f4e79" stroke-width="1.8"/>
+<text x="125" y="252" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.5" font-weight="700" fill="#1f4e79" text-anchor="middle">J2 PD POWER</text>
+<text x="125" y="273" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.4" font-weight="400" fill="#5b6573" text-anchor="middle">D+/D− NC</text>
+<rect x="250" y="110" width="140" height="76" rx="9" fill="#fff4d6" stroke="#7a5a00" stroke-width="1.7"/>
+<text x="320" y="137" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.5" font-weight="700" fill="#7a5a00" text-anchor="middle">CH224K #1</text>
+<text x="320" y="158" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.4" font-weight="400" fill="#5b6573" text-anchor="middle">PD sink</text>
+<rect x="250" y="225" width="140" height="76" rx="9" fill="#fff4d6" stroke="#7a5a00" stroke-width="1.7"/>
+<text x="320" y="252" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.5" font-weight="700" fill="#7a5a00" text-anchor="middle">CH224K #2</text>
+<text x="320" y="273" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.4" font-weight="400" fill="#5b6573" text-anchor="middle">PD sink</text>
+<rect x="450" y="95" width="235" height="105" rx="9" fill="#fff8e8" stroke="#7a5a00" stroke-width="1.9"/>
+<text x="567" y="123" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.5" font-weight="700" fill="#7a5a00" text-anchor="middle">DATA 路径</text>
+<text x="567" y="146" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="13.0" font-weight="700" fill="#1f2937" text-anchor="middle">LTC4359 #1 + N-MOS</text>
+<text x="567" y="167" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.2" font-weight="400" fill="#1f2937" text-anchor="middle">理想二极管，常开</text>
+<text x="567" y="184" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.2" font-weight="400" fill="#1f2937" text-anchor="middle">VBUS → 公共 5–15V</text>
+<rect x="450" y="220" width="235" height="120" rx="9" fill="#fff8e8" stroke="#7a5a00" stroke-width="1.9"/>
+<text x="567" y="248" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15.5" font-weight="700" fill="#7a5a00" text-anchor="middle">PD POWER 路径</text>
+<text x="567" y="270" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.0" font-weight="700" fill="#1f2937" text-anchor="middle">LTC4359 #2 + 背靠背 N-MOS</text>
+<text x="567" y="292" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.0" font-weight="400" fill="#1f2937" text-anchor="middle">SHDN 控制：默认使能</text>
+<text x="567" y="309" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.0" font-weight="400" fill="#1f2937" text-anchor="middle">比较器可关断 → 双向阻断</text>
+<polyline points="220,148 450,148" fill="none" stroke="#475569" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<polyline points="220,263 450,263" fill="none" stroke="#475569" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="720" y="88" width="265" height="150" rx="9" fill="#f3e8ff" stroke="#6d28d9" stroke-width="1.9"/>
+<text x="852" y="114" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.5" font-weight="700" fill="#6d28d9" text-anchor="middle">LM339 + 3.3V 基准</text>
+<text x="740" y="137" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.0" font-weight="400" fill="#1f2937" text-anchor="start">C1 DATA&lt;8.5V（→ 允许 PD POWER）</text>
+<text x="740" y="156" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.0" font-weight="400" fill="#1f2937" text-anchor="start">C2 PD POWER&gt;4.5V</text>
+<text x="740" y="175" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.0" font-weight="400" fill="#1f2937" text-anchor="start">C3 DATA&gt;4.5V</text>
+<text x="740" y="194" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.0" font-weight="400" fill="#1f2937" text-anchor="start">C4 PD POWER&gt;8.5V</text>
+<rect x="720" y="258" width="120" height="46" rx="7" fill="#f3e8ff" stroke="#6d28d9" stroke-width="1.6"/>
+<text x="780" y="286" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.5" font-weight="700" fill="#6d28d9" text-anchor="middle">C1 AND C2</text>
+<polyline points="670,263 720,280" fill="none" stroke="#6d28d9" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<polyline points="840,281 785,281" fill="none" stroke="#6d28d9" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<polyline points="780,258 780,225 684,190" fill="none" stroke="#6d28d9" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="720" y="335" width="250" height="75" rx="9" fill="#fff4d6" stroke="#7a5a00" stroke-width="2.0"/>
+<text x="845" y="364" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="15" font-weight="700" fill="#7a5a00" text-anchor="middle">公共输入 5–15V</text>
+<text x="845" y="385" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.2" font-weight="400" fill="#5b6573" text-anchor="middle">两路理想二极管 OR</text>
+<rect x="1000" y="335" width="130" height="75" rx="8" fill="#e6f4f1" stroke="#0b5d57" stroke-width="1.7"/>
+<text x="1065" y="361" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="13" font-weight="700" fill="#0b5d57" text-anchor="middle">U33 INA226</text>
+<text x="1065" y="382" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="10.8" font-weight="400" fill="#5b6573" text-anchor="middle">输入 V/I/P</text>
+<rect x="1160" y="330" width="175" height="85" rx="8" fill="#fff4d6" stroke="#7a5a00" stroke-width="1.8"/>
+<text x="1247" y="357" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.5" font-weight="700" fill="#7a5a00" text-anchor="middle">LM5176</text>
+<text x="1247" y="378" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="10.8" font-weight="400" fill="#1f2937" text-anchor="middle">5–15V→5V/4A</text>
+<text x="1247" y="395" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="10.8" font-weight="400" fill="#1f2937" text-anchor="middle">HTSSOP-28 + 外部 MOSFET</text>
+<rect x="1380" y="345" width="100" height="60" rx="8" fill="#fff4d6" stroke="#7a5a00" stroke-width="1.8"/>
+<text x="1430" y="370" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.5" font-weight="700" fill="#7a5a00" text-anchor="middle">5V/4A</text>
+<text x="1430" y="388" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.0" font-weight="400" fill="#5b6573" text-anchor="middle">母线</text>
+<polyline points="670,170 690,190 720,365" fill="none" stroke="#475569" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<polyline points="670,278 700,290 720,365" fill="none" stroke="#475569" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<polyline points="970,372 1000,372" fill="none" stroke="#475569" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<polyline points="1130,372 1160,372" fill="none" stroke="#475569" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<polyline points="1335,372 1380,372" fill="none" stroke="#475569" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<text x="780" y="335" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="1" font-weight="400" fill="#1f2937" text-anchor="start"></text>
+<text x="720" y="432" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.2" font-weight="400" fill="#5b6573" text-anchor="start">PD POWER 路径默认使能：上电时 SHDN 内部上拉，确保 PD 供电可启动；3.3V 建立后比较器接管。</text>
+<rect x="700" y="455" width="690" height="95" rx="8" fill="#ffffff" stroke="#b35c00" stroke-width="1.6"/>
+<text x="1045" y="482" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="13.5" font-weight="700" fill="#b35c00" text-anchor="middle">隔离遥测与供电</text>
+<text x="720" y="500" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.0" font-weight="400" fill="#1f2937" text-anchor="start">U33 I²C → ISO1540 → RP2040 I²C0；C1–C4 → ISO7741 → RP2040 GPIO</text>
+<text x="720" y="518" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.0" font-weight="400" fill="#1f2937" text-anchor="start">主机侧 3.3V LDO（5V 母线）供 U33/比较器/ISO 侧1；隔离侧 3.3V 供 RP2040/ISO 侧2</text>
+<polyline points="1065,410 1065,455" fill="none" stroke="#0b5d57" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="450" y="565" width="430" height="150" rx="9" fill="#ffffff" stroke="#b35c00" stroke-width="1.6"/>
+<text x="665" y="592" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="14.5" font-weight="700" fill="#b35c00" text-anchor="middle">选源规则（DATA 优先 + 5V 兜底）</text>
+<text x="470" y="618" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.2" font-weight="400" fill="#1f2937" text-anchor="start">① DATA ≥8.5V → 用 DATA（PD 已协商）</text>
+<text x="470" y="640" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.2" font-weight="400" fill="#1f2937" text-anchor="start">② DATA &lt;8.5V 且 PD POWER &gt;4.5V → 用 PD POWER</text>
+<text x="470" y="662" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.2" font-weight="400" fill="#1f2937" text-anchor="start">③ DATA 4.5–8.5V 且 PD POWER 不在位 → 用 DATA 5V</text>
+<text x="470" y="684" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.2" font-weight="400" fill="#1f2937" text-anchor="start">④ 否则 OFF</text>
+<rect x="930" y="565" width="420" height="150" rx="9" fill="#fff7e0" stroke="#b98500" stroke-width="1.5"/>
+<text x="1140" y="592" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="13.5" font-weight="700" fill="#8a6500" text-anchor="middle">必须同时修正的两点</text>
+<text x="950" y="618" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.2" font-weight="400" fill="#1f2937" text-anchor="start">• ISOUSB211 上游 VBUS1/VCC1 改由 5V 母线供电</text>
+<text x="950" y="638" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.2" font-weight="400" fill="#1f2937" text-anchor="start">  （4.25–5.5V），禁止直接接 J1 的 15V</text>
+<text x="950" y="658" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.2" font-weight="400" fill="#1f2937" text-anchor="start">• ISO1540/ISO7741 与主机 3.3V LDO 均跨隔离带</text>
+<text x="950" y="678" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.2" font-weight="400" fill="#1f2937" text-anchor="start">  布置，creepage 与 ISOUSB211 同等要求</text>
+<line x1="30" y1="750" x2="1470" y2="750" stroke="#d7dee6" stroke-width="1.4"/>
+<text x="30" y="778" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="12.2" font-weight="400" fill="#5b6573" text-anchor="start">与 v0.6 的差异：LTC4417 三窗口 + 3×P-MOS 取消；改用 LTC4359 ×2 + 3×N-MOS + LM339 + 74LVC1G08 + ISO1540 + ISO7741 + 主机 3.3V LDO；无 256ms 有效判定窗口。</text>
+<text x="30" y="802" font-family="'PingFang SC','Hiragino Sans GB','Heiti SC',sans-serif" font-size="11.6" font-weight="400" fill="#5b6573" text-anchor="start">v0.7 修正基线 · 160×110mm 不变 · 目标 1A/2A / 15W 隔离 / 自动量程不变 · 4×USB-C 全 C 不变 · 主 IC 封装策略不变</text>
+    </svg>
