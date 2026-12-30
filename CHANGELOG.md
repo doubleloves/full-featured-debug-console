@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — PCB stackup/isolation plan (proposal, 2026-12-31)
+
+- Added [hardware/STACKUP.md](hardware/STACKUP.md): proposed 6-layer split-ground stackup per S0 (`GND_HOST / PWR / SIG / GND_TARGET`), ≥10mm no-copper isolation band goal (v0.9.2 minimum ≥8mm), net naming rules (`GND` = target-side isolated ground; `GND_HOST`/`+3V3_HOST` for host side; no merging), USB HS/30W/8A/5A layout rules, and PCB implementation checklist.
+- Status is proposal only: PCB1 inner layers remain SIGNAL, no netlist imported, no pours/slots/keep-outs applied yet. Titleblock persistence and EasyEDA window recovery are tracked in `hardware/README.md`.
+
 ## Unreleased — Serial subsystem schematics complete (2026-12-31)
 
 - Split the dense serial page into three A4 pages: `SERIAL_RS232`, `SERIAL_RS485`, `SERIAL_BUS` (S0 spec now 10 pages, still 0 error / 0 warn).

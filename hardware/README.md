@@ -62,7 +62,7 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 ## PCB 机械基础
 
 - Board outline：`0,0 → 7086.6,4724.4 mil`（180×120mm），矩形，圆角待结构冻结。
-- Stackup：6 层（Top / Inner1–4 / Bottom），内层暂全部 SIGNAL；v0.9.2 要求的主机/目标分裂地与电源层将在铺铜阶段按 S0 spec 处理。
+- Stackup：6 层（Top / Inner1–4 / Bottom），内层暂全部 SIGNAL；主机/目标分裂地、电源层和隔离带规则见 [STACKUP.md](STACKUP.md)（提案，尚未应用到 PCB）。
 - 4×M3：`pcb mount-holes --inset 315 --dia 126` 落位为 310mil（约 7.87mm，工具 10mil 网格取整；目标 8mm）；孔为 MULTI 层挖槽，`fill list --layer 12` 可见 4 个。
 - PCB 尚未导入原理图器件/网络；待原理图完成后 `import-changes`。
 

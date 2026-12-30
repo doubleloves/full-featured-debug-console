@@ -21,6 +21,7 @@
 |---|---|
 | EasyEDA Pro 工程 | [hardware/UDB-1/UDB-1.eprj3](hardware/UDB-1/UDB-1.eprj3) |
 | 硬件开发说明 | [hardware/README.md](hardware/README.md) |
+| PCB 叠层/隔离计划（提案） | [hardware/STACKUP.md](hardware/STACKUP.md) |
 | 串口页连接清单 | [serial-rs232-connect.json](.easyeda/serial-rs232-connect.json) · [serial-rs485-connect.json](.easyeda/serial-rs485-connect.json) · [serial-bus-connect.json](.easyeda/serial-bus-connect.json) |
 | RP2040 固件与宿主测试 | [firmware/](firmware/) · [README](firmware/README.md) |
 | 主机 CLI / 模拟器 | [software/udbctl/](software/udbctl/) · [README](software/udbctl/README.md) |
