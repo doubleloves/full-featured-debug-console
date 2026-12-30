@@ -69,7 +69,7 @@
 │   ├── UDB-1_关键BOM_v0.9.2.xlsx
 │   └── figures/
 └── research/               # 前期技术调研与参考链接
-    └── refs/               # 第三方 datasheet 仅本地参考，不随仓库分发
+    └── refs/               # 第三方 datasheet / 应用笔记（参考）
 ```
 
 ## 构建 / 复现
@@ -98,5 +98,5 @@ PDF 由 HTML 用 Microsoft Edge headless 打印 A4，再用 PyMuPDF 加页眉/�
 - 完整版本记录：[CHANGELOG.md](CHANGELOG.md)
 - 完整文件索引：[FILES.md](FILES.md)
 - 当前功能/UI 基线为 v0.9，机械接口为 v0.9.2；v0.9.1 仅保留作历史。
-- 本仓库目前未声明开源许可证（All rights reserved）。如计划公开，请先确定许可证；第三方 datasheet 与 trademark 说明见 [NOTICE.md](NOTICE.md)；第三方 datasheet 未随仓库分发，来源链接见 [research/refs/README.md](research/refs/README.md)。
+- 本仓库目前未声明开源许可证（All rights reserved）。如计划公开，请先确定许可证；第三方 datasheet 与 trademark 说明见 [NOTICE.md](NOTICE.md)；第三方 datasheet 随仓库归档在 [research/refs/README.md](research/refs/README.md)，版权属于各自厂商，仅供内部参考；如再分发请先核对。
 - 设计基线不等同于已打样/已认证产品；所有器件、价格、封装、安规与性能需以实时询价、数据手册和 EVT 为准。

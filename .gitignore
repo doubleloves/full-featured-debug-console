@@ -5,5 +5,3 @@ __pycache__/
 .venv/
 
 
-# Third-party vendor datasheets: local reference only, not redistributed in the public repo.
-research/refs/*.pdf
