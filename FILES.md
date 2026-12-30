@@ -1,5 +1,7 @@
 # 文件索引
 
+- 许可证：[LICENSE](LICENSE)（MIT；第三方 datasheet 除外，见 [NOTICE.md](NOTICE.md)）。
+
 > 当前机械接口为 **v0.9.2**；当前功能/UI 基线为 **v0.9**。v0.9.1 仅作历史。完整版本说明见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 当前发布
