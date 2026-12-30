@@ -2,7 +2,7 @@
 #
 #   make -C firmware host        # build the host JSONL harness (build-host/udb_host)
 #   make -C firmware driver-build # build the C driver unit tests (build-host/udb_driver_tests)
-#   make -C firmware driver-test # build + run the C driver unit tests (udb_i2c/INA226/INA228/MCP23017)
+#   make -C firmware driver-test # build + run the C driver/board unit tests (udb_i2c, INA226, INA228, MCP23017, board)
 #   make -C firmware test        # build harness + driver tests, run C driver tests and Python unittest suite
 #   make -C firmware firmware    # cross-compile firmware.elf/.uf2 (needs Pico SDK)
 #   make -C firmware clean       # remove build artifacts
@@ -21,9 +21,10 @@ BUILD_HOST := build-host
 # C driver unit tests: real drivers + deterministic fake I2C bus.
 DRIVER_TEST_CFLAGS := $(CFLAGS) -Isrc -Itests
 DRIVER_TEST_SOURCES := tests/driver_tests.c tests/fake_i2c.c \
-	src/udb_i2c.c src/udb_ina226.c src/udb_ina228.c src/udb_mcp23017.c
+	src/udb_i2c.c src/udb_ina226.c src/udb_ina228.c src/udb_mcp23017.c \
+	src/udb_board.c
 DRIVER_TEST_HEADERS := src/udb_i2c.h src/udb_ina226.h src/udb_ina228.h \
-	src/udb_mcp23017.h tests/fake_i2c.h
+	src/udb_mcp23017.h src/udb_board.h src/udb_hal.h tests/fake_i2c.h
 
 PICO_SDK_PATH ?= $(HOME)/pico-sdk
 PICO_BOARD ?= pico

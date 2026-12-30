@@ -48,6 +48,8 @@ add_executable(firmware
     src/udb_ina226.c
     src/udb_ina228.c
     src/udb_mcp23017.c
+    # Board composition layer: compiles into the RP2040 image, still unwired.
+    src/udb_board.c
 )
 
 target_include_directories(firmware PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src)

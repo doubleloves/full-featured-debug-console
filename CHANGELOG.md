@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Host-testable board composition layer (2026-12-31)
+
+- Added `udb_board.{h,c}` composing the INA226 (target, input/PD), INA228 (external high/low range) and MCP23017 (J12 ctrl GPIO) drivers behind a caller-supplied configuration (bus, addresses, shunts, max currents, ADC ranges, ctrl port); no pins/addresses are hardcoded and nothing is wired into `hal_pico.c`.
+- Semantics: full init-status/optional-role policy, HAL-shaped measurement routing by channel/range, no partial samples on error, negative/over-max current rejected as RANGE, target/pd report range HIGH, ext selects the INA228 matched to the requested range; ctrl GPIO shadows IODIR/OLAT, preserves latches, refuses writes to inputs, reads OLAT for outputs and GPIO pin levels for inputs.
+- Added 17 board-layer C cases → **83 driver/board cases, 148 firmware tests OK** (63 protocol + 83 + 2 sanity); ASan/UBSan and RP2040 build pass; `hal_pico.c` and `udb_core.c` unchanged. On-device `measure.read`/ctrl GPIO still return `E_HW` until the future I²C backend + board config are wired.
+- Hardware remains blocked: desktop session still locked and EasyEDA connector window absent for the third consecutive round; no schematic/PCB work possible this round.
+
 ## Unreleased — INA228 driver and titleblock file persistence (2026-12-31)
 
 - Added host-testable **INA228** driver (`udb_ina228.{h,c}`) based on TI SLYS021A: ID check (manufacturer 0x5449, DIEID 0x228x), CONFIG/ADC_CONFIG validation and encoding, SHUNT_CAL calibration (×4 for ADCRANGE=1), 20-bit-aligned VSHUNT/VBUS/CURRENT reads, 24-bit unsigned POWER, 16-bit DIETEMP, 40-bit ENERGY/CHARGE; extends `udb_i2c` with 24/40-bit helpers. 29 new C cases → **66 driver cases, 131 firmware tests OK**; ASan/UBSan and RP2040 build pass. Not wired into `hal_pico.c`; no hardware-run claims.

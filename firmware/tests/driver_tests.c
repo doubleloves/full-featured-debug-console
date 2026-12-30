@@ -21,6 +21,7 @@
 
 #include "fake_i2c.h"
 #include "udb_i2c.h"
+#include "udb_board.h"
 #include "udb_ina228.h"
 #include "udb_ina226.h"
 #include "udb_mcp23017.h"
@@ -153,6 +154,114 @@ static bool ina228_prepare(fake_i2c_t *fake, fake_i2c_device_t **chip,
         return false;
     }
     return udb_ina228_init(dev, bus, addr7, &config) == UDB_INA228_OK;
+}
+
+/* Board test addresses/shunts mirror the documented provisional UDB-1 baseline
+ * (not hardcoded by udb_board): target INA226 0x40, input INA226 0x41,
+ * ext-high INA228 0x44 (10 mOhm/5 A), ext-low INA228 0x45 (1 Ohm/50 mA),
+ * MCP23017 ctrl 0x20. */
+#define BOARD_TARGET_ADDR 0x40u
+#define BOARD_INPUT_ADDR 0x41u
+#define BOARD_EXT_HIGH_ADDR 0x44u
+#define BOARD_EXT_LOW_ADDR 0x45u
+#define BOARD_CTRL_ADDR 0x20u
+#define BOARD_CTRL_ALT_ADDR 0x21u
+
+static bool board_attach_defaults(fake_i2c_t *fake) {
+    fake_i2c_init(fake);
+    return fake_i2c_attach(fake, BOARD_TARGET_ADDR, FAKE_I2C_DEV_RAW) != NULL &&
+           fake_i2c_attach(fake, BOARD_INPUT_ADDR, FAKE_I2C_DEV_RAW) != NULL &&
+           fake_i2c_attach(fake, BOARD_EXT_HIGH_ADDR, FAKE_I2C_DEV_INA228) != NULL &&
+           fake_i2c_attach(fake, BOARD_EXT_LOW_ADDR, FAKE_I2C_DEV_INA228) != NULL &&
+           fake_i2c_attach(fake, BOARD_CTRL_ADDR, FAKE_I2C_DEV_MCP23017) != NULL;
+}
+
+static udb_board_config_t board_default_config(fake_i2c_t *fake) {
+    udb_board_config_t config;
+    memset(&config, 0, sizeof(config));
+    config.i2c = fake_i2c_interface(fake);
+    config.target = (udb_board_ina226_spec_t){BOARD_TARGET_ADDR, 10000u, 3000u};
+    config.input = (udb_board_ina226_spec_t){BOARD_INPUT_ADDR, 10000u, 3000u};
+    config.ext_high = (udb_board_ina228_spec_t){BOARD_EXT_HIGH_ADDR, 10000u, 5000u,
+                                                UDB_INA228_ADC_RANGE_163_84MV};
+    config.ext_low = (udb_board_ina228_spec_t){BOARD_EXT_LOW_ADDR, 1000000u, 50u,
+                                               UDB_INA228_ADC_RANGE_163_84MV};
+    config.ctrl_addr7 = BOARD_CTRL_ADDR;
+    config.ctrl_port = UDB_MCP23017_PORT_A;
+    config.optional_mask = 0;
+    return config;
+}
+
+static bool board_prepare_default(fake_i2c_t *fake, udb_board_t *board) {
+    if (!board_attach_defaults(fake)) {
+        return false;
+    }
+    udb_board_config_t config = board_default_config(fake);
+    return udb_board_init(board, &config) == UDB_BOARD_OK;
+}
+
+/* Program INA226 result registers: bus raw (1.25 mV/LSB), current raw (signed),
+ * power raw (25 x Current_LSB). */
+static void board_set_ina226(fake_i2c_t *fake, uint8_t addr7, uint16_t bus_raw,
+                             uint16_t current_raw, uint16_t power_raw) {
+    fake_i2c_device_t *chip = fake_i2c_find(fake, addr7);
+    if (chip != NULL) {
+        fake_i2c_set_reg16(chip, 0x02u, bus_raw);
+        fake_i2c_set_reg16(chip, 0x04u, current_raw);
+        fake_i2c_set_reg16(chip, 0x03u, power_raw);
+    }
+}
+
+/* Program INA228 20-bit VSHUNT/VBUS/CURRENT codes and 24-bit POWER. */
+static void board_set_ina228(fake_i2c_t *fake, uint8_t addr7, int32_t bus20,
+                             int32_t current20, uint32_t power24) {
+    fake_i2c_device_t *chip = fake_i2c_find(fake, addr7);
+    if (chip != NULL) {
+        fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_VBUS, ina228_raw20(bus20));
+        fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_CURRENT, ina228_raw20(current20));
+        fake_i2c_set_ina228_reg(chip, UDB_INA228_REG_POWER, power24);
+    }
+}
+
+/* Expected full-scale decimal values for the default board configuration:
+ * target: 3300 mV / 110 mA / 11500 mW (1200 * 92 uA = 110.4 mA; 5000 * 2.3 mW)
+ * pd:     7680 mV / 74 mA / 6900 mW (800 * 92 uA = 73.6 mA; 3000 * 2.3 mW)
+ * ext hi: 48000 mV / 5000 mA / 32000 mW (10 uA/LSB)
+ * ext lo: 2500 mV / 50 mA / 50 mW (1 uA/LSB; 15625 * 3.2 uW = 50 mW) */
+static void board_set_default_measurements(fake_i2c_t *fake) {
+    board_set_ina226(fake, BOARD_TARGET_ADDR, 2640u, 1200u, 5000u);
+    board_set_ina226(fake, BOARD_INPUT_ADDR, 6144u, 800u, 3000u);
+    board_set_ina228(fake, BOARD_EXT_HIGH_ADDR, 245760, 500000, 1000000u);
+    board_set_ina228(fake, BOARD_EXT_LOW_ADDR, 12800, 50000, 15625u);
+}
+
+static bool board_sample_equals(const udb_sample_t *sample, uint32_t mv, uint32_t ma,
+                                uint32_t mw, udb_range_t range) {
+    return sample->mv == mv && sample->ma == ma && sample->mw == mw &&
+           sample->range == range;
+}
+
+static udb_sample_t board_sentinel(void) {
+    udb_sample_t sample;
+    sample.mv = 0xDEADBEEFu;
+    sample.ma = 0x12345678u;
+    sample.mw = 0xCAFEBABEu;
+    sample.range = UDB_RANGE_LOW;
+    return sample;
+}
+
+static bool board_sentinel_unchanged(const udb_sample_t *sample) {
+    return sample->mv == 0xDEADBEEFu && sample->ma == 0x12345678u &&
+           sample->mw == 0xCAFEBABEu && sample->range == UDB_RANGE_LOW;
+}
+
+static bool log_all_addresses(const fake_i2c_t *fake, uint8_t addr7) {
+    for (size_t i = 0; i < fake->log_count; i++) {
+        if (fake->log[i].addr7 != addr7) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -2692,6 +2801,766 @@ static void test_ina228_read_error_paths(void) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* udb_board tests                                                            */
+/* -------------------------------------------------------------------------- */
+
+static void test_board_init_all_devices(void) {
+    fake_i2c_t fake;
+    T_REQUIRE(board_attach_defaults(&fake));
+    udb_board_config_t config = board_default_config(&fake);
+    udb_board_t board;
+    T_REQUIRE_EQ_INT(udb_board_init(&board, &config), UDB_BOARD_OK);
+    T_REQUIRE(board.initialized);
+    T_REQUIRE_EQ_INT(board.ready_mask, UDB_BOARD_OPTIONAL_ALL);
+    for (int role = 0; role < (int)UDB_BOARD_ROLE_COUNT; role++) {
+        T_REQUIRE_EQ_INT(board.dev_status[role], UDB_BOARD_OK);
+    }
+    T_REQUIRE_EQ_INT(board.ctrl_port, UDB_MCP23017_PORT_A);
+    T_REQUIRE_EQ_INT(board.ctrl_iodir, 0xFF);
+    T_REQUIRE_EQ_INT(board.ctrl_olat, 0x00);
+
+    /* Per-role driver configuration is derived from the caller's specs. */
+    T_REQUIRE_EQ_INT(board.target.current_lsb_ua, 92);
+    T_REQUIRE_EQ_INT(board.target.calibration, 5565);
+    T_REQUIRE_EQ_INT(board.input.current_lsb_ua, 92);
+    T_REQUIRE_EQ_INT(board.ext_high.current_lsb_ua, 10);
+    T_REQUIRE_EQ_INT(board.ext_high.shunt_cal, 1311);
+    T_REQUIRE_EQ_INT(board.ext_high.adc_range, UDB_INA228_ADC_RANGE_163_84MV);
+    T_REQUIRE_EQ_INT(board.ext_high.config, 0x0000);
+    T_REQUIRE_EQ_INT(board.ext_low.current_lsb_ua, 1);
+    T_REQUIRE_EQ_INT(board.ext_low.shunt_cal, 13107);
+    T_REQUIRE_EQ_INT(board.ctrl.addr7, BOARD_CTRL_ADDR);
+    T_REQUIRE_EQ_INT(board.ctrl.initialized, true);
+
+    fake_i2c_device_t *target = fake_i2c_find(&fake, BOARD_TARGET_ADDR);
+    fake_i2c_device_t *input = fake_i2c_find(&fake, BOARD_INPUT_ADDR);
+    fake_i2c_device_t *ext_high = fake_i2c_find(&fake, BOARD_EXT_HIGH_ADDR);
+    fake_i2c_device_t *ext_low = fake_i2c_find(&fake, BOARD_EXT_LOW_ADDR);
+    fake_i2c_device_t *mcp = fake_i2c_find(&fake, BOARD_CTRL_ADDR);
+    T_REQUIRE(target != NULL && input != NULL && ext_high != NULL && ext_low != NULL &&
+              mcp != NULL);
+    T_REQUIRE_EQ_INT(fake_i2c_get_reg16(target, 0x00), 0x4527);
+    T_REQUIRE_EQ_INT(fake_i2c_get_reg16(target, 0x05), 5565);
+    T_REQUIRE_EQ_INT(fake_i2c_get_reg16(input, 0x00), 0x4527);
+    T_REQUIRE_EQ_INT(fake_i2c_get_reg16(input, 0x05), 5565);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(ext_high, 0x00), 0x0000);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(ext_high, 0x01), 0xBB6A);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(ext_high, 0x02), 1311);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(ext_low, 0x01), 0xBB6A);
+    T_REQUIRE_EQ_INT(fake_i2c_get_ina228_reg(ext_low, 0x02), 13107);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_IOCON_A], 0x00);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_IODIR_A], 0xFF);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_IODIR_B], 0xFF);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_GPPU_A], 0x00);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_GPPU_B], 0x00);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_OLAT_A], 0x00);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_OLAT_B], 0x00);
+}
+
+static void test_board_init_rejects_bad_config(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake); /* no devices: any bus access would NACK */
+    udb_board_config_t config = board_default_config(&fake);
+    udb_board_t board;
+
+    T_REQUIRE_EQ_INT(udb_board_init(NULL, &config), UDB_BOARD_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_board_init(&board, NULL), UDB_BOARD_ERR_ARG);
+    T_REQUIRE(!board.initialized);
+    for (int role = 0; role < (int)UDB_BOARD_ROLE_COUNT; role++) {
+        T_REQUIRE_EQ_INT(board.dev_status[role], UDB_BOARD_ERR_STATE);
+    }
+
+    config.i2c = NULL;
+    T_REQUIRE_EQ_INT(udb_board_init(&board, &config), UDB_BOARD_ERR_ARG);
+    config = board_default_config(&fake);
+    T_REQUIRE(config.i2c != NULL);
+    udb_i2c_bus_t partial = *config.i2c;
+    partial.read = NULL;
+    config.i2c = &partial;
+    T_REQUIRE_EQ_INT(udb_board_init(&board, &config), UDB_BOARD_ERR_ARG);
+    config = board_default_config(&fake);
+    partial = *config.i2c;
+    partial.write = NULL;
+    config.i2c = &partial;
+    T_REQUIRE_EQ_INT(udb_board_init(&board, &config), UDB_BOARD_ERR_ARG);
+
+    config = board_default_config(&fake);
+    config.optional_mask = 0x20u; /* bit outside the five roles */
+    T_REQUIRE_EQ_INT(udb_board_init(&board, &config), UDB_BOARD_ERR_ARG);
+    config = board_default_config(&fake);
+    config.optional_mask = 0xFFu;
+    T_REQUIRE_EQ_INT(udb_board_init(&board, &config), UDB_BOARD_ERR_ARG);
+    config = board_default_config(&fake);
+    config.ctrl_port = (udb_mcp23017_port_t)2;
+    T_REQUIRE_EQ_INT(udb_board_init(&board, &config), UDB_BOARD_ERR_ARG);
+
+    T_REQUIRE(!board.initialized);
+    T_REQUIRE_EQ_INT(fake.write_calls, 0);
+    T_REQUIRE_EQ_INT(fake.read_calls, 0);
+    T_REQUIRE_EQ_INT(fake.log_count, 0);
+}
+
+/*
+ * First required error in role order (target) is returned; the later missing
+ * ctrl role is still attempted and recorded. Optional failures are tolerated
+ * separately. A failed required role makes the whole board unusable.
+ */
+static void test_board_init_first_required_error_and_id(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_TARGET_ADDR, FAKE_I2C_DEV_RAW) != NULL);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_INPUT_ADDR, FAKE_I2C_DEV_RAW) != NULL);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_EXT_HIGH_ADDR, FAKE_I2C_DEV_INA228) != NULL);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_EXT_LOW_ADDR, FAKE_I2C_DEV_INA228) != NULL);
+    /* ctrl device intentionally absent */
+    fake_i2c_device_t *target = fake_i2c_find(&fake, BOARD_TARGET_ADDR);
+    fake_i2c_set_reg16(target, UDB_INA226_REG_MANUFACTURER_ID, 0x1234u);
+
+    udb_board_config_t config = board_default_config(&fake);
+    udb_board_t board;
+    T_REQUIRE_EQ_INT(udb_board_init(&board, &config), UDB_BOARD_ERR_ID);
+    T_REQUIRE(!board.initialized);
+    T_REQUIRE_EQ_INT(board.dev_status[UDB_BOARD_ROLE_TARGET], UDB_BOARD_ERR_ID);
+    T_REQUIRE_EQ_INT(board.dev_status[UDB_BOARD_ROLE_INPUT], UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.dev_status[UDB_BOARD_ROLE_EXT_HIGH], UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.dev_status[UDB_BOARD_ROLE_EXT_LOW], UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.dev_status[UDB_BOARD_ROLE_CTRL], UDB_BOARD_ERR_NACK);
+    T_REQUIRE_EQ_INT(board.ready_mask, 0x0E); /* input, ext high, ext low */
+
+    udb_sample_t out = board_sentinel();
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_STATE);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_PD, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_STATE);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_EXT, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_STATE);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(&board, 0, UDB_DIR_OUT),
+                     UDB_BOARD_ERR_STATE);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &(bool){false}),
+                     UDB_BOARD_ERR_STATE);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+}
+
+static void test_board_init_required_ctrl_failure_and_recovery(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_TARGET_ADDR, FAKE_I2C_DEV_RAW) != NULL);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_INPUT_ADDR, FAKE_I2C_DEV_RAW) != NULL);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_EXT_HIGH_ADDR, FAKE_I2C_DEV_INA228) != NULL);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_EXT_LOW_ADDR, FAKE_I2C_DEV_INA228) != NULL);
+    /* MCP23017 ctrl intentionally absent. */
+    udb_board_config_t config = board_default_config(&fake);
+    udb_board_t board;
+    T_REQUIRE_EQ_INT(udb_board_init(&board, &config), UDB_BOARD_ERR_NACK);
+    T_REQUIRE(!board.initialized);
+    T_REQUIRE_EQ_INT(board.dev_status[UDB_BOARD_ROLE_CTRL], UDB_BOARD_ERR_NACK);
+    T_REQUIRE_EQ_INT(board.dev_status[UDB_BOARD_ROLE_TARGET], UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.ready_mask, 0x0F);
+
+    bool value = true;
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &value), UDB_BOARD_ERR_STATE);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH,
+                                       &(udb_sample_t){0}),
+                     UDB_BOARD_ERR_STATE);
+
+    /* Attach the missing expander and re-init all roles. */
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_CTRL_ADDR, FAKE_I2C_DEV_MCP23017) != NULL);
+    T_REQUIRE_EQ_INT(udb_board_init(&board, &config), UDB_BOARD_OK);
+    T_REQUIRE(board.initialized);
+    T_REQUIRE_EQ_INT(board.ready_mask, UDB_BOARD_OPTIONAL_ALL);
+    udb_sample_t out = board_sentinel();
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_OK);
+    T_REQUIRE(board_sample_equals(&out, 0, 0, 0, UDB_RANGE_HIGH));
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &value), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(value, false);
+}
+
+static void test_board_init_optional_ext_low(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_TARGET_ADDR, FAKE_I2C_DEV_RAW) != NULL);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_INPUT_ADDR, FAKE_I2C_DEV_RAW) != NULL);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_EXT_HIGH_ADDR, FAKE_I2C_DEV_INA228) != NULL);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_CTRL_ADDR, FAKE_I2C_DEV_MCP23017) != NULL);
+    /* ext-low INA228 intentionally absent and marked optional. */
+    udb_board_config_t config = board_default_config(&fake);
+    config.optional_mask = UDB_BOARD_OPTIONAL_EXT_LOW;
+    udb_board_t board;
+    T_REQUIRE_EQ_INT(udb_board_init(&board, &config), UDB_BOARD_OK);
+    T_REQUIRE(board.initialized);
+    T_REQUIRE_EQ_INT(board.dev_status[UDB_BOARD_ROLE_EXT_LOW], UDB_BOARD_ERR_NACK);
+    T_REQUIRE_EQ_INT(board.ready_mask,
+                     UDB_BOARD_OPTIONAL_TARGET | UDB_BOARD_OPTIONAL_INPUT |
+                         UDB_BOARD_OPTIONAL_EXT_HIGH | UDB_BOARD_OPTIONAL_CTRL);
+
+    board_set_default_measurements(&fake);
+    udb_sample_t out = board_sentinel();
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_OK);
+    T_REQUIRE(board_sample_equals(&out, 3300, 110, 11500, UDB_RANGE_HIGH));
+    out = board_sentinel();
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_EXT, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_OK);
+    T_REQUIRE(board_sample_equals(&out, 48000, 5000, 32000, UDB_RANGE_HIGH));
+    out = board_sentinel();
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_EXT, UDB_RANGE_LOW, &out),
+                     UDB_BOARD_ERR_STATE);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+    bool value = true;
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &value), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(value, false);
+}
+
+static void test_board_init_optional_ctrl(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_TARGET_ADDR, FAKE_I2C_DEV_RAW) != NULL);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_INPUT_ADDR, FAKE_I2C_DEV_RAW) != NULL);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_EXT_HIGH_ADDR, FAKE_I2C_DEV_INA228) != NULL);
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_EXT_LOW_ADDR, FAKE_I2C_DEV_INA228) != NULL);
+    /* MCP23017 ctrl intentionally absent and marked optional. */
+    udb_board_config_t config = board_default_config(&fake);
+    config.optional_mask = UDB_BOARD_OPTIONAL_CTRL;
+    udb_board_t board;
+    T_REQUIRE_EQ_INT(udb_board_init(&board, &config), UDB_BOARD_OK);
+    T_REQUIRE(board.initialized);
+    T_REQUIRE_EQ_INT(board.dev_status[UDB_BOARD_ROLE_CTRL], UDB_BOARD_ERR_NACK);
+    T_REQUIRE_EQ_INT(board.ready_mask, 0x0F); /* all but ctrl */
+
+    bool value = true;
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(&board, 0, UDB_DIR_OUT),
+                     UDB_BOARD_ERR_STATE);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_write(&board, 0, true), UDB_BOARD_ERR_STATE);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &value), UDB_BOARD_ERR_STATE);
+    T_REQUIRE_EQ_INT(value, true); /* unchanged on error */
+
+    board_set_default_measurements(&fake);
+    udb_sample_t out = board_sentinel();
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_EXT, UDB_RANGE_LOW, &out),
+                     UDB_BOARD_OK);
+    T_REQUIRE(board_sample_equals(&out, 2500, 50, 50, UDB_RANGE_LOW));
+}
+
+static void test_board_measure_target_and_pd(void) {
+    fake_i2c_t fake;
+    udb_board_t board;
+    T_REQUIRE(board_prepare_default(&fake, &board));
+    board_set_default_measurements(&fake);
+
+    udb_sample_t out = board_sentinel();
+    fake_i2c_reset_log(&fake);
+    /* Target ignores the range argument and reports HIGH (HAL mock semantics). */
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_LOW, &out),
+                     UDB_BOARD_OK);
+    T_REQUIRE(board_sample_equals(&out, 3300, 110, 11500, UDB_RANGE_HIGH));
+    T_REQUIRE_EQ_INT(fake.log_count, 6);
+    T_REQUIRE(log_all_addresses(&fake, BOARD_TARGET_ADDR));
+
+    fake_i2c_reset_log(&fake);
+    out = board_sentinel();
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_PD, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_OK);
+    T_REQUIRE(board_sample_equals(&out, 7680, 74, 6900, UDB_RANGE_HIGH));
+    T_REQUIRE_EQ_INT(fake.log_count, 6);
+    T_REQUIRE(log_all_addresses(&fake, BOARD_INPUT_ADDR));
+
+    /* A second range value must still select the same input INA226 for PD. */
+    fake_i2c_reset_log(&fake);
+    out = board_sentinel();
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_PD, UDB_RANGE_LOW, &out),
+                     UDB_BOARD_OK);
+    T_REQUIRE(board_sample_equals(&out, 7680, 74, 6900, UDB_RANGE_HIGH));
+    T_REQUIRE(log_all_addresses(&fake, BOARD_INPUT_ADDR));
+}
+
+static void test_board_measure_ext_range_selection(void) {
+    fake_i2c_t fake;
+    udb_board_t board;
+    T_REQUIRE(board_prepare_default(&fake, &board));
+    board_set_default_measurements(&fake);
+
+    udb_sample_t out = board_sentinel();
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_EXT, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_OK);
+    T_REQUIRE(board_sample_equals(&out, 48000, 5000, 32000, UDB_RANGE_HIGH));
+    T_REQUIRE_EQ_INT(fake.log_count, 6);
+    T_REQUIRE(log_all_addresses(&fake, BOARD_EXT_HIGH_ADDR));
+
+    fake_i2c_reset_log(&fake);
+    out = board_sentinel();
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_EXT, UDB_RANGE_LOW, &out),
+                     UDB_BOARD_OK);
+    T_REQUIRE(board_sample_equals(&out, 2500, 50, 50, UDB_RANGE_LOW));
+    T_REQUIRE_EQ_INT(fake.log_count, 6);
+    T_REQUIRE(log_all_addresses(&fake, BOARD_EXT_LOW_ADDR));
+}
+
+static void test_board_measure_ext_adcrange1(void) {
+    fake_i2c_t fake;
+    T_REQUIRE(board_attach_defaults(&fake));
+    udb_board_config_t config = board_default_config(&fake);
+    config.ext_high.max_current_ma = 4000u;
+    config.ext_high.adc_range = UDB_INA228_ADC_RANGE_40_96MV;
+    udb_board_t board;
+    T_REQUIRE_EQ_INT(udb_board_init(&board, &config), UDB_BOARD_OK);
+    T_REQUIRE(board.ext_high.adc_range == UDB_INA228_ADC_RANGE_40_96MV);
+    T_REQUIRE_EQ_INT(board.ext_high.current_lsb_ua, 8);
+    T_REQUIRE_EQ_INT(board.ext_high.shunt_cal, 4196);
+    T_REQUIRE_EQ_INT(board.ext_high.config, 0x0010);
+
+    board_set_ina228(&fake, BOARD_EXT_HIGH_ADDR, 245760, 500000, 1000000u);
+    udb_sample_t out = board_sentinel();
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_EXT, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_OK);
+    /* 500000 * 8 uA = 4000 mA; power raw 1e6 * 3.2 * 8 uA = 25.6 W. */
+    T_REQUIRE(board_sample_equals(&out, 48000, 4000, 25600, UDB_RANGE_HIGH));
+}
+
+static void test_board_measure_negative_current(void) {
+    fake_i2c_t fake;
+    udb_board_t board;
+    T_REQUIRE(board_prepare_default(&fake, &board));
+    board_set_default_measurements(&fake);
+    udb_sample_t out = board_sentinel();
+
+    /* INA226 target: -1200 * 92 uA = -110.4 mA -> -110 mA. */
+    board_set_ina226(&fake, BOARD_TARGET_ADDR, 2640u, 0xFB50u, 5000u);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_RANGE);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+
+    /* INA226 input/PD: negative current is rejected the same way. */
+    board_set_ina226(&fake, BOARD_INPUT_ADDR, 6144u, 0xFB50u, 3000u);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_PD, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_RANGE);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+
+    /* INA228 ext high: -500000 * 10 uA = -5000 mA. */
+    board_set_ina228(&fake, BOARD_EXT_HIGH_ADDR, 245760, -500000, 1000000u);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_EXT, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_RANGE);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+
+    /* INA228 ext low: -1000 * 1 uA = -1 mA. */
+    board_set_ina228(&fake, BOARD_EXT_LOW_ADDR, 12800, -1000, 15625u);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_EXT, UDB_RANGE_LOW, &out),
+                     UDB_BOARD_ERR_RANGE);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+}
+
+static void test_board_measure_current_out_of_range(void) {
+    fake_i2c_t fake;
+    udb_board_t board;
+    T_REQUIRE(board_prepare_default(&fake, &board));
+    board_set_default_measurements(&fake);
+    udb_sample_t out = board_sentinel();
+
+    /* Target max is 3000 mA: 32767 * 92 uA = 3014.564 -> 3015 mA. */
+    board_set_ina226(&fake, BOARD_TARGET_ADDR, 2640u, 0x7FFFu, 5000u);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_RANGE);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+
+    /* Ext-high max is 5000 mA: 524287 * 10 uA -> 5243 mA. */
+    board_set_ina228(&fake, BOARD_EXT_HIGH_ADDR, 245760, 524287, 1000000u);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_EXT, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_RANGE);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+
+    /* Ext-low max is 50 mA: 60000 * 1 uA = 60 mA. */
+    board_set_ina228(&fake, BOARD_EXT_LOW_ADDR, 12800, 60000, 15625u);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_EXT, UDB_RANGE_LOW, &out),
+                     UDB_BOARD_ERR_RANGE);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+
+    /* Exactly the configured maximum is accepted (32608 * 92 uA -> 3000 mA). */
+    board_set_ina226(&fake, BOARD_TARGET_ADDR, 2640u, 32608u, 5000u);
+    out = board_sentinel();
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_OK);
+    T_REQUIRE(board_sample_equals(&out, 3300, 3000, 11500, UDB_RANGE_HIGH));
+}
+
+static void test_board_measure_read_errors_no_partial(void) {
+    fake_i2c_t fake;
+    udb_board_t board;
+    T_REQUIRE(board_prepare_default(&fake, &board));
+    board_set_default_measurements(&fake);
+    fake_i2c_device_t *target = fake_i2c_find(&fake, BOARD_TARGET_ADDR);
+    T_REQUIRE(target != NULL);
+    udb_sample_t out = board_sentinel();
+
+    /* Init performed two ID reads. Make the *second* measurement read (current)
+     * fail: bus voltage was read successfully, but no partial sample may be
+     * published. */
+    T_REQUIRE_EQ_INT(target->read_attempts, 2);
+    target->fail_read_number = target->read_attempts + 2u;
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_NACK);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+    target->fail_read_number = 0;
+
+    /* Make the third measurement read (power) fail. */
+    target->fail_read_number = target->read_attempts + 3u;
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_NACK);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+    target->fail_read_number = 0;
+
+    target->nack_read = true;
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_NACK);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+    target->nack_read = false;
+
+    target->forced_error = UDB_I2C_ERR_TIMEOUT;
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_I2C);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+    target->forced_error = UDB_I2C_ERR_BUS;
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_I2C);
+    target->forced_error = UDB_I2C_ERR_NACK;
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_NACK);
+    target->forced_error = 0;
+
+    /* Ext channel error propagation (selected INA228 only). */
+    fake_i2c_device_t *ext_high = fake_i2c_find(&fake, BOARD_EXT_HIGH_ADDR);
+    T_REQUIRE(ext_high != NULL);
+    ext_high->nack_read = true;
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_EXT, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_NACK);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+    ext_high->nack_read = false;
+
+    /* Recovery: all reads work again and report the programmed values. */
+    fake_i2c_reset_log(&fake);
+    out = board_sentinel();
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_OK);
+    T_REQUIRE(board_sample_equals(&out, 3300, 110, 11500, UDB_RANGE_HIGH));
+    T_REQUIRE_EQ_INT(fake.log_count, 6);
+    T_REQUIRE(log_all_addresses(&fake, BOARD_TARGET_ADDR));
+}
+
+static void test_board_measure_invalid_args_and_state(void) {
+    fake_i2c_t fake;
+    fake_i2c_init(&fake);
+    udb_board_t board;
+    memset(&board, 0, sizeof(board));
+    udb_sample_t out = board_sentinel();
+
+    T_REQUIRE_EQ_INT(udb_board_measure(NULL, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, NULL),
+                     UDB_BOARD_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, (udb_channel_t)3, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_TARGET, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_STATE);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+
+    T_REQUIRE(board_prepare_default(&fake, &board));
+    board_set_default_measurements(&fake);
+    fake_i2c_reset_log(&fake);
+
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, (udb_channel_t)99, UDB_RANGE_HIGH, &out),
+                     UDB_BOARD_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_EXT, (udb_range_t)2, &out),
+                     UDB_BOARD_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_board_measure(&board, UDB_CHANNEL_EXT, (udb_range_t)-1, &out),
+                     UDB_BOARD_ERR_ARG);
+    T_REQUIRE_EQ_INT(fake.write_calls, 0);
+    T_REQUIRE_EQ_INT(fake.read_calls, 0);
+    T_REQUIRE_EQ_INT(fake.log_count, 0);
+    T_REQUIRE(board_sentinel_unchanged(&out));
+}
+
+/* ---- Ctrl GPIO ---------------------------------------------------------- */
+
+static void test_board_ctrl_gpio_defaults_and_arguments(void) {
+    fake_i2c_t fake;
+    udb_board_t board;
+    T_REQUIRE(board_prepare_default(&fake, &board));
+    fake_i2c_device_t *mcp = fake_i2c_find(&fake, BOARD_CTRL_ADDR);
+    T_REQUIRE(mcp != NULL);
+    T_REQUIRE_EQ_INT(board.ctrl_iodir, 0xFF);
+    T_REQUIRE_EQ_INT(board.ctrl_olat, 0x00);
+
+    bool value = true;
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &value), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(value, false);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    /* Input channel: reads GPIOA (0x12), not OLATA (0x14). */
+    T_REQUIRE_TXN(&fake, 0, BOARD_CTRL_ADDR, false, "12");
+    T_REQUIRE_TXN(&fake, 1, BOARD_CTRL_ADDR, true, "00");
+
+    /* Externally driven input pin. */
+    fake_i2c_set_input(mcp, 0, 0x01u, 0x01u);
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &value), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(value, true);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, BOARD_CTRL_ADDR, false, "12");
+    T_REQUIRE_TXN(&fake, 1, BOARD_CTRL_ADDR, true, "01");
+
+    /* Writes require an output; default channel is high-Z input. */
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_write(&board, 0, true), UDB_BOARD_ERR_STATE);
+    T_REQUIRE_EQ_INT(fake.write_calls, 0);
+    T_REQUIRE_EQ_INT(fake.read_calls, 0);
+    T_REQUIRE_EQ_INT(board.ctrl_iodir, 0xFF);
+    T_REQUIRE_EQ_INT(board.ctrl_olat, 0x00);
+
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(&board, 4, UDB_DIR_OUT),
+                     UDB_BOARD_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(&board, 0, (udb_dir_t)2),
+                     UDB_BOARD_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(NULL, 0, UDB_DIR_OUT),
+                     UDB_BOARD_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_write(&board, 4, true), UDB_BOARD_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_write(NULL, 0, true), UDB_BOARD_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 4, &value), UDB_BOARD_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, NULL), UDB_BOARD_ERR_ARG);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(NULL, 0, &value), UDB_BOARD_ERR_ARG);
+
+    /* Uninitialized board (or unavailable ctrl role): STATE, no bus traffic. */
+    udb_board_t uninitialized;
+    memset(&uninitialized, 0, sizeof(uninitialized));
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(&uninitialized, 0, UDB_DIR_OUT),
+                     UDB_BOARD_ERR_STATE);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_write(&uninitialized, 0, true),
+                     UDB_BOARD_ERR_STATE);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&uninitialized, 0, &value),
+                     UDB_BOARD_ERR_STATE);
+    T_REQUIRE_EQ_INT(fake.write_calls, 0);
+    T_REQUIRE_EQ_INT(fake.read_calls, 0);
+}
+
+static void test_board_ctrl_gpio_outputs_and_latch_preservation(void) {
+    fake_i2c_t fake;
+    udb_board_t board;
+    T_REQUIRE(board_prepare_default(&fake, &board));
+    fake_i2c_device_t *mcp = fake_i2c_find(&fake, BOARD_CTRL_ADDR);
+    T_REQUIRE(mcp != NULL);
+    bool value = false;
+
+    /* Channel 0 -> output: IODIR bit 0 clears, OLAT is not written. */
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(&board, 0, UDB_DIR_OUT),
+                     UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.ctrl_iodir, 0xFE);
+    T_REQUIRE_EQ_INT(board.ctrl_olat, 0x00);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_IODIR_A], 0xFE);
+    T_REQUIRE_EQ_INT(fake.log_count, 1);
+    T_REQUIRE_TXN(&fake, 0, BOARD_CTRL_ADDR, false, "00 FE");
+
+    /* Output channel read uses OLATA (0x14). */
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &value), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(value, false);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, BOARD_CTRL_ADDR, false, "14");
+    T_REQUIRE_TXN(&fake, 1, BOARD_CTRL_ADDR, true, "00");
+
+    /* Write channel 0 latch high. */
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_write(&board, 0, true), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.ctrl_olat, 0x01);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_OLAT_A], 0x01);
+    T_REQUIRE_EQ_INT(fake.log_count, 1);
+    T_REQUIRE_TXN(&fake, 0, BOARD_CTRL_ADDR, false, "14 01");
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &value), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(value, true);
+
+    /* Channel 1 output + latch; channel 0 latch is preserved. */
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(&board, 1, UDB_DIR_OUT),
+                     UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.ctrl_iodir, 0xFC);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_write(&board, 1, true), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.ctrl_olat, 0x03);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_IODIR_A], 0xFC);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_OLAT_A], 0x03);
+
+    /* Channel 2 is still an input: writing is refused and changes nothing. */
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_write(&board, 2, true), UDB_BOARD_ERR_STATE);
+    T_REQUIRE_EQ_INT(fake.write_calls, 0);
+    T_REQUIRE_EQ_INT(board.ctrl_olat, 0x03);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_OLAT_A], 0x03);
+
+    /* Externally drive input channel 2 and read it from GPIOA. */
+    fake_i2c_set_input(mcp, 0, 0x04u, 0x04u);
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 2, &value), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(value, true);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, BOARD_CTRL_ADDR, false, "12");
+    /* Outputs ch0/ch1 latched high (0x03) plus the driven input ch2 (0x04). */
+    T_REQUIRE_TXN(&fake, 1, BOARD_CTRL_ADDR, true, "07");
+
+    /* Output -> input: only IODIR changes; latch 0x03 survives. */
+    fake_i2c_set_input(mcp, 0, 0x00u, 0x00u);
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(&board, 0, UDB_DIR_IN),
+                     UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.ctrl_iodir, 0xFD);
+    T_REQUIRE_EQ_INT(board.ctrl_olat, 0x03);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_IODIR_A], 0xFD);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_OLAT_A], 0x03);
+    T_REQUIRE_EQ_INT(fake.log_count, 1);
+    T_REQUIRE_TXN(&fake, 0, BOARD_CTRL_ADDR, false, "00 FD");
+
+    /* Channel 0 now reads the pin (externally driven), not the latch. */
+    fake_i2c_set_input(mcp, 0, 0x01u, 0x01u);
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &value), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(value, true);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, BOARD_CTRL_ADDR, false, "12");
+    /* Output ch1 latch high (0x02) plus the driven input ch0 (0x01). */
+    T_REQUIRE_TXN(&fake, 1, BOARD_CTRL_ADDR, true, "03");
+
+    /* Input -> output: latch 0x03 is still there; channel 0 reads high via OLAT. */
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(&board, 0, UDB_DIR_OUT),
+                     UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.ctrl_iodir, 0xFC);
+    T_REQUIRE_EQ_INT(board.ctrl_olat, 0x03);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_OLAT_A], 0x03);
+    T_REQUIRE_TXN(&fake, 0, BOARD_CTRL_ADDR, false, "00 FC");
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &value), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(value, true);
+    T_REQUIRE_TXN(&fake, 1, BOARD_CTRL_ADDR, false, "14");
+    T_REQUIRE_TXN(&fake, 2, BOARD_CTRL_ADDR, true, "03");
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 1, &value), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(value, true);
+}
+
+static void test_board_ctrl_gpio_port_b(void) {
+    fake_i2c_t fake;
+    T_REQUIRE(board_attach_defaults(&fake));
+    T_REQUIRE(fake_i2c_attach(&fake, BOARD_CTRL_ALT_ADDR, FAKE_I2C_DEV_MCP23017) != NULL);
+    udb_board_config_t config = board_default_config(&fake);
+    config.ctrl_addr7 = BOARD_CTRL_ALT_ADDR;
+    config.ctrl_port = UDB_MCP23017_PORT_B;
+    udb_board_t board;
+    T_REQUIRE_EQ_INT(udb_board_init(&board, &config), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.ctrl_port, UDB_MCP23017_PORT_B);
+    fake_i2c_device_t *mcp = fake_i2c_find(&fake, BOARD_CTRL_ALT_ADDR);
+    fake_i2c_device_t *other = fake_i2c_find(&fake, BOARD_CTRL_ADDR);
+    T_REQUIRE(mcp != NULL && other != NULL);
+    bool value = false;
+
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(&board, 2, UDB_DIR_OUT),
+                     UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.ctrl_iodir, 0xFB);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_IODIR_B], 0xFB);
+    T_REQUIRE_EQ_INT(fake.log_count, 1);
+    T_REQUIRE_TXN(&fake, 0, BOARD_CTRL_ALT_ADDR, false, "01 FB");
+
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_write(&board, 2, true), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.ctrl_olat, 0x04);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_OLAT_B], 0x04);
+    T_REQUIRE_EQ_INT(fake.log_count, 1);
+    T_REQUIRE_TXN(&fake, 0, BOARD_CTRL_ALT_ADDR, false, "15 04");
+
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 2, &value), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(value, true);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, BOARD_CTRL_ALT_ADDR, false, "15");
+    T_REQUIRE_TXN(&fake, 1, BOARD_CTRL_ALT_ADDR, true, "04");
+
+    /* Input channel 3 on port B reads GPIOB (0x13). */
+    fake_i2c_set_input(mcp, 1, 0x08u, 0x08u);
+    fake_i2c_reset_log(&fake);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 3, &value), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(value, true);
+    T_REQUIRE_EQ_INT(fake.log_count, 2);
+    T_REQUIRE_TXN(&fake, 0, BOARD_CTRL_ALT_ADDR, false, "13");
+    /* Output ch2 latch high (0x04) plus driven input ch3 (0x08). */
+    T_REQUIRE_TXN(&fake, 1, BOARD_CTRL_ALT_ADDR, true, "0C");
+
+    /* Port A of the configured expander and the other expander are untouched. */
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_IODIR_A], 0xFF);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_OLAT_A], 0x00);
+    T_REQUIRE_EQ_INT(other->regs8[UDB_MCP23017_REG_IODIR_B], 0xFF);
+    T_REQUIRE_EQ_INT(other->regs8[UDB_MCP23017_REG_OLAT_B], 0x00);
+}
+
+static void test_board_ctrl_gpio_error_propagation(void) {
+    fake_i2c_t fake;
+    udb_board_t board;
+    T_REQUIRE(board_prepare_default(&fake, &board));
+    fake_i2c_device_t *mcp = fake_i2c_find(&fake, BOARD_CTRL_ADDR);
+    T_REQUIRE(mcp != NULL);
+
+    /* Failed direction change: shadow and hardware stay high-Z. */
+    mcp->nack_write = true;
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(&board, 0, UDB_DIR_OUT),
+                     UDB_BOARD_ERR_NACK);
+    T_REQUIRE_EQ_INT(board.ctrl_iodir, 0xFF);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_IODIR_A], 0xFF);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_write(&board, 0, true), UDB_BOARD_ERR_STATE);
+    mcp->nack_write = false;
+
+    /* Successful config/write. */
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(&board, 0, UDB_DIR_OUT),
+                     UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_write(&board, 0, true), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.ctrl_iodir, 0xFE);
+    T_REQUIRE_EQ_INT(board.ctrl_olat, 0x01);
+
+    /* Failed latch write: neither shadow nor hardware changes. */
+    mcp->nack_write = true;
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_write(&board, 0, false),
+                     UDB_BOARD_ERR_NACK);
+    T_REQUIRE_EQ_INT(board.ctrl_olat, 0x01);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_OLAT_A], 0x01);
+    mcp->nack_write = false;
+
+    /* Failed read: output value is untouched. */
+    bool value = false;
+    mcp->nack_read = true;
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &value),
+                     UDB_BOARD_ERR_NACK);
+    T_REQUIRE_EQ_INT(value, false);
+    mcp->nack_read = false;
+
+    mcp->forced_error = UDB_I2C_ERR_TIMEOUT;
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(&board, 0, UDB_DIR_IN),
+                     UDB_BOARD_ERR_I2C);
+    T_REQUIRE_EQ_INT(board.ctrl_iodir, 0xFE); /* not committed */
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &value),
+                     UDB_BOARD_ERR_I2C);
+    mcp->forced_error = UDB_I2C_ERR_BUS;
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_write(&board, 0, false),
+                     UDB_BOARD_ERR_I2C);
+    mcp->forced_error = 99;
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &value),
+                     UDB_BOARD_ERR_I2C);
+    mcp->forced_error = 0;
+
+    /* Recovery; direction change to input preserves latch 0x01. */
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_read(&board, 0, &value), UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(value, true);
+    T_REQUIRE_EQ_INT(udb_board_ctrl_gpio_config(&board, 0, UDB_DIR_IN),
+                     UDB_BOARD_OK);
+    T_REQUIRE_EQ_INT(board.ctrl_iodir, 0xFF);
+    T_REQUIRE_EQ_INT(board.ctrl_olat, 0x01);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_OLAT_A], 0x01);
+    T_REQUIRE_EQ_INT(mcp->regs8[UDB_MCP23017_REG_IODIR_A], 0xFF);
+}
+
+/* -------------------------------------------------------------------------- */
 /* Runner                                                                     */
 /* -------------------------------------------------------------------------- */
 
@@ -2739,6 +3608,25 @@ static const test_case_t g_tests[] = {
     {"ina228_read_charge", test_ina228_read_charge},
     {"ina228_reserved_low_nibble_ignored", test_ina228_reserved_low_nibble_ignored},
     {"ina228_read_error_paths", test_ina228_read_error_paths},
+    {"board_init_all_devices", test_board_init_all_devices},
+    {"board_init_rejects_bad_config", test_board_init_rejects_bad_config},
+    {"board_init_first_required_error_and_id", test_board_init_first_required_error_and_id},
+    {"board_init_required_ctrl_failure_and_recovery",
+     test_board_init_required_ctrl_failure_and_recovery},
+    {"board_init_optional_ext_low", test_board_init_optional_ext_low},
+    {"board_init_optional_ctrl", test_board_init_optional_ctrl},
+    {"board_measure_target_and_pd", test_board_measure_target_and_pd},
+    {"board_measure_ext_range_selection", test_board_measure_ext_range_selection},
+    {"board_measure_ext_adcrange1", test_board_measure_ext_adcrange1},
+    {"board_measure_negative_current", test_board_measure_negative_current},
+    {"board_measure_current_out_of_range", test_board_measure_current_out_of_range},
+    {"board_measure_read_errors_no_partial", test_board_measure_read_errors_no_partial},
+    {"board_measure_invalid_args_and_state", test_board_measure_invalid_args_and_state},
+    {"board_ctrl_gpio_defaults_and_arguments", test_board_ctrl_gpio_defaults_and_arguments},
+    {"board_ctrl_gpio_outputs_and_latch_preservation",
+     test_board_ctrl_gpio_outputs_and_latch_preservation},
+    {"board_ctrl_gpio_port_b", test_board_ctrl_gpio_port_b},
+    {"board_ctrl_gpio_error_propagation", test_board_ctrl_gpio_error_propagation},
     {"ina226_default_config", test_ina226_default_config},
     {"ina226_init_sequence_target_10mohm_3a", test_ina226_init_sequence_target_10mohm_3a},
     {"ina226_init_calibration_input_5a", test_ina226_init_calibration_input_5a},

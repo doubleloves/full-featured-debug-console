@@ -1,4 +1,4 @@
-# UDB-1 firmware — UDB-CTL core, RP2040 skeleton, I2C driver groundwork
+# UDB-1 firmware — UDB-CTL core, RP2040 skeleton, I2C driver + board groundwork
 
 This directory contains the UDB-1 firmware groundwork for the **Full-Featured Debug Console (UDB-1)**:
 
@@ -9,9 +9,11 @@ This directory contains the UDB-1 firmware groundwork for the **Full-Featured De
 - an RP2040 HAL + minimal USB-CDC main loop;
 - **host-testable I2C device drivers** for the INA226 power monitor, the
   INA228 power/energy/charge monitor and the MCP23017 GPIO expander
-  (`udb_i2c`, `udb_ina226`, `udb_ina228`, `udb_mcp23017`) with a deterministic
-  fake I2C bus and 66 C unit tests. These are groundwork: they compile into the
-  RP2040 target but are **not wired into `hal_pico.c`** yet (see
+  (`udb_i2c`, `udb_ina226`, `udb_ina228`, `udb_mcp23017`), plus a
+  caller-configured **board composition layer** (`udb_board`) mapping them to
+  HAL-facing measurement and ctrl-GPIO semantics. A deterministic fake I2C bus
+  and 83 C unit tests cover this groundwork. It compiles into the RP2040
+  target but is **not wired into `hal_pico.c`** yet (see
   [I2C driver integration notes](#i2c-driver-integration-notes)).
 
 Firmware version reported by `info`: `0.1.0` (protocol tag `UDB-CTL/1`).
@@ -81,15 +83,15 @@ and builds it inside `firmware/build/_deps/picotool` (needs network access once)
 
 ### Verified locally
 
-- `make -C firmware test` → C driver suite **`# 66 driver tests, 0 failed`**,
-  then Python `unittest` **`Ran 131 tests in 15.026s` / `OK`**: the 63 existing
-  protocol tests + 66 per-case driver tests exposed by `tests/test_drivers.py`
-  + 2 driver-binary sanity checks. The C driver suite and the full unittest
+- `make -C firmware test` → C driver suite **`# 83 driver tests, 0 failed`**,
+  then Python `unittest` **`Ran 148 tests in 15.213s` / `OK`**: the 63 existing
+  protocol tests + 83 per-case driver/board tests exposed by
+  `tests/test_drivers.py` + 2 driver-binary sanity checks. The C driver suite and the full unittest
   suite also pass under an ASan+UBSan host build.
 - Firmware build with Pico SDK 2.3.1 + Arm GNU Toolchain 15.3.Rel2, from an
   empty `firmware/build` via the documented `make` command → exit 0, ending
-  with **`[110/110] Linking CXX executable firmware.elf`**. All firmware C
-  sources (including the four driver files) compile with
+  with **`[111/111] Linking CXX executable firmware.elf`**. All firmware C
+  sources (including the five driver/board files) compile with
   `-Wall -Wextra -Werror` and produced no compiler warnings (the only warnings
   in the build log are CMake's expected "no installed picotool / building from
   source" notices while picotool is bootstrapped). The drivers are not
@@ -120,6 +122,7 @@ firmware/
 │   ├── udb_ina226.{h,c}    INA226 driver: config/calibration, V/I/P reads, IDs
 │   ├── udb_ina228.{h,c}    INA228 driver: 20-bit V/I/P, temp, energy/charge, IDs
 │   ├── udb_mcp23017.{h,c}  MCP23017 driver: direction, pull-ups, latches, GPIO reads
+│   ├── udb_board.{h,c}     caller-configured board layer: init, measure, ctrl GPIO
 │   ├── hal_pico.{h,c}      RP2040 HAL (clock, pins, placeholder power stage)
 │   ├── udb_pins.h          PLACEHOLDER pin map — reconcile with final schematic
 │   └── main.c              RP2040 USB-CDC JSONL transport loop
@@ -158,10 +161,10 @@ core, and no external driver library.
 | Target enable | Drives placeholder `TARGET_EN` GPIO (active high, low at boot) | Simulated switch |
 | External enable / cycle | Drives placeholder `EXT_EN` GPIO; cycle is off-wait-on | Simulated switch |
 | External range | Drives placeholder `EXT_RANGE_LOW` GPIO; high/low selection is tracked | Simulated shunt: LOW clamps at 50 mA, HIGH at 5000 mA |
-| I2C bus / device drivers | `udb_i2c.h` bus abstraction + `udb_ina226` / `udb_ina228` / `udb_mcp23017` compile in the RP2040 image, but **no RP2040 I2C backend and no pin/address wiring yet**; unreferenced by the HAL | Deterministic fake I2C bus with transaction log, INA226-style 16-bit model, INA228 mixed 16/24/40-bit model, MCP23017 port model and fault injection |
-| INA226/INA228 measurements | **Drivers not wired:** `udb_ina226` and `udb_ina228` are host-tested, but `measure()` still fails → `measure.read` returns `E_HW`, telemetry channels are `null` | Protocol tests: simulated target/ext/pd readings (see below); driver tests: fake INA226/INA228 register values and calibration-driven scaling |
+| I2C bus / device drivers | `udb_i2c.h` bus abstraction, `udb_ina226` / `udb_ina228` / `udb_mcp23017` and the `udb_board` composition layer compile in the RP2040 image, but **no RP2040 I2C backend and no pin/address wiring yet**; unreferenced by the HAL | Deterministic fake I2C bus with transaction log, INA226-style 16-bit model, INA228 mixed 16/24/40-bit model, MCP23017 port model and fault injection |
+| INA226/INA228 measurements | **Drivers/board not wired:** `udb_ina226`, `udb_ina228` and `udb_board` are host-tested, but `measure()` still fails → `measure.read` returns `E_HW`, telemetry channels are `null` | Protocol tests: simulated target/ext/pd readings (see below); driver/board tests: fake INA226/INA228 register values and calibration-driven scaling |
 | GPIO port `exp` (J14) | **Real RP2040 GPIO0–3** on placeholder pins; high-Z inputs at boot, direction/read/write wired | Simulated with `@pin ctrl\|exp <ch> 0\|1` |
-| GPIO port `ctrl` (J12, MCP23017) | **Driver not wired:** `udb_mcp23017` is host-tested, but no I²C backend yet → `E_HW` | Protocol tests: simulated; driver tests: fake MCP23017 model (IODIR/GPPU/OLAT/GPIO pin semantics) |
+| GPIO port `ctrl` (J12, MCP23017) | **Driver/board not wired:** `udb_mcp23017` and `udb_board` are host-tested, but no I²C backend yet → `E_HW` | Protocol tests: simulated; driver/board tests: fake MCP23017 model (IODIR/GPPU/OLAT/GPIO pin semantics) |
 | Serial | `"UDB1-" + RP2040 unique board id` | `UDB1-MOCK` |
 | Safety/state rules, protocol, telemetry, auto-range | **The same `udb_core.c`** | **The same `udb_core.c`** |
 
@@ -179,8 +182,8 @@ range limits LOW = 50 mA, HIGH = 5000 mA. Reading an overloaded LOW range clamps
 like a real shunt/amplifier, which is what makes the auto-range tests realistic.
 
 Not yet wired into the RP2040 side (still a safe skeleton, not a working power
-instrument): the INA226/INA228/MCP23017 drivers above (no RP2040 I2C bus backend,
-no pin/address wiring), pin map validation against the schematic, target
+instrument): the INA226/INA228/MCP23017 drivers and board layer above (no RP2040
+I2C bus backend, no pin/address wiring), pin map validation against the schematic, target
 voltage/current-limit DAC/PWM, eFuse/PTC/over-current response, fault
 latching/`fault` events,
 discharge timing, SOURCE=PD/5 V-only power budgeting, multiple USB CDC
@@ -191,8 +194,10 @@ interfaces (UDB-CTL + 2×TTL UART), CMSIS-DAP, UI.
 ## I2C drivers (groundwork; not wired into the HAL)
 
 The I2C driver groundwork adds register-level, host-testable drivers for three
-devices on the UDB-1 control I²C bus: the INA226, the INA228 and the MCP23017. They are **not connected to `hal_pico.c`**
-in this milestone: no RP2040 I²C pins, bus number, device address or shunt
+devices on the UDB-1 control I²C bus (INA226, INA228, MCP23017) and a
+caller-configured board composition layer (`udb_board`) over them. They are
+**not connected to `hal_pico.c`** in this milestone: no RP2040 I²C pins, bus
+number, device address or shunt
 value is wired into the firmware. The only board information in this README is
 the design-document baseline under [integration notes](#i2c-driver-integration-notes);
 treat it as provisional. No hardware validation has been performed.
@@ -208,16 +213,19 @@ treat it as provisional. No hardware validation has been performed.
   Pico SDK dependency.
 - `src/udb_mcp23017.{h,c}` — MCP23017 init, direction, pull-ups, output latches,
   latch readback and GPIO/input reads for ports A/B. No Pico SDK dependency.
+- `src/udb_board.{h,c}` — caller-configured composition layer: per-role init
+  status/optional policy, HAL-shaped measurement (target/pd/ext high/low) and
+  ctrl GPIO semantics over the MCP23017. No Pico SDK dependency.
 - `tests/fake_i2c.{h,c}` — deterministic fake I²C bus + device models + fault
   injection (host tests only).
-- `tests/driver_tests.c` — 66 C unit tests, TAP-style output, `--list` and
+- `tests/driver_tests.c` — 83 C unit tests, TAP-style output, `--list` and
   `--run <name>` modes.
 - `tests/test_drivers.py` — `unittest` wrapper that runs each C case as its own
   test so driver coverage appears in the normal `make test` report.
 
-All driver sources are part of the Pico SDK firmware target, so they are
-cross-compiled with `-Wall -Wextra -Werror`; because `hal_pico.c` does not call
-them yet, the linker drops them and the ELF/UF2 are unchanged.
+All driver and board sources are part of the Pico SDK firmware target, so they
+are cross-compiled with `-Wall -Wextra -Werror`; because `hal_pico.c` does not
+call them yet, the linker drops them and the ELF/UF2 are unchanged.
 
 ### I2C bus abstraction (`udb_i2c.h`)
 
@@ -489,6 +497,104 @@ INTCAP/interrupt support and no BANK=1 support.
 `_ERR_I2C` (timeout/other bus error). NACK maps to `_ERR_NACK`; other bus errors
 map to `_ERR_I2C`; init failures leave `initialized=false`.
 
+### Board composition layer (`udb_board.h`)
+
+`udb_board` composes the drivers above into a caller-configured board image with
+HAL-facing measurement and ctrl-GPIO semantics. It is host-tested against the
+fake I2C bus and is **not wired into `hal_pico.c`**. It hardcodes no addresses,
+pins, shunts or ranges; every value comes from `udb_board_config_t`.
+
+**Configuration** (`udb_board_config_t`):
+
+| Field | Meaning |
+|---|---|
+| `i2c` | caller-supplied `udb_i2c_bus_t` (required) |
+| `target` | INA226 spec `{addr7, shunt_uohm, max_current_ma}` for `UDB_CHANNEL_TARGET` |
+| `input` | INA226 spec for `UDB_CHANNEL_PD` (the input/PD monitor) |
+| `ext_high` | INA228 spec `{addr7, shunt_uohm, max_current_ma, adc_range}` for `UDB_RANGE_HIGH` |
+| `ext_low` | INA228 spec for `UDB_RANGE_LOW` |
+| `ctrl_addr7` | MCP23017 7-bit address |
+| `ctrl_port` | MCP23017 port A/B whose low nibble carries ctrl GPIO0..3 |
+| `optional_mask` | `UDB_BOARD_OPTIONAL_*` bits; 0 means all five roles required |
+
+The board initializes each role with the driver defaults (INA226 `AVG_16`,
+1.1 ms, continuous shunt+bus; INA228 `AVG_16`, 1052 µs, continuous shunt+bus)
+using the caller's shunt/max-current and, for INA228, `adc_range`. Per-role
+averaging/conversion overrides are not exposed yet (use the drivers directly
+if needed). There are no hardcoded board values in `udb_board.c`.
+
+**Init policy** (`udb_board_init`): validates `board`/`config`/bus callbacks,
+`optional_mask` bits and `ctrl_port` before any bus traffic (ARG otherwise),
+then attempts **all five roles** in order `target`, `input`, `ext_high`,
+`ext_low`, `ctrl` even if one fails. Per-role status is recorded in
+`board->dev_status[UDB_BOARD_ROLE_*]`; successful roles set bits in
+`board->ready_mask`. Every role is required by default. If a required role
+fails, init returns the first required failure in that role order and sets
+`initialized=false`; the board is then unusable (measure/GPIO return `STATE`)
+until a later successful init. If only optional roles fail, init returns `OK`
+and sets `initialized=true`; operations needing a failed optional role return
+`STATE` (for example ext LOW measurement or ctrl GPIO).
+
+Board statuses: `OK`, `ARG` (bad argument/enum/config/address), `STATE` (board
+not initialized, role unavailable, or GPIO write to an input), `NACK`, `I2C`
+(timeout/other bus error), `RANGE`, `ID`. Driver error classes are translated
+without loss; see `udb_board_status_t`.
+
+**Measurement** (`udb_board_measure(board, channel, range, &sample)`):
+
+| Channel | Source | `sample.range` |
+|---|---|---|
+| `UDB_CHANNEL_TARGET` | target INA226 | `HIGH` (range arg ignored, as in the HAL mock) |
+| `UDB_CHANNEL_PD` | input INA226 | `HIGH` (range arg ignored) |
+| `UDB_CHANNEL_EXT`, `UDB_RANGE_HIGH` | ext-high INA228 | `HIGH` |
+| `UDB_CHANNEL_EXT`, `UDB_RANGE_LOW` | ext-low INA228 | `LOW` |
+
+It reads bus voltage, signed current and power from the selected device and
+fills `mv`/`ma`/`mw`/`range`. `*out` is written only after all reads and checks
+succeed, so an error never publishes a partial sample. HAL sample fields are
+unsigned: a **negative (reverse) current** is rejected with `RANGE` instead of
+wrapping, and a current **above the selected role's configured
+`max_current_ma`** is also `RANGE` (exactly the configured maximum is accepted).
+Invalid channel, or an invalid range for EXT, returns `ARG`; driver read errors
+map to the corresponding board status. `STATE` if the board is not initialized
+or the selected role is unavailable.
+
+**Ctrl GPIO** (`udb_board_ctrl_gpio_config/write/read`): channels 0..3 map to
+bits 0..3 of the configured ctrl MCP23017 port; bits 4..7 remain inputs/latches
+low. MCP23017 init leaves all pins high-Z inputs, pull-ups off, latches low.
+The board shadows the low-nibble IODIR/OLAT:
+
+- `config(channel, dir)`: `OUT` clears the IODIR bit, `IN` sets it; **only
+  IODIR is written**, so the output latch is preserved across
+  output→input→output.
+- `write(channel, value)`: requires the channel to be configured as an output
+  (`STATE` otherwise); updates the OLAT bit and preserves the other channels.
+- `read(channel, &value)`: output channels read **OLAT**; input channels read
+  **GPIO** pin levels (external drive; pull-ups are off by default).
+
+Errors from the device propagate, and shadows are updated only after a
+successful transaction. Channel outside 0..3, invalid direction, or NULL
+arguments return `ARG`; an uninitialized board or unavailable ctrl role returns
+`STATE`. The board owns this expander port: direct MCP23017 writes behind its
+back can desync the shadows. Pull-up control is not exposed.
+
+The 17 board unit tests cover: full init and derived calibration/config;
+invalid config before bus traffic; first-required-error/ID propagation; required
+ctrl failure and re-init recovery; optional ext-low and optional ctrl policies;
+target/PD/ext-high/ext-low measurement values and address routing; INA228
+ADCRANGE=1 board configuration; negative-current rejection; current above max
+and exact-max boundaries; second/third-read failure with no partial sample;
+NACK/timeout/bus error mapping; invalid channel/range/uninitialized state; ctrl
+GPIO defaults/high-Z/write-requires-output; multi-channel latches and
+direction-change preservation; OLAT-vs-GPIO read register selection; port B;
+and ctrl error propagation with unchanged shadows.
+
+The layer deliberately does **not** implement: HAL vtable glue or wiring; power
+switch/enable, SOURCE, VTREF or discharge control (core/HAL concerns); range
+auto-selection (the caller passes LOW/HIGH); voltage/temperature/energy/charge
+in `udb_sample_t`; pull-up configuration; or per-role averaging/conversion
+overrides. It has no hardware-run validation.
+
 ### Fake I2C bus and test coverage
 
 `tests/fake_i2c.c` is a deterministic, allocation-free host fake with:
@@ -510,7 +616,7 @@ map to `_ERR_I2C`; init failures leave `initialized=false`.
   write/read attempt, or an arbitrary forced bus error (timeout/bus/non-status
   value normalisation).
 
-The 66 C cases cover: I²C 8/16/24/40-bit helper argument validation, byte
+The 83 C cases cover: I²C 8/16/24/40-bit helper argument validation, byte
 order, max payload, NACK/timeout/bus-error mapping; INA226 default/custom
 CONFIG encoding, calibration scaling and CAL-clamp/full-scale boundaries, ID
 verification (including revision 1 and wrong IDs), ID/write/read NACK paths,
@@ -524,18 +630,26 @@ charge scaling and boundary values, and read error paths; MCP23017 init
 sequence, address bounds, bad arguments, write NACK paths, latch preservation
 through direction changes, port A/B independence, pull-ups with external
 drive, mixed-direction GPIO reads, exact register sequences, preloading latches
-while inputs, and read/write error paths.
+while inputs, and read/write error paths; plus 17 udb_board cases covering
+all-device init and calibration, optional/required init policy and status
+propagation, target/PD/ext-high/ext-low measurement and address routing,
+negative/out-of-range current rejection, no-partial-sample read failures,
+range-ignoring target/PD, ext ADC range 1, ctrl GPIO high-Z defaults, latches,
+direction changes, OLAT-vs-GPIO reads, port A/B and GPIO error propagation.
 
 Run them:
 
 ```bash
-make -C firmware driver-test    # C suite: 66 cases, TAP output
-make -C firmware test           # driver-test + Python unittest (63 protocol + 66 driver cases + 2 sanity = 131)
+make -C firmware driver-test    # C suite: 83 cases, TAP output
+make -C firmware test           # driver-test + Python unittest (63 protocol + 83 driver/board cases + 2 sanity = 148)
 ```
 
 `tests/test_drivers.py` queries `udb_driver_tests --list` and runs each case via
 `--run <name>`; it fails with a clear message if the binary has not been built.
-There are no hardware-run claims for any of this.
+The board tests use the fake bus with five attached devices (two INA226, two
+INA228, one MCP23017) and the provisional baseline addresses only in the test
+configuration — never in `udb_board.c`. There are no hardware-run claims for
+any of this.
 
 ### I2C driver integration notes
 
@@ -564,26 +678,31 @@ Suggested integration steps (future milestone):
 1. Add an RP2040 I²C backend implementing `udb_i2c_bus_t` (e.g. Pico SDK
    `i2c_write_blocking`/`i2c_read_blocking` with the final pin map, timeout
    handling and bus recovery).
-2. Instantiate `udb_ina226_t` for the target (and input) monitors using the
-   frozen addresses/shunts; after `udb_ina226_init`, wait the conversion time
-   before the first sample.
-3. Instantiate two `udb_ina228_t` monitors for the external-supply high (10 mΩ,
-   max 5 A) and low (1 Ω, max 50 mA) ranges at ADCRANGE=0; after
-   `udb_ina228_init`, wait the conversion time before the first sample, and
-   switch/select between the two readings with the existing auto-range logic.
-4. Replace `pico_measure()`'s stub with those reads, mapping bus failures to
-   `E_HW` and keeping telemetry degradation (`null`) for unavailable channels.
-5. Replace the `ctrl` branch of `pico_gpio_config()` and the ctrl GPIO
-   read/write paths with `udb_mcp23017_*` calls; keep default inputs/high-Z and
-   preserve latches when changing direction.
-6. Add board-level integration tests/hardware bring-up; re-run the existing
-   host tests after every change.
+2. Build a `udb_board_config_t` from the frozen target/input INA226 and
+   ext-high/ext-low INA228 addresses, shunts, max currents and ADC ranges, plus
+   the MCP23017 ctrl address/port; call `udb_board_init()`. Start with
+   `optional_mask = 0`; mark a role optional only when that device is
+   intentionally absent. Allow the conversion time before the first sample.
+3. Replace `pico_measure()`'s stub with `udb_board_measure(board, channel,
+   range, &sample)` (target/PD/ext-high/ext-low routing and unsigned-sample
+   rules are already implemented). Map board errors to `E_HW` and keep
+   telemetry degradation (`null`) for unavailable channels. The core keeps its
+   existing SOURCE, hysteresis and safety logic; the board layer does not
+   switch power paths or choose the ext range.
+4. Replace the `ctrl` branch of `pico_gpio_config()` and the ctrl GPIO
+   read/write paths with `udb_board_ctrl_gpio_*` calls; keep default
+   inputs/high-Z and latch preservation. J14 `exp` GPIO remains direct RP2040
+   GPIO.
+5. Add board-level/hardware bring-up tests; re-run the existing host tests
+   after every change.
 
 Not covered by this milestone: INA226/INA228 Mask/Enable and Alert registers,
 soft reset, RSTACC accumulator clearing, conversion-ready polling, INA228
 temperature compensation, MCP23017 interrupts/INTCAP, BANK=1, 16-bit port
-helpers, bus recovery, and any physical-layer/timing validation. The drivers
-are host-tested against a fake bus only.
+helpers, bus recovery, per-role averaging/conversion overrides in the board
+config, pull-up control via the board GPIO API, and any physical-layer/timing
+validation. The drivers and board layer are host-tested against a fake bus
+only.
 
 ---
 
@@ -781,7 +900,7 @@ matches responses by id, collects events around each response, and exposes
 `advance()`, `control()`, and raw-line helpers for malformed-framing tests.
 Everything uses only the Python standard library.
 
-### Test coverage (63 protocol + 66 driver cases + 2 sanity = 131 unittest tests)
+### Test coverage (63 protocol + 83 driver/board cases + 2 sanity = 148 unittest tests)
 
 - `test_protocol.py` — `info` defaults/capabilities, id echo, unknown command,
   unknown fields ignored, error shape, missing args, malformed JSON corpus
@@ -804,17 +923,18 @@ Everything uses only the Python standard library.
   requested channel order, stop/restart scheduling, samples while target is
   on/off, auto-range telemetry + `power.state` ordering, measure-failure nulls,
   and telemetry pumped during blocking `measure.read` and `power.target.cycle`.
-- `driver_tests.c` — 66 C driver cases (run standalone by `make driver-test`
-  and individually via `test_drivers.py`); see
+- `driver_tests.c` — 83 C driver/board cases (run standalone by
+  `make driver-test` and individually via `test_drivers.py`); see
   [Fake I2C bus and test coverage](#fake-i2c-bus-and-test-coverage) for the
   case list: I²C helpers (8/16/24/40-bit), INA226 config/calibration/ID/signed
   scaling/power scaling/error paths, INA228 config/SHUNT_CAL/range and ID
   verification/20-bit alignment/signed and unsigned scaling/energy-charge-
-  temperature/error paths, and MCP23017 init/direction/pull-up/latch/port/
-  GPIO/register-sequence/error paths.
-- `test_drivers.py` — 66 per-case driver tests plus 2 driver-binary sanity
-  checks (binary built, cases discovered), so the Python report is
-  63 + 66 + 2 = 131 tests.
+  temperature/error paths, MCP23017 init/direction/pull-up/latch/port/
+  GPIO/register-sequence/error paths, and udb_board init/optional policy/
+  measure routing and current checks/ctrl GPIO semantics/error propagation.
+- `test_drivers.py` — 83 per-case driver/board tests plus 2 driver-binary
+  sanity checks (binary built, cases discovered), so the Python report is
+  63 + 83 + 2 = 148 tests.
 
 The JSONL tests use a fresh harness process per test so virtual time starts at
 0. Run a single module/test normally with `unittest`, e.g.:
@@ -832,7 +952,8 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
   placeholder; verify it against the frozen schematic before energising any
   output. The target voltage/current-limit hardware, high-side switches,
   eFuse/PTC, discharge path, the RP2040 I²C backend and the
-  INA226/INA228/MCP23017 drivers are not wired into the HAL yet.
+  INA226/INA228/MCP23017 drivers + udb_board composition layer are not wired
+  into the HAL yet.
 - **I2C drivers are host-tested against a fake bus only.** On RP2040,
   measurements still return `E_HW` (telemetry channels `null`) and `ctrl` GPIO
   still returns `E_HW`; no I²C pins/addresses are wired. INA226/INA228 init
@@ -846,7 +967,16 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
   SHUNT_TEMPCO or DIAG_ALRT/threshold handling, and it assumes continuous mode
   for valid accumulations. MCP23017 does not implement interrupts/INTCAP or
   BANK=1 and there are no 16-bit port helpers.
-- The driver sources are compiled into the Pico target to keep them
+- **The board layer is host-tested against a fake bus only.** `udb_board_init`
+  uses the drivers' default conversion/averaging settings (no per-role
+  overrides); measurement rejects negative current and current above the
+  configured maximum with `RANGE` because HAL sample fields are unsigned;
+  target/PD samples report `range=HIGH`; the board does not implement the HAL
+  vtable, power switches, SOURCE/VTREF, auto-range decisions, or voltage/
+  temperature/energy/charge in `udb_sample_t`, and its ctrl GPIO helpers only
+  cover the low nibble of one expander port without pull-up control. Its
+  direction/latch shadows assume the board owns that MCP23017 port.
+- The driver and board sources are compiled into the Pico target to keep them
   cross-compile clean, but are unreferenced from `hal_pico.c` and therefore
   garbage-collected from the linked image.
 - No `fault`/`fault.clear`, latched faults, eFuse/over-current handling,
