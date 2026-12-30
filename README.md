@@ -1,6 +1,6 @@
-# 全功能调试台（UDB-1）
+# Full-Featured Debug Console (UDB-1) / 全功能调试台
 
-**单板、全 USB-C、整板隔离的 USB 调试 / 自动化 / 目标供电与测量板。**
+**Full-Featured Debug Console (UDB-1)** — 单板、全 USB-C、整板隔离的 USB 调试 / 自动化 / 目标供电与测量板。
 
 > **状态：设计基线阶段。** 功能/UI 基线 [v0.9](out/UDB-1_升级基线_v0.9.pdf) 与机械接口 [v0.9.2](out/UDB-1_机械接口_v0.9.2.pdf) 已冻结；尚未完成关键器件终选、原理图、PCB 和 EVT。当前文件可直接用于结构建模与下一步原理图输入。
 
