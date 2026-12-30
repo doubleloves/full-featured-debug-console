@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Hardware development started (2026-12-31)
+
+- Created EasyEDA Pro project `hardware/UDB-1/UDB-1.eprj3` (eprj3, Git-friendly); 8 A4 schematic pages: POWER_INPUT, TARGET_POWER, EXT_POWER, USB_ISOLATION, USB_HUB_BRIDGE, SERIAL, TARGET_IO, UI.
+- S0 design spec: `.easyeda/s0-UDB-1.json`; `easyeda spec validate` 0 errors.
+- **UI page complete**: 13 parts (J16 1×8 TFT header, SW1–SW5, BZ1, Q21/D21, R146/R147, C160/C161), 33 nets; `sch check` 0 findings, bridge-check 0; `sch gate` PASS (non-strict). Strict gate has 12 expected cross-page single-pin DRC warnings (KEY_*, LCD_*, BUZZER_CTRL), to clear when other pages are wired.
+- UI design choices: 5 keys use MCP23017 internal pull-ups; no 10k external pull-ups; no SPI series resistors on this page (EVT/SI decision); 2.0″ TFT backlight BLK is treated as logic input (module must have onboard backlight driver).
+- Remaining pages and PCB are under development.
+
 ## v0.9.2 — 2026-12-31
 
 **机械接口：4×M3 孔位优先 + 5×香蕉 3+2 + 2.0″ TFT 螺柱加高。**

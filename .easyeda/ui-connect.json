@@ -1,0 +1,180 @@
+{
+  "connections": [
+    {
+      "pin": "J16:1",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "SW1:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "SW2:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "SW3:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "SW4:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "SW5:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "Q21:S",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C160:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C161:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "R147:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "J16:2",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "BZ1:+",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "D21:C",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C160:1",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C161:1",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "SW1:1",
+      "kind": "netport",
+      "net": "KEY_PWR"
+    },
+    {
+      "pin": "SW2:1",
+      "kind": "netport",
+      "net": "KEY_RST"
+    },
+    {
+      "pin": "SW3:1",
+      "kind": "netport",
+      "net": "KEY_BOOT"
+    },
+    {
+      "pin": "SW4:1",
+      "kind": "netport",
+      "net": "KEY_AUTO"
+    },
+    {
+      "pin": "SW5:1",
+      "kind": "netport",
+      "net": "KEY_MENU"
+    },
+    {
+      "pin": "J16:3",
+      "kind": "netport",
+      "net": "LCD_SCK"
+    },
+    {
+      "pin": "J16:4",
+      "kind": "netport",
+      "net": "LCD_MOSI"
+    },
+    {
+      "pin": "J16:5",
+      "kind": "netport",
+      "net": "LCD_RST"
+    },
+    {
+      "pin": "J16:6",
+      "kind": "netport",
+      "net": "LCD_DC"
+    },
+    {
+      "pin": "J16:7",
+      "kind": "netport",
+      "net": "LCD_CS"
+    },
+    {
+      "pin": "J16:8",
+      "kind": "netport",
+      "net": "LCD_BL"
+    },
+    {
+      "pin": "BZ1:1",
+      "kind": "netport",
+      "net": "BUZZER_LOW"
+    },
+    {
+      "pin": "Q21:D",
+      "kind": "netport",
+      "net": "BUZZER_LOW"
+    },
+    {
+      "pin": "Q21:G",
+      "kind": "netport",
+      "net": "BUZZER_GATE"
+    },
+    {
+      "pin": "R146:1",
+      "kind": "netport",
+      "net": "BUZZER_CTRL"
+    },
+    {
+      "pin": "R146:2",
+      "kind": "netport",
+      "net": "BUZZER_GATE"
+    },
+    {
+      "pin": "R147:1",
+      "kind": "netport",
+      "net": "BUZZER_GATE"
+    },
+    {
+      "pin": "D21:A",
+      "kind": "netport",
+      "net": "BUZZER_LOW"
+    }
+  ],
+  "rules": {
+    "avoidTitleBlock": true,
+    "avoidPinFanout": true,
+    "staggerLabels": true,
+    "offsetRange": [
+      18,
+      80
+    ],
+    "offsetStep": 6,
+    "minLabelGap": 12
+  }
+}

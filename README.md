@@ -50,6 +50,14 @@
 - **PWR_EN**：默认 TXU 推挽；预留 N-MOS 开漏 + 上拉焊盘。
 - **机械**：4×M3 孔位优先；5×香蕉 3+2；2.0″ TFT 4×M2.5 铜柱 H=10mm 默认、屏下器件 ≤8mm、5 键在屏外。
 
+## 硬件开发进展
+
+- **EasyEDA Pro 工程**：`hardware/UDB-1/UDB-1.eprj3`（`hardware/` 目录，git 友好的 eprj3 格式）。
+- **S0 方案书**：`.easyeda/s0-UDB-1.json`（`easyeda spec validate` 通过）；8 个 A4 原理图页已建立，按模块分页，开始逐页开发。
+- 页面：POWER_INPUT / TARGET_POWER / EXT_POWER / USB_ISOLATION / USB_HUB_BRIDGE / SERIAL / TARGET_IO / UI。
+- **已完成页面：UI 页**（13 个器件、33 网络；`sch check` 0 finding、bridge 0；严格 gate 仅剩 12 条跨页单端网络 DRC WARN，待后续页连接）。
+- 硬件说明见 [hardware/README.md](hardware/README.md)。当前原理图仍在开发中，未冻结；每次完成一页会运行 `sch gate --strict` 并更新 CHANGELOG。
+
 ## 仓库结构
 
 ```text

@@ -1,0 +1,278 @@
+{
+  "modules": [
+    {
+      "name": "POWER_INPUT",
+      "kind": "POWER",
+      "parts": [],
+      "page": "POWER_INPUT",
+      "zone": "left"
+    },
+    {
+      "name": "TARGET_POWER",
+      "kind": "POWER",
+      "parts": [],
+      "page": "TARGET_POWER",
+      "zone": "center"
+    },
+    {
+      "name": "EXT_POWER",
+      "kind": "POWER",
+      "parts": [],
+      "page": "EXT_POWER",
+      "zone": "right"
+    },
+    {
+      "name": "USB_ISOLATION",
+      "kind": "USB",
+      "parts": [],
+      "page": "USB_ISOLATION",
+      "zone": "left-top"
+    },
+    {
+      "name": "USB_HUB_BRIDGE",
+      "kind": "USB",
+      "parts": [],
+      "page": "USB_HUB_BRIDGE",
+      "zone": "center-top"
+    },
+    {
+      "name": "SERIAL",
+      "kind": "IO",
+      "parts": [],
+      "page": "SERIAL",
+      "zone": "right-top"
+    },
+    {
+      "name": "TARGET_IO",
+      "kind": "IO",
+      "parts": [],
+      "page": "TARGET_IO",
+      "zone": "bottom"
+    },
+    {
+      "name": "UI",
+      "kind": "IO",
+      "parts": [
+        "J16",
+        "SW1",
+        "SW2",
+        "SW3",
+        "SW4",
+        "SW5",
+        "BZ1",
+        "D21",
+        "Q21",
+        "R146",
+        "R147",
+        "C160",
+        "C161"
+      ],
+      "page": "UI",
+      "zone": "right-bottom"
+    }
+  ],
+  "flow": [
+    "POWER",
+    "USB",
+    "IO"
+  ],
+  "flowAxis": "auto",
+  "pages": [
+    {
+      "name": "POWER_INPUT",
+      "sheet": "A4",
+      "modules": [
+        "POWER_INPUT"
+      ]
+    },
+    {
+      "name": "TARGET_POWER",
+      "sheet": "A4",
+      "modules": [
+        "TARGET_POWER"
+      ]
+    },
+    {
+      "name": "EXT_POWER",
+      "sheet": "A4",
+      "modules": [
+        "EXT_POWER"
+      ]
+    },
+    {
+      "name": "USB_ISOLATION",
+      "sheet": "A4",
+      "modules": [
+        "USB_ISOLATION"
+      ]
+    },
+    {
+      "name": "USB_HUB_BRIDGE",
+      "sheet": "A4",
+      "modules": [
+        "USB_HUB_BRIDGE"
+      ]
+    },
+    {
+      "name": "SERIAL",
+      "sheet": "A4",
+      "modules": [
+        "SERIAL"
+      ]
+    },
+    {
+      "name": "TARGET_IO",
+      "sheet": "A4",
+      "modules": [
+        "TARGET_IO"
+      ]
+    },
+    {
+      "name": "UI",
+      "sheet": "A4",
+      "modules": [
+        "UI"
+      ]
+    }
+  ],
+  "stackup": {
+    "layers": 6,
+    "groundStrategy": "split",
+    "innerLayers": [
+      "GND_HOST",
+      "PWR",
+      "SIG",
+      "GND_TARGET"
+    ]
+  },
+  "assembly": {
+    "profile": "hand-solder",
+    "side": "top"
+  },
+  "board": {
+    "outline": "compact"
+  },
+  "interfaces": [
+    {
+      "name": "USB_C_DATA_PD",
+      "ref": "J1",
+      "edge": "left",
+      "facing": "user-facing"
+    },
+    {
+      "name": "USB_C_PD_POWER",
+      "ref": "J2",
+      "edge": "left",
+      "facing": "user-facing"
+    },
+    {
+      "name": "USB_C_ISOLATED_0",
+      "ref": "J3",
+      "edge": "top",
+      "facing": "user-facing"
+    },
+    {
+      "name": "USB_C_ISOLATED_1",
+      "ref": "J4",
+      "edge": "top",
+      "facing": "user-facing"
+    },
+    {
+      "name": "JTAG",
+      "ref": "J5",
+      "edge": "top",
+      "facing": "user-facing"
+    },
+    {
+      "name": "SWD_10",
+      "ref": "J6",
+      "edge": "top",
+      "facing": "user-facing"
+    },
+    {
+      "name": "SWD_4",
+      "ref": "J7",
+      "edge": "top",
+      "facing": "user-facing"
+    },
+    {
+      "name": "TTL_UART0",
+      "ref": "J8",
+      "edge": "bottom",
+      "facing": "user-facing"
+    },
+    {
+      "name": "TTL_UART1",
+      "ref": "J9",
+      "edge": "bottom",
+      "facing": "user-facing"
+    },
+    {
+      "name": "RS232",
+      "ref": "J10",
+      "edge": "right",
+      "facing": "user-facing"
+    },
+    {
+      "name": "RS485_RS422",
+      "ref": "J11",
+      "edge": "right",
+      "facing": "user-facing"
+    },
+    {
+      "name": "TARGET_CONTROL",
+      "ref": "J12",
+      "edge": "bottom",
+      "facing": "user-facing"
+    },
+    {
+      "name": "TARGET_POWER",
+      "ref": "J13",
+      "edge": "bottom",
+      "facing": "user-facing"
+    },
+    {
+      "name": "EXPANSION",
+      "ref": "J14",
+      "edge": "bottom",
+      "facing": "user-facing"
+    },
+    {
+      "name": "TRIG",
+      "ref": "J15",
+      "edge": "top",
+      "facing": "user-facing"
+    },
+    {
+      "name": "EXT_BANANA_IN_P",
+      "ref": "BT1",
+      "edge": "right",
+      "facing": "user-facing"
+    },
+    {
+      "name": "EXT_BANANA_IN_N",
+      "ref": "BT2",
+      "edge": "right",
+      "facing": "user-facing"
+    },
+    {
+      "name": "EXT_BANANA_OUT_P",
+      "ref": "BT3",
+      "edge": "right",
+      "facing": "user-facing"
+    },
+    {
+      "name": "EXT_BANANA_OUT_N",
+      "ref": "BT4",
+      "edge": "right",
+      "facing": "user-facing"
+    },
+    {
+      "name": "EXT_BANANA_GND",
+      "ref": "BT5",
+      "edge": "right",
+      "facing": "user-facing"
+    }
+  ],
+  "costTier": "standard"
+}
