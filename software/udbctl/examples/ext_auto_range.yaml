@@ -3,9 +3,10 @@
 # On the built-in simulator (fresh source=ext):
 #   udbctl --sim-fresh --sim-source ext sequence run examples/ext_auto_range.yaml
 #
-# The default simulated ext load is 85 mA (> 30 mA), so the auto range stays
-# in the high range; use `udbctl sim set --ext-load-ma 15` (after switching
-# SOURCE to ext) to watch the 100 ms high->low transition instead.
+# The default simulated ext load is 100 mA (> 30 mA), so the auto range stays
+# in the high range. Use `udbctl sim set --ext-load-ma 15` (with SOURCE=ext) to
+# watch the firmware-style transition: the first sample is taken on HIGH and
+# the range switches to LOW for the following samples.
 name: ext_auto_range
 description: Auto-range telemetry and measurement on the external supply path
 on_error: safe_off

@@ -1,55 +1,64 @@
 # udbctl — UDB-CTL host CLI, simulator, and YAML recipes
 
-First host-software milestone for the **Full-Featured Debug Console (UDB-1)**. It
-implements the documented UDB-CTL JSONL core protocol, a deterministic device
-simulator, a host CLI/library that speaks real JSONL over stdin/stdout (or a
-serial CDC port), CSV capture, and a host-side YAML recipe runner.
+Host software for the **Full-Featured Debug Console (UDB-1)**: a Python package,
+CLI, JSONL client, deterministic device simulator, CSV capture, and a host-side
+YAML recipe runner.
 
-> Status: host software / simulation only. It has **not** been validated against
-> UDB-1 hardware or firmware (neither exists yet as a working device). See
-> [Simulated vs real](#simulated-vs-real) and [Known limits](#known-limits-and-not-implemented).
+> **Protocol ownership:** the committed firmware core in
+> [`firmware/src/udb_core.c`](../../firmware/src/udb_core.c) and its
+> [`firmware/README.md`](../../firmware/README.md) are canonical for the shared
+> UDB-CTL subset. This host software has been reconciled with it (see
+> [Firmware interoperability](#firmware-interoperability)); simulator-only
+> features are additive and documented separately.
 
-Protocol sources: [report_v0.5.html](../../docs/report_v0.5.html) §6.2–6.6
-(frames, core commands, events, CLI, YAML) plus the later decisions in
-[report_v0.6.html](../../docs/report_v0.6.html) (`input` channel / `pd` alias),
-[report_v0.7.html](../../docs/report_v0.7.html) (isolated input telemetry,
-auto-range start-high), [report_v0.8.html](../../docs/report_v0.8.html)
-(external supply 0–30 V / 5 A, target 2 A continuous / 3 A limit) and
-[report_v0.9.html](../../docs/report_v0.9.html) §6.1 (`ilim_ma` 500–3000 mA,
-high range 0–5 A). No files outside `software/` are modified by this milestone.
+Status: host software + simulated device; **not validated against UDB-1
+hardware** (no working device exists yet). The serial backend is implemented
+but untested on hardware. See [Simulated vs real](#simulated-vs-real) and
+[Known limits](#known-limits-and-not-implemented).
+
+Protocol background: [report_v0.5.html](../../docs/report_v0.5.html) §6.2–6.6
+(frames, core commands, events, CLI, YAML), plus the later decisions in v0.6
+(input source / `pd` alias), v0.7 (isolated input telemetry), v0.8 (external
+supply 0–30 V / 5 A, target 2 A continuous / 3 A limit), and v0.9
+(`ilim_ma` 500–3000 mA; high range 0–5 A). Where those documents and the
+firmware disagree, the firmware core wins.
 
 ## Contents
 
 ```text
 software/udbctl/
 ├── README.md                  this file
-├── pyproject.toml             packaging + `udbctl` console script + package data
+├── pyproject.toml             packaging, `udbctl` console script, package data
 ├── udbctl/
-│   ├── protocol.py            JSONL envelopes, request validation, limits helpers
-│   ├── simulator.py           UDB-CTL core simulator (state, ranges, faults, events)
+│   ├── protocol.py            UDB-CTL JSONL framing/validation, limits, helpers
+│   ├── simulator.py           firmware-canonical simulator + simulator-only extras
 │   ├── server.py              JSONL stdin/stdout server loop (telemetry while idle)
-│   ├── transport.py           subprocess-pipe and serial transports
+│   ├── transport.py           subprocess-pipe and pyserial transports
 │   ├── client.py              UdbClient: requests, event buffering, error mapping
 │   ├── operations.py          measure / telemetry high-level operations
-│   ├── reporting.py           duration/channel parsing, CSV writers
-│   ├── render.py              human-readable renderers
+│   ├── reporting.py           duration/channel parsing, measure flattening, CSVs
+│   ├── render.py              human-readable renderers for firmware & sim shapes
 │   ├── macro.py               YAML recipe loading/validation/execution
 │   ├── cli.py                 argparse CLI (the `udbctl` command)
 │   ├── recipes/demo.yaml      built-in simulator demo recipe
 │   └── __main__.py            `python -m udbctl`
 ├── examples/
-│   ├── boot_current.yaml      real-device-compatible 3.3 V recipe
+│   ├── boot_current.yaml      real-device/firmware-compatible 3.3 V recipe
 │   └── ext_auto_range.yaml    external-supply auto-range recipe (SOURCE=EXT)
-└── tests/                     unittest suite (protocol, simulator, server, client,
-                               macro, CLI, reporting) — no pytest required
+└── tests/
+    ├── test_protocol.py, test_simulator.py, test_server.py,
+    ├── test_client.py, test_macro.py, test_cli.py, test_reporting.py
+    └── test_firmware_interop.py   optional firmware host-harness interop tests
 ```
 
 ## Requirements and running
 
 - Python **3.9+** (developed/tested on Python 3.13, macOS).
-- **PyYAML** for YAML recipes (installed in the current environment).
-- **pyserial** only for `--device serial` (optional; installed here).
-- Everything else is the Python standard library. Tests use `unittest`.
+- **PyYAML** for YAML recipes.
+- **pyserial** only for `--device serial`.
+- `unittest` (standard library) for tests — no pytest.
+- For the firmware interop tests: a C11 host compiler and the committed
+  firmware harness built with `make -C firmware host` (details below).
 
 Run from this directory without installing:
 
@@ -59,8 +68,8 @@ python3 -m udbctl --help
 python3 -m udbctl demo
 ```
 
-Optional editable install (provides the `udbctl` console script and includes
-the demo recipe):
+Optional editable install (provides the `udbctl` console script and packages the
+demo recipe):
 
 ```bash
 python3 -m pip install -e .
@@ -69,415 +78,517 @@ udbctl --version
 
 ## Quick start (built-in simulator)
 
-The simulator is the default backend (`--device sim`). Every CLI invocation
-speaks real UDB-CTL JSONL to a child `python -m udbctl serve` process over
-pipes, so the protocol path is exercised even without hardware.
+`--device sim` is the default. Each CLI invocation spawns
+`python -m udbctl serve` and speaks real UDB-CTL JSONL over pipes, so the
+protocol path is exercised even without hardware.
+
+SOURCE is the simulated mechanical switch and defaults to **OFF** (firmware /
+v0.5 default), so select INT before enabling the target. Simulator state
+persists between CLI invocations.
 
 ```bash
 cd software/udbctl
 
-# Scripted tour of target, GPIO, measurement, telemetry and ext auto-range.
-# Uses a fresh private simulator; does not read or write your saved sim state.
+# Scripted tour (target, GPIO, measure, telemetry, SOURCE=EXT auto-range).
+# Uses a fresh private simulator state; it does not touch your saved state.
 python3 -m udbctl demo
 
-# SOURCE is a mechanical switch and defaults to OFF (per v0.5), so select INT
-# before enabling the target. SOURCE and all other sim state are saved between
-# CLI invocations by default.
-python3 -m udbctl sim set --source int
+python3 -m udbctl sim set --source int     # SOURCE=INT; persisted
 python3 -m udbctl target set --mv 3300 --ilim-ma 2000
 python3 -m udbctl target on
 python3 -m udbctl measure --channel target --duration 2s --interval-ms 50 --csv boot_current.csv
-python3 -m udbctl telemetry --channels target,ext,input --interval-ms 100 --duration 10s --csv telemetry.csv
+python3 -m udbctl telemetry --channels target,ext,pd --interval-ms 100 --duration 10s --csv telemetry.csv
 python3 -m udbctl target off
 
-# Back to the documented factory defaults (SOURCE=OFF, target 3300 mV/2000 mA,
-# loads 120/85 mA, ...).
+# Back to factory defaults (SOURCE=OFF, loads 120/100 mA, ext 5000 mV, ...).
 python3 -m udbctl sim reset
 ```
 
-`--sim-source {off,int,ext}` applies the simulated mechanical switch before a
-single command (and persists it): e.g. `python3 -m udbctl --sim-source int
-target on`. `--sim-fresh` ignores previously saved simulator state for that
-invocation. A completely ephemeral run is possible with
-`UDBCTL_SIM_STATE= python3 -m udbctl ...` (empty value).
+`--sim-source {off,int,ext}` applies the simulated switch before a single
+command (and persists it): e.g. `python3 -m udbctl --sim-source int target on`.
+`--sim-fresh` ignores saved simulator state for that invocation. For a fully
+ephemeral run, set `UDBCTL_SIM_STATE=` (empty) in the environment. `demo` always
+uses a private temporary state.
 
-> `demo` always uses a private temporary simulator state, so it never disturbs
-> the saved state used by other commands.
+## Firmware interoperability
+
+The committed firmware milestone builds two things relevant here:
+
+- `firmware/src/udb_core.c` — the canonical UDB-CTL core; and
+- `firmware/build-host/udb_host` — a host JSONL harness linking the **same**
+  core to a deterministic mock HAL (virtual clock, simulated loads). It also
+  accepts test-only `@source`, `@load`, `@extmv`, `@pdmv`, `@pin`, `@vtref`,
+  `@fail` and `@advance` control lines.
+
+Build and test the firmware side from the repository root:
+
+```bash
+make -C firmware host     # builds firmware/build-host/udb_host
+make -C firmware test     # builds the harness and runs the firmware unittest suite
+```
+
+`udbctl` can talk to that harness through the same client, operations, renderers
+and CSV code as serial hardware, using the external-process backend:
+
+```bash
+cd software/udbctl
+python3 -m udbctl --device process --process-cmd ../../firmware/build-host/udb_host info
+python3 -m udbctl --device process --process-cmd ../../firmware/build-host/udb_host gpio read
+python3 -m udbctl --device process --process-cmd ../../firmware/build-host/udb_host measure --channel pd --duration 10ms --interval-ms 10
+```
+
+The harness's virtual clock only advances on `@advance`, control lines, or
+blocking commands (`measure.read`, cycles); the process backend sends none of
+its own, so a plain CLI `target on` against a fresh harness reports `E_STATE`
+(SOURCE defaults OFF) and a plain CLI `telemetry` window captures no samples.
+For SOURCE/load setup and deterministic events use the firmware tests or the
+client-level interop tests (which send `@` controls through
+`UdbClient.send_raw_line`). `--device process` is therefore mainly a
+testing/bring-up backend; the CLI does not inject vendor-specific control lines
+in normal operation.
+
+**Integration tests** live in
+[`tests/test_firmware_interop.py`](tests/test_firmware_interop.py). They drive
+the harness through `UdbClient` + `SubprocessTransport` and through the CLI's
+process backend, covering `info`, target set/on/off/cycle, `measure.read`
+sampling/shape, PD, ext auto-range, telemetry events, GPIO shapes, unknown-arg
+ignoring, raw mode and a full `boot_current.yaml` recipe. If the harness is not
+built, each test skips with:
+
+```text
+firmware host harness not built at ...; run `make -C firmware host` (or `make -C firmware test`) and retry
+```
+
+Override the harness path with `UDB_HOST_BIN=/path/to/udb_host`.
+
+**Canonical differences from the earlier host-only simulator** now reconciled:
+
+| Item | Now (firmware-canonical) |
+|---|---|
+| `measure.read` count | `ceil(duration_ms / interval_ms)` samples (`40/10 → 4`, `100/50 → 2`); default interval 100 ms |
+| `measure.read` result | nested `avg`/`min`/`max`/`last` `{mv,ma,mw}`, `start_ms`/`end_ms`; ext adds `range`, `range_mode`, `range_switches` |
+| `power.*.cycle` defaults | target `off_ms=100`, `settle_ms=0`; ext `off_ms=100` |
+| Malformed/unidentifiable requests | error response with **`id: 0`** |
+| Unknown request args | **ignored** (top-level unknown fields too); `args: null` is an error |
+| Telemetry | wire channels `target`/`ext`/`pd`; `telemetry.sample.data` keys `{target,ext,pd}` with `null` for unsubscribed/failed channels; no `input` key; schedule skips missed slots |
+| `telemetry.stop` | `{active:false}`; inactive `info.telemetry` is `{active:false,interval_ms:0,channels:[]}` |
+| `gpio.read` without port | `{ports:{ctrl:[...],exp:[...]}}` |
+| GPIO direction change | in→out drives latch low; out→in clears latch |
+| Auto range | adapts only while ext is ON; after a sample; high→low when sample **< 20 mA**, low→high when **> 30 mA**; no dwell timer; LOW/HIGH readings clamp at 50/5000 mA; starts HIGH |
+| Protocol tag / versions | `protocol: "UDB-CTL/1"`; firmware `fw: "0.1.0"`, `hw: "UDB-1"`; simulator advertises `fw: "0.1.0-sim"`, `hw: "UDB-1-sim"`, `simulated: true` |
+| Channel naming | wire canonical is `pd`; host CLI also accepts `input` and maps it to `pd` before sending (the simulator accepts both; firmware only knows `pd`) |
+
+Host-only extras are preserved where additive: simulator fault latches /
+`fault.clear`, external VTREF injection, `info.input` (input-source model),
+`info.vtref_mv`, `simulated`, and `sim.set`. A serial client must not require
+these fields/commands; e.g. firmware has no `fault.clear` (returns `E_UNKNOWN`)
+and no `sim.*` commands.
 
 ## Simulated vs real
 
-**What is real host software**
+**Real host software**
 
-- JSONL framing/validation, request/response correlation, event buffering,
-  sequential-request client, error-envelope mapping.
-- The CLI, CSV writers and YAML recipe loader/runner.
-- The simulator's protocol/state machine: SOURCE gating, setpoint limits,
-  range mode/hysteresis, telemetry scheduling, GPIO direction/readback, fault
-  latches, VTREF interlock, and state persistence.
-- A serial transport using pyserial (JSONL over a USB CDC port) — implemented
-  but **not tested against hardware**.
+- JSONL framing/validation (firmware rules: id 0 for uncorrelatable requests,
+  ignored unknown args, 1024-byte line limit, blank lines ignored), response/id
+  matching, event buffering at any point in the stream, sequential requests.
+- CLI, CSV writers, measure flattening, YAML recipe loader/runner.
+- Simulator state machine aligned with `udb_core.c` for the shared subset:
+  SOURCE gating, limits, cycles/timings, range mode/hysteresis/clamps, sampling
+  and aggregation, telemetry schedule/shape, GPIO direction/readback, VTREF
+  guard. Simulator-only fault injection and persistence are additive.
+- Serial transport using pyserial (`--device serial`) — implemented, **not
+  tested against hardware**. `--device process` exercises the same
+  client/operations/render path against the firmware harness.
 
 **What the simulator fakes**
 
-- All voltages/currents/power are computed from constant, configurable
-  "simulated load" numbers plus the selected output state. There is no analog
-  model, noise, inrush, thermal behavior, or time-varying load. Reads are exact.
-- Target load defaults to 120 mA; external load defaults to 85 mA with a
-  12 000 mV supply. Input defaults to `data_hv`, 15 000 mV, 600 mA.
-- External VTREF, input source validity and GPIO external input levels are
-  simple configuration values (changed through the simulator-only `sim.set`
-  command or `udbctl sim set`).
-- The simulator's SOURCE switch is software-controlled (`--sim-source`,
-  `sim set --source ...`, `sim_set` recipe step). Real firmware cannot change
-  the mechanical switch; it only reads it.
-- Timing uses real sleeps for the CLI/server. Unit tests inject a fake clock.
-  Auto-range delay and rates are simulated, not measured. Telemetry is
-  best-effort; samples are generated at the interval from a monotonic clock.
-- `sim.set` and the `simulated: true` info flag do not exist on real firmware;
-  `sim.set` there will return `E_UNKNOWN`.
+- Voltages/currents/power are computed from constant simulated loads and the
+  output state; no analog model, noise, inrush, thermal behavior, or
+  time-varying load. Host defaults mirror the firmware mock HAL: target load
+  120 mA; ext 100 mA at 5000 mV; PD 15000 mV / 500 mA. Readings are exact,
+  with ext LOW/HIGH clamping at 50/5000 mA.
+- SOURCE, external VTREF, input-source/level model, GPIO input levels and HAL
+  failures are simulator configuration (`sim.set`, CLI options for `serve`).
+  Real firmware reads SOURCE/VTREF from pins and has no software SOURCE change.
+- Auto-range and telemetry use real sleeps in the CLI/server; unit tests inject
+  a fake clock. Like the firmware mock, the host simulator reports scheduled
+  `measure` spans (`end_ms = start_ms + duration_ms`) and the requested cycle
+  `off_ms`/`settle_ms`; real firmware hardware may report slightly larger
+  actuals because of tick/sleep granularity.
+- `sim.set`, fault latches/`fault.clear`, overcurrent trips on simulated loads,
+  and state files do not exist in firmware.
 
 **Not yet verified**
 
-- No real device/firmware exists in this milestone; serial framing against real
-  CDC behavior (DTR, enumeration, timeouts) is unverified.
-- Exact result schemas for commands whose shapes were not fully specified in the
-  docs are our choices (see [Interoperability notes](#interoperability-notes));
-  firmware and host should be aligned before hardware bring-up.
+- No real hardware/firmware device run; serial framing against real USB CDC
+  (DTR, enumeration, timeouts) is unverified.
+- The firmware host harness is deterministic but its virtual clock does not
+  advance during host-side telemetry polling, so CLI-level telemetry capture
+  against the harness yields no samples unless controls are injected.
+- Real firmware `measure()`/GPIO `ctrl` are placeholders returning `E_HW` in
+  this milestone; the host CLI surfaces such errors normally.
 
-## JSONL protocol implemented
+## JSONL protocol
 
-One UTF-8 JSON object per line, LF terminated. Requests/responses are matched by
-`id` (integer `1..4294967295`); events are asynchronous and have no `id`.
-At most one request is outstanding and commands execute in order.
+One UTF-8 JSON object per line, LF terminated (trailing CR tolerated). Requests
+and responses match by `id` (integer `1..4294967295`); events are asynchronous
+and carry no `id`. One request is outstanding at a time, executed in order.
+Events may appear before, between, or after responses (firmware blocking
+commands emit telemetry/SOURCE events before their response); clients must match
+by `id` and tolerate events at any point. `UdbClient` buffers events while
+waiting for a response.
 
 ```text
-→ {"id":1,"cmd":"info"}
-← {"id":1,"ok":true,"result":{...}}
-→ {"id":2,"cmd":"power.target.set","args":{"mv":3300,"ilim_ma":2000}}
-← {"id":2,"ok":true,"result":{"mv":3300,"ilim_ma":2000,"on":false}}
-← {"event":"power.state","ts_ms":123456,"data":{"source":"int","target_on":false,...}}
-← {"event":"telemetry.sample","ts_ms":123506,"data":{"target":{...},"ext":null,...}}
-→ {"id":3,"cmd":"power.target.on"}
-← {"id":3,"ok":false,"error":{"code":"E_STATE","message":"..."}}
+→ {"id":1,"cmd":"measure.read","args":{"channel":"ext","duration_ms":40,"interval_ms":10}}
+← {"id":1,"ok":true,"result":{"channel":"ext","samples":4,"start_ms":0,"end_ms":40,"duration_ms":40,"interval_ms":10,"avg":{"mv":5000,"ma":10,"mw":50},"min":{"mv":5000,"ma":10,"mw":50},"max":{"mv":5000,"ma":10,"mw":50},"last":{"mv":5000,"ma":10,"mw":50},"range":"low","range_mode":"auto","range_switches":1}}
+← {"event":"power.state","ts_ms":0,"data":{"source":"ext","target_on":false,"target_mv":3300,"target_ilim_ma":2000,"ext_on":true,"ext_range_mode":"auto","ext_range":"low"}}
 ```
 
-- Success responses contain `result` and no `error`; failures contain
-  `error: {code,message}` and no `result`.
-- Error codes: `E_ARG`, `E_RANGE`, `E_STATE`, `E_BUSY`, `E_HW`, `E_TIMEOUT`,
-  `E_SAFETY`, `E_UNKNOWN` (plus host-side `E_IO`/`E_HOST` used by the CLI).
-- Unknown request-envelope fields and unknown response/event fields are ignored
-  for forward compatibility. Unknown **argument** keys are rejected with `E_ARG`
-  by this simulator (strict, to catch typos).
-- Malformed requests: invalid JSON, non-object JSON, or missing/invalid `id`
-  produce `{"id":null,"ok":false,"error":{"code":"E_ARG",...}}`; the server keeps
-  running. A valid `id` with a bad `cmd`/`args` is echoed.
-- Unknown commands return `E_UNKNOWN` with the request id.
-- Events and responses may arrive in bursts (e.g. telemetry queued while a long
-  measure was running). Hosts must tolerate missing/extra samples and ignore
-  unknown events/fields. `UdbClient` buffers events while requests are in flight.
+- Success responses have `result` and no `error`; failures have
+  `error:{code,message}` and no `result`. Error codes: `E_ARG`, `E_RANGE`,
+  `E_STATE`, `E_BUSY`, `E_HW`, `E_TIMEOUT`, `E_SAFETY`, `E_UNKNOWN`
+  (`E_BUSY`/`E_TIMEOUT` reserved; host-side `E_IO`/`E_HOST` are CLI/client
+  codes). Error messages are free-form; rely on codes.
+- **Malformed requests:** invalid JSON, non-object root, missing/invalid `id`
+  → `{"id":0,"ok":false,"error":{"code":"E_ARG",...}}`. Once a valid id is
+  known, missing/invalid `cmd` or non-object `args` echo that id. The server
+  stays alive. Blank/whitespace-only lines are ignored.
+- **Unknown fields/args:** unknown top-level request fields and unknown
+  argument keys are ignored (forward compatibility, matching firmware).
+  `args: null` / non-object args are `E_ARG`; absent `args` means `{}`.
+  `cmd` must be a non-empty string (`"   "` dispatches and yields `E_UNKNOWN`).
+- **Line limit:** requests longer than **1024 bytes** (excluding trailing
+  CR/LF) are rejected with `id:0`, `E_ARG` "line too long", before parsing.
+  The host server enforces this. The firmware JSON parser has additional fixed
+  resource limits (48 value nodes, 384 decoded string bytes, depth 8, int64,
+  no `\u0000`); the host parser is more permissive, so keep requests modest.
+  The host rejects NaN/Infinity as invalid JSON.
+- Unknown commands → `E_UNKNOWN` with the echoed id.
 
-### Core commands
+### Commands (shared subset)
 
-Limits follow v0.9: target `ilim_ma` **500–3000 mA**; external supply range
-**0–30 V / 5 A**. Units: mV, mA, mW, ms, Hz. Integers only.
+Units: mV, mA, mW, ms. Integers only. Limits from firmware/v0.9.
 
 | Command | Args | Behaviour / result |
 |---|---|---|
-| `info` | — | `fw`, `hw`, `serial`, `protocol`, `simulated`, `source`, `target{mv,ilim_ma,on,fault}`, `ext{on,range,range_mode,fault}`, `input{active,mv,ma,mw,valid}`, `vtref_mv`, `telemetry{active,channels,interval_ms}`, `capabilities[]`. |
-| `power.target.set` | `{mv:1800|3300|5000, ilim_ma?:500..3000}` | Only while target output is **OFF**, else `E_STATE`. `ilim_ma` defaults to **2000** when omitted. Returns `{mv,ilim_ma,on:false}`. |
-| `power.target.on` | — | Requires `SOURCE=INT`, no latched target fault, no external VTREF, and simulated load ≤ `ilim_ma`; else `E_STATE`/`E_SAFETY`. Idempotent if already on. Returns `{mv,ilim_ma,on:true}`. |
-| `power.target.off` | — | Always allowed; immediate off; idempotent. Returns `{mv,ilim_ma,on:false}`. |
-| `power.target.cycle` | `{off_ms?:50..5000, settle_ms?:0..2000}` | Requires `SOURCE=INT` and passes the same preconditions as `on`. Turns off (if on), waits `off_ms` (default **200**), turns on, waits `settle_ms` (default **0**). Allowed when already off (off is a no-op, then wait+on). Returns `{mv,ilim_ma,on:true,off_ms,settle_ms}`. |
-| `power.ext.on` | — | Requires `SOURCE=EXT`, no latched ext fault, and simulated ext load ≤ 5000 mA; else `E_STATE`/`E_SAFETY`. Idempotent. In auto mode always starts in **high** range. Returns `{on:true,range,range_mode}`. |
-| `power.ext.off` | — | Always allowed; idempotent. Returns `{on:false,range,range_mode}`. |
-| `power.ext.cycle` | `{off_ms?:50..5000}` | Requires `SOURCE=EXT` and the same preconditions as `on`. Off, wait `off_ms` (default **200**), on. Allowed when already off. Returns `{on:true,range,range_mode,off_ms}`. |
-| `power.ext.range.set` | `{mode:"auto"|"high"}` | `high` forces the 0–5 A range. `auto` enables 30/20 mA hysteresis and **restarts in high** (also when already in auto/low). Returns `{mode,range}`. |
-| `measure.read` | `{channel:"target"|"ext"|"input"|"pd", duration_ms:10..60000, interval_ms?:10..1000}` | Blocking sampling; default interval **100 ms**. Samples at `t=0, interval, 2*interval, ... ≤ duration`, then waits the remainder. Returns aggregate statistics (below). |
-| `gpio.config` | `{port:"ctrl"|"exp", channel:0..3, dir:"in"|"out"}` | Default all inputs. Returns the same fields. |
-| `gpio.write` | `{port, channel:0..3, value:0|1}` | Only when the pin is `out`, else `E_STATE`. Returns `{port,channel,value}`. |
-| `gpio.read` | `{port?:"ctrl"|"exp"}` | With `port`: `{port,values:[0..3]}`; without: `{ctrl:[...],exp:[...]}`. `out` pins read their latch; `in` pins read simulated external levels. |
-| `telemetry.start` | `{channels:["target"|"ext"|"input"|"pd"], interval_ms:50..1000}` | Required non-empty channel list and interval. `pd` is normalized to `input`; duplicates are removed. Starting while active **replaces** the running session. Returns `{active:true,channels,interval_ms}`. |
-| `telemetry.stop` | — | Stops and clears the session; idempotent. Returns `{active:false,channels:[],interval_ms:null}`. |
-| `fault.clear` | — | Clears latched faults only if the fault condition is gone; otherwise `E_STATE`. Returns `{cleared:bool,faults:[]}` (`cleared:false` when nothing was latched). |
-| `sim.set` | see below | **Simulator-only extension**, not part of UDB-CTL. Real firmware should return `E_UNKNOWN`. |
+| `info` | — (unknown args ignored) | `fw`, `protocol`, `hw`, `serial`, `source`, `target{mv,ilim_ma,on}`, `ext{on,range_mode,range}`, `telemetry{active,interval_ms,channels}`, `capabilities[]`. Simulator adds `simulated`, `input`, `vtref_mv` and latches `target.fault`/`ext.fault` only when set. |
+| `power.target.set` | `{mv:1800|3300|5000, ilim_ma?:500..3000}` | Only while target is OFF (`E_STATE` otherwise). `ilim_ma` default **2000** when omitted. Returns `{mv,ilim_ma,on:false}`. Emits `power.state` if the setting changed. |
+| `power.target.on` | — | Requires `SOURCE=INT` (`E_STATE`), no external VTREF (`E_SAFETY`), and (simulator) no latched fault/overcurrent. Idempotent if already on. Returns `{mv,ilim_ma,on:true}`. |
+| `power.target.off` | — | Always allowed, idempotent. Returns `{mv,ilim_ma,on:false}`. |
+| `power.target.cycle` | `{off_ms?:50..5000, settle_ms?:0..2000}` | Defaults **100** / **0**. Requires `SOURCE=INT`, no VTREF (checked before switching off and again before turning on); simulator also checks faults/overcurrent. Off → wait → on at current setpoint → settle. Returns `{mv,ilim_ma,on:true,off_ms,settle_ms}` (firmware hardware reports measured actuals; the host simulator, like the firmware mock, reports the requested values). Emits off/on only for actual transitions. |
+| `power.ext.on` / `off` | — | `on` requires `SOURCE=EXT` and (simulator) no fault/overcurrent; idempotent; auto mode always starts HIGH. `off` always allowed. Result `{on,range,range_mode}`. |
+| `power.ext.cycle` | `{off_ms?:50..5000}` | Default **100**; requires `SOURCE=EXT`; off → wait → on (auto resets HIGH). Returns `{on:true,range,range_mode,off_ms}` (firmware hardware: measured actual; host simulator: requested value). |
+| `power.ext.range.set` | `{mode:"auto"|"high"}` | Both modes start/remain HIGH; LOW never forceable. Emits `power.state` if mode/range changed. Returns `{mode,range:"high"}`. |
+| `measure.read` | `{channel:"target"|"ext"|"pd", duration_ms:10..60000, interval_ms?:10..1000}` | Blocking sampling; default interval **100**. See sampling rule/shape below. |
+| `gpio.config` | `{port:"ctrl"|"exp", channel:0..3, dir:"in"|"out"}` | Default input. in→out drives latch low before enabling; out→in clears latch. Returns `{port,channel,dir}`. |
+| `gpio.write` | `{port, channel:0..3, value:0|1}` | Requires configured output (`E_STATE`). Returns `{port,channel,value}`. |
+| `gpio.read` | `{port?}` | With port: `{port,values:[4]}`; without: `{ports:{ctrl:[4],exp:[4]}}`. Outputs read back latch; inputs read pin. |
+| `telemetry.start` | `{channels:["target"|"ext"|"pd",...], interval_ms:50..1000}` | Non-empty array, max 3, duplicates rejected (`E_ARG`); interval required. Restart replaces config/schedule; invalid restart leaves old subscription intact. Returns `{active:true,channels:[...],interval_ms}` echoing requested order. |
+| `telemetry.stop` | — | Idempotent; clears subscription. Returns `{active:false}`. |
+| `sim.set` | simulator-only | See below. Firmware returns `E_UNKNOWN`. |
+| `fault.clear` | simulator-only extension | Clears latched faults once conditions are gone; firmware returns `E_UNKNOWN`. |
 
-Additional simulator-only commands are not exposed: `selftest`, `boot.set`,
-`reset.pulse`, `spi.xfer`, `i2c.*`, `trigger.*`, `buzzer.beep`, `macro.*`.
+Not implemented in firmware/host core: `selftest`, `boot.set`, `reset.pulse`,
+`spi.*`, `i2c.*`, `trigger.*`, `buzzer.beep`, `macro.*` (firmware returns
+`E_UNKNOWN`). Host CLI does not expose them.
 
-### SOURCE, VTREF, and faults
+### SOURCE, VTREF, and simulator faults
 
-SOURCE models the v0.5 mechanical interlock (OFF / INT / EXT), default **OFF**:
+SOURCE models the mechanical OFF/INT/EXT switch, default **OFF**:
 
-- `source=off`: target and ext outputs are forced off; `power.target.on/cycle`
-  and `power.ext.on/cycle` fail `E_STATE`.
-- `source=int`: only target on/cycle allowed; J13 path.
-- `source=ext`: only ext on/cycle allowed.
-- `power.*.off` is always accepted. Switching source via `sim.set` forces any
-  no-longer-selected output off and emits `power.state`.
+- `off`: both outputs forced off; target/ext on/cycle → `E_STATE`.
+- `int`: only target on/cycle allowed. `ext`: only ext on/cycle allowed.
+- `power.*.off` always accepted. Firmware reads SOURCE from pins; software
+  cannot move it. In the simulator, `sim.set {"source": ...}`/`--sim-source`/
+  `sim set --source` moves the simulated switch and forces unselected outputs
+  off with a `power.state` event.
 
-External VTREF: `sim.set {"external_vtref_mv": 1..5500}` models a target that is
-already powered externally. `power.target.on`/`cycle` then fail `E_SAFETY`
-until VTREF is removed; `info.vtref_mv` reports it. Applying a nonzero external
-VTREF while the target is on is rejected with `E_STATE`. `info.vtref_mv` equals
-the target setpoint while the target is on.
+External VTREF: firmware reads the VTREF-sense pin; simulator uses
+`sim.set {"external_vtref_mv": 1..5500}`. `target.on`/`cycle` fail `E_SAFETY`
+while present; `sim.set` refuses to apply nonzero VTREF while target is on.
+`info.vtref_mv` is a simulator-only field.
 
-Faults (simulated): if target load > `ilim_ma` when enabling target, or ext load
-> 5000 mA when enabling ext, the command fails `E_SAFETY`, the output stays off,
-and a latched `E_OVERCURRENT` fault is recorded. Raising a load above the limit
-while an output is on trips it immediately (output off, `fault` + `power.state`
-events). `fault.clear` is refused while the corresponding load is still over
-the limit. `sim.set {"target_load_ma": ...}` accepts 0–5000 mA; ext load
-0–8000 mA (above 5000 deliberately allows fault injection).
+Simulator-only faults: target load > `ilim_ma` at enable → `E_SAFETY` + latched
+`E_OVERCURRENT`; ext load > 5000 mA → same. Raising a load above the limit while
+an output is on trips immediately (`fault` then `power.state`). `fault.clear`
+is refused (`E_STATE`) while the corresponding load is still over the limit;
+`info.target.fault`/`info.ext.fault` appear only while latched. Firmware has no
+fault latch/event yet; a serial client must tolerate their absence and must not
+depend on `fault.clear`.
 
-### Auto-range model
+### Auto-range (firmware canonical)
 
-- `high` mode: forced high (0–5 A), never descends.
-- `auto` mode: starts **high** when ext turns on, after `power.ext.cycle`, or
-  after `power.ext.range.set auto`; low → high immediately above **30 mA**;
-  high → low after the current stays below **20 mA** for **100 ms**; 20–30 mA
-  is the hysteresis band (stays in the current range).
-- If the load drops below 20 mA while already on/high, the 100 ms dwell starts
-  at the `sim.set`; the switch happens on the next sample/tick at or after the
-  dwell. Range switches emit `power.state` and are reflected in subsequent
-  samples and `measure.read` (`range`, `range_switched`).
-- `measure.read` on `ext` returns final `range`, `range_mode`,
-  `range_switched`; telemetry `ext` objects include `range`.
+- `high` mode forces HIGH (0–5 A). `auto` mode selects HIGH on ext enable/cycle
+  and after `range.set auto`; adapts **only while ext is ON**.
+- After each ext sample (measure or telemetry): HIGH → LOW if sample current
+  **< 20 mA**; LOW → HIGH if sample current **> 30 mA**. 20–30 mA is hysteresis.
+  There is **no dwell timer**. The sample itself reports the range it was taken
+  on (old range); a range switch queues `power.state` after the sample, and the
+  next sample uses the new range. `measure.read` reports final `range`,
+  `range_mode`, and `range_switches` (count during that read); telemetry
+  samples carry `ext.range`.
+- Simulated ext current is clamped by the selected shunt: LOW at 50 mA, HIGH at
+  5000 mA (matching the firmware mock). Example: a 10 mA load on HIGH switches
+  to LOW after the first sample; a 100 mA load read on LOW clamps to 50 mA for
+  that sample, then switches HIGH so later samples read 100 mA.
+- Unpowered ext (off) never adapts and reads zeros on the current range.
 
-### `measure.read` result shape
+### `measure.read` sampling and result
 
-Flat fields (all integer; averages rounded half up):
+Samples are taken at `start + k*interval` for `k = 0..ceil(duration/interval)-1`;
+the call then waits out the remainder. No sample is taken at
+`start + duration`. Examples: 40/10 → 4 samples (0/10/20/30), end 40; 25/10 → 3
+samples (0/10/20), end 25; 100/50 → 2 samples (0/50), end 100; 10/1000 → 1
+sample, end 10. The sample count is fixed by this rule; the host simulator (like
+the firmware mock) reports `start_ms`/`end_ms` as scheduled timestamps with
+`end_ms - start_ms == duration_ms`. Real firmware hardware may report a slightly
+later `end_ms` because of tick/sleep granularity; unit tests inject a fake clock
+and get exact spans as well.
 
+Firmware-canonical result (all integers; averages rounded to nearest):
+
+```json
+{
+  "channel": "ext",
+  "samples": 4,
+  "start_ms": 0,
+  "end_ms": 40,
+  "duration_ms": 40,
+  "interval_ms": 10,
+  "avg": {"mv": 5000, "ma": 10, "mw": 50},
+  "min": {"mv": 5000, "ma": 10, "mw": 50},
+  "max": {"mv": 5000, "ma": 10, "mw": 50},
+  "last": {"mv": 5000, "ma": 10, "mw": 50},
+  "range": "low",
+  "range_mode": "auto",
+  "range_switches": 1
+}
 ```
-channel, samples, start_ts_ms, end_ts_ms, duration_ms, interval_ms,
-avg_mv, min_mv, max_mv, last_mv,
-avg_ma, min_ma, max_ma, last_ma,
-avg_mw, min_mw, max_mw, last_mw,
-range, range_mode, range_switched        # ext only
-active, active_changed                   # input only
-```
 
-`samples = duration_ms // interval_ms + 1`; `start_ts_ms`/`end_ts_ms` are
-monotonic milliseconds from the device clock; `end_ts_ms - start_ts_ms =
-duration_ms`. Target readings are 0 when off; ext readings are 0 when the ext
-path is off (including when SOURCE is not EXT); input always reports the
-configured input state. `measure.read` does not retain raw samples — use
-telemetry when you need a time series.
+Only ext results include `range`/`range_mode`/`range_switches`. Target readings
+are zero while the target is off; PD readings are zero when the simulated input
+source is `none`. PD is channel `"pd"` on the wire; the host
+CLI accepts `--channel input` as an alias and sends `pd` (the simulator also
+accepts `input` and canonicalizes the result to `pd`). The host flattening
+helper (`reporting.flatten_measure_result`) converts firmware nested results to
+flat host keys and still tolerates the old host-only flat fields.
 
 ### Telemetry
 
-`telemetry.start` makes the device emit `telemetry.sample` events at the
-interval (first sample one interval later) until `telemetry.stop`. Data keys are
-always `target`, `ext`, `input`, `pd`; channels that were not requested are
-`null`. When `input` is requested, both `input` and the v0.5 legacy `pd` key
-carry the same object. Examples:
+`telemetry.start` emits `telemetry.sample` at `interval_ms`: first sample due at
+`start + interval`; after each sample, the next due time is `now + interval`.
+Missed slots are skipped, never burst-replayed. Blocking commands pump ticks in
+≤10 ms slices so telemetry (and SOURCE events) can be emitted before their
+response.
+
+Sample shape (data always has exactly these three keys; `null` when not
+subscribed or when the channel's measurement failed):
 
 ```json
-{"event":"telemetry.sample","ts_ms":123506,"data":{
+{"event":"telemetry.sample","ts_ms":100,"data":{
   "target":{"mv":3300,"ma":120,"mw":396},
-  "ext":{"mv":0,"ma":0,"mw":0,"range":"high"},
-  "input":{"mv":15000,"ma":600,"mw":9000,"active":"data_hv"},
-  "pd":{"mv":15000,"ma":600,"mw":9000,"active":"data_hv"}}}
+  "ext":{"mv":5000,"ma":100,"mw":500,"range":"high"},
+  "pd":{"mv":15000,"ma":500,"mw":7500}}}
 ```
 
-When `ext` is not requested it is `null`. Input objects include `active`;
-ext objects include `range`. (`valid` is only in `info`, not in samples.)
-Telemetry is not persisted in the simulator state file and does not survive a
-`serve` restart.
+Wire channels are `target`, `ext`, `pd`; there is **no `input` key**. The host
+CLI accepts `--channels ...input...` and maps it to `pd` before sending; the
+simulator accepts the alias too and echoes canonical `pd`. Missing channels are
+`null`. A range switch during telemetry is ordered: sample (old range), then
+`power.state` (new range), then the next sample on the new range. Telemetry is
+not persisted in simulator state and does not survive a restart.
+
+### Host-vs-firmware `info` differences
+
+Canonical firmware info has exactly the fields listed above; the simulator's
+`info` is a superset: it appends `simulated: true`, `input` (host input-source
+model), `vtref_mv`, optional `target.fault`/`ext.fault` while latched, and
+capability entries `fault.clear`, `sim.set`. The CLI renders both shapes (it
+omits the input line for firmware info). Recipe assertions against firmware
+should avoid the simulator-only `assert.input_active`; `source`, `target_on`,
+`target_mv`, `target_ilim_ma`, `ext_on`, `ext_range`, `ext_range_mode`,
+`telemetry_active`, and `current_between_ma` work with both.
 
 ### Simulator-only `sim.set`
 
-Configures the simulated environment; not part of UDB-CTL. Allowed args (all
-optional; unknown keys rejected; validation is atomic):
+Configures the simulated environment; not part of UDB-CTL (firmware returns
+`E_UNKNOWN`). Allowed args (all optional; unknown keys rejected; validation is
+atomic):
 
 | Arg | Range / values | Effect |
 |---|---|---|
-| `source` | `off|int|ext` | Change SOURCE; forces unselected outputs off. |
-| `target_load_ma` | 0–5000 | Simulated target load. > `ilim_ma` while target on trips it. |
-| `ext_load_ma` | 0–8000 | Simulated ext load. > 5000 mA while ext on trips it. |
+| `source` | `off|int|ext` | Move SOURCE; forces unselected outputs off. |
+| `target_load_ma` | 0–5000 | Simulated target load; > `ilim_ma` while on trips. |
+| `ext_load_ma` | 0–8000 | Simulated ext load (else clamped by range); > 5000 while on trips (sim extension). |
 | `ext_supply_mv` | 0–30000 | Simulated external supply voltage. |
 | `external_vtref_mv` | 0–5500 | Simulated external VTREF. |
-| `input` | `{active?: data_hv|pd_power|data_5v|none, mv?:0..30000, ma?:0..5000}` | Simulated input source/levels. Changing `active` loads defaults: data_hv 15000/600, pd_power 15000/500, data_5v 5000/900, none 0/0. `none` forces 0/0. |
-| `gpio_input` | `{ctrl?: [0|1 x4], exp?: [0|1 x4]}` | External levels seen when a pin is an input. |
+| `input` | `{active?: data_hv|pd_power|data_5v|none, mv?:0..30000, ma?:0..5000}` | Simulated input-source model. Changing active loads defaults: data_hv 15000/500, pd_power 15000/500, data_5v 5000/900, none 0/0; none forces 0/0. |
+| `gpio_input` | `{ctrl?: [0|1 x4], exp?: [0|1 x4]}` | External pin levels for inputs. |
 
-Result: `{source, target_load_ma, ext_load_ma, ext_supply_mv, external_vtref_mv,
-input:{active,mv,ma}, faults:{target,ext}, gpio_input:{ctrl,exp}}`. `sim.set {}
-returns the current configuration.
+Result: `{source,target_load_ma,ext_load_ma,ext_supply_mv,external_vtref_mv,
+input:{active,mv,ma},faults:{target,ext},gpio_input:{ctrl,exp}}`. `sim.set {}`
+returns the current configuration. Unit tests/defaults align with firmware mock:
+target load 120 mA, ext 100 mA / 5000 mV, input data_hv 15000 mV / 500 mA.
 
-### Asynchronous events
+### Events
 
 | Event | When | Data |
 |---|---|---|
-| `telemetry.sample` | Every telemetry interval while active | `{target,ext,input,pd}` as above. |
-| `power.state` | Target/ext switch, SOURCE, target voltage/limit, ext range mode/range changes (including range hysteresis and `sim.set` source forcing) | `{source,target_on,target_mv,target_ilim_ma,ext_on,ext_range,ext_range_mode}` |
-| `input.state` | `sim.set` changes the active input source | `{active,valid,ts_ms}` |
-| `fault` | Simulated overcurrent trip (latched) | `{code:"E_OVERCURRENT",channel:"target"|"ext",latched:true}` |
+| `telemetry.sample` | Per schedule while active | `{target,ext,pd}` objects or `null` |
+| `power.state` | Source/switch/setpoint/limit/range mode/range changes, including source-change forced shutdown and auto-range switches | `{source,target_on,target_mv,target_ilim_ma,ext_on,ext_range_mode,ext_range}` |
+| `input.state` | Simulator-only: `sim.set` changes active input source | `{active,valid,ts_ms}` |
+| `fault` | Simulator-only: overcurrent latch | `{code:"E_OVERCURRENT",channel:"target"|"ext",latched:true}` |
 
-Not implemented: `macro.state`, `trigger.captured` (no on-device macros/trigger
-commands in this milestone).
+Firmware does not implement `fault`, `trigger.captured`, or `macro.state` yet.
+Hosts must ignore unknown events/fields; the CLI's JSONL mode prints events it
+receives, and telemetry ignores non-sample events for CSV rows (human mode
+prints them).
 
 ## Simulator state persistence
 
 To make separate CLI invocations behave like one device, the built-in simulator
-persists state in a JSON file and passes `--state-file` to its child server:
+persists state in JSON and passes `--state-file` to its child server:
 
-- Resolution order: `--sim-state PATH` → `$UDBCTL_SIM_STATE` (empty string means
-  ephemeral) → default `$TMPDIR/udbctl-sim-<uid>.json`.
+- Resolution: `--sim-state PATH` → `$UDBCTL_SIM_STATE` (empty = ephemeral) →
+  default `$TMPDIR/udbctl-sim-<uid>.json`. `serve` uses `--state-file PATH`.
 - Persisted: serial, SOURCE, target setpoint/on/fault, ext on/range/range_mode/
   fault, GPIO directions/output latches/input levels, simulated loads, input
-  state, external VTREF.
-- Not persisted: telemetry session, queued events, clock.
-- The file is saved after every handled request. Outputs inconsistent with
-  SOURCE (e.g. target on while SOURCE=EXT) are forced off on load.
-- `--sim-fresh` ignores an existing state file for that invocation and writes a
-  fresh state after the first request. `sim reset` deletes the saved state and
-  starts fresh. A corrupt/unsupported state file is a hard error (exit 2);
-  `--sim-fresh` or `sim reset` recovers it.
-- The state file is not locked: do not run concurrent mutating CLI commands
-  against the same simulator state; it is a single-user development aid.
-- For a long-running JSONL simulator, `serve --state-file PATH [--fresh]` offers
-  the same persistence. When the file already exists, its saved fields win;
-  serve seed flags only initialize a new state. The CLI's `--sim-source` is
-  applied as a `sim.set` after connect, so it always overrides saved state.
+  state, external VTREF. Not persisted: telemetry session, queued events, clock.
+- Saved after every handled valid request. Outputs inconsistent with SOURCE are
+  forced off on load. `--sim-fresh` ignores an existing state file (and writes a
+  fresh one after the first request); `sim reset` deletes it and starts fresh.
+  Corrupt/unsupported state is an error (exit 2), recoverable with `--sim-fresh`
+  or `sim reset`. Not locked: avoid concurrent mutating CLI commands on one
+  state file.
+- `serve --state-file PATH [--fresh]`: if the file exists, saved fields win;
+  seed flags only initialize a new state. CLI `--sim-source` is applied as a
+  `sim.set` after connect, so it overrides saved state.
+
+`--sim-state`/`--sim-fresh`/`--sim-source` and `sim ...` commands do not apply
+to serial/process backends.
 
 ## CLI reference
 
-Run `udbctl --help` or `udbctl <command> --help` for argparse help. Common
-options can be placed before the command (`udbctl --json info`) or after the
-leaf command (`udbctl info --json`).
+`udbctl --help` / `udbctl <command> --help`. Common options can be placed before
+the command or after the leaf command.
 
 | Option | Meaning |
 |---|---|
-| `--device {sim,serial}` | Backend; default `sim`. |
-| `--serial-port PORT` | Serial port for `--device serial` (e.g. `/dev/cu.usbmodemXXXX`). |
-| `--baud N` | Serial baudrate (default 115200); USB CDC ignores line coding mostly. |
-| `--json` | Emit protocol JSONL frames on stdout instead of human text. |
-| `--timeout SEC` | Override per-request timeout (defaults are command-aware: measure duration + 10 s, cycle timings + 10 s, else 10 s). |
-| `--sim-source {off,int,ext}` | Simulator only: apply SOURCE before the command (persisted). |
-| `--sim-state PATH` | Simulator state file (`""` = ephemeral). |
-| `--sim-fresh` | Simulator only: ignore existing saved state for this invocation. |
+| `--device {sim,serial,process}` | Backend; default `sim`. |
+| `--serial-port PORT`, `--baud N` | Serial backend (default 115200); USB CDC mostly ignores line coding. |
+| `--process-cmd CMD` | External JSONL process backend (`shell`-style split); e.g. `firmware/build-host/udb_host`. |
+| `--json` | Emit received protocol JSONL frames on stdout. |
+| `--timeout SEC` | Per-request timeout override (defaults: measure duration + 10 s, cycle timings + 10 s, else 10 s). |
+| `--sim-source {off,int,ext}` | Simulator: apply SOURCE before the command (persisted). |
+| `--sim-state PATH`, `--sim-fresh` | Simulator state file / ignore saved state. |
 
 Exit codes: `0` success; `1` device error / recipe step failure / raw request
-returned an error; `2` CLI usage, recipe validation, or host transport error;
+returned an error; `2` CLI usage, recipe validation, host transport/CSV errors;
 `130` interrupted.
 
 ### Command → protocol mapping
 
 | CLI | Protocol / behaviour |
 |---|---|
-| `info` | `info` |
-| `target set --mv {1800,3300,5000} [--ilim-ma N]` | `power.target.set` (`ilim_ma` omitted → device default 2000) |
-| `target on` / `target off` | `power.target.on` / `power.target.off` |
-| `target cycle [--off-ms N] [--settle-ms N]` | `power.target.cycle` |
-| `ext on` / `ext off` | `power.ext.on` / `power.ext.off` |
-| `ext cycle [--off-ms N]` | `power.ext.cycle` |
-| `ext range {auto,high}` | `power.ext.range.set` |
-| `measure --channel {target,ext,input,pd} [--duration 2s] [--interval-ms 50] [--range auto|high] [--csv FILE]` | Optional `power.ext.range.set` (only for ext) then `measure.read`. Maintained docs' `--range` convenience. |
-| `telemetry [--channels target,ext,input] [--interval-ms 100] [--duration 10s] [--csv FILE]` | `telemetry.start`, collect events host-side, `telemetry.stop` |
-| `gpio config --port {ctrl,exp} --channel N --dir {in,out}` | `gpio.config` |
-| `gpio write --port {ctrl,exp} --channel N --value {0,1}` | `gpio.write` |
-| `gpio read [--port {ctrl,exp}]` | `gpio.read` |
-| `fault clear` | `fault.clear` |
-| `sim set [--source ...] [--target-load-ma ...] ...`, `sim show`, `sim reset` | `sim.set` / delete saved state + fresh sim (simulator only) |
-| `sequence validate RECIPE.yaml` | Parse/validate only; no device connection. |
-| `sequence run RECIPE.yaml [--keep-power-on-error]` | Host YAML recipe (see below). |
-| `raw [JSON ...]` | Raw JSONL requests; prints every received frame. |
-| `demo` | Run built-in demo recipe on a fresh private simulator. |
-| `serve` | Run the built-in simulator as a JSONL device on stdin/stdout. |
+| `info` | `info` (human renderer handles both firmware and simulator info) |
+| `target set --mv {1800,3300,5000} [--ilim-ma N]` | `power.target.set` |
+| `target on` / `off` / `cycle [--off-ms N] [--settle-ms N]` | `power.target.on/off/cycle` |
+| `ext on` / `off` / `cycle [--off-ms N]` / `range {auto,high}` | `power.ext.*` |
+| `measure --channel {target,ext,pd,input} [--duration 2s] [--interval-ms 50] [--range auto|high] [--csv FILE]` | Optional `power.ext.range.set` (ext only) then `measure.read`; `input` maps to `pd` |
+| `telemetry [--channels target,ext,pd] [--interval-ms 100] [--duration 10s] [--csv FILE]` | `telemetry.start`, collect events, `telemetry.stop` |
+| `gpio config|write|read ...` | `gpio.config/write/read` |
+| `fault clear` | `fault.clear` (simulator only; firmware returns `E_UNKNOWN`) |
+| `sim set ...`, `sim show`, `sim reset` | Simulator configuration / reset (sim only) |
+| `sequence validate RECIPE.yaml`, `sequence run RECIPE.yaml [--keep-power-on-error]` | Host YAML recipes |
+| `raw [JSON ...]`, `--follow-ms MS` | Raw JSONL requests; prints every received frame |
+| `demo` | Built-in demo on a fresh private simulator |
+| `serve` | Simulator as a JSONL device on stdin/stdout |
 
-Durations accept `ms`/`s` suffixes (`2s`, `250ms`, `1.5s`) or a bare number of
-milliseconds. `--channel pd` and channel name `pd` are aliases of `input`.
+Durations accept `ms`/`s` suffixes (`2s`, `250ms`, `1.5s`) or bare milliseconds.
+Channel alias: `input` → `pd` (CLI maps before sending; help text lists both).
+The CLI removes duplicates from its comma-separated `--channels` list before
+sending; the device protocol itself rejects duplicate channels (`E_ARG`), which
+raw JSONL clients will see.
 
-**`--json` mode.** Each response/event is printed as one compact JSON object,
-exactly as received from the device. Composite commands can print multiple
-frames: `measure --channel ext --range auto` prints the `power.ext.range.set`
-response followed by the `measure.read` response; `telemetry` prints the
-`telemetry.start` response, every event in arrival order, then the
-`telemetry.stop` response. On a device error the error envelope is printed and
-the exit code is 1. Host-side usage errors go to stderr and produce no stdout
-frames. `raw` always emits JSONL regardless of `--json`.
+**`--json` mode.** Each received frame is printed as one compact JSON object,
+in arrival order. Composite commands may print multiple frames: `measure
+--channel ext --range auto` prints the `power.ext.range.set` response then the
+`measure.read` response; `telemetry` prints the start response, every event,
+then the stop response. Firmware events emitted during a blocking command are
+printed at their arrival point relative to frames (possibly before the
+response), exactly as received. A device error prints its error envelope and
+exits 1; host-side usage errors go to stderr with no stdout frames. `raw` always
+emits JSONL.
 
-**`measure --csv`.** The protocol's `measure.read` returns aggregate statistics
-only and does not retain raw samples, so this CSV has a **single data row** with
-the averages/min/max/last, sample count, timing and ext/input metadata. For a
-time series use `telemetry --csv`. CSV paths are relative to the current working
-directory.
+**`measure --csv`.** `measure.read` returns aggregate statistics only, so the
+file has one data row (flattened by the host). For a time series use
+`telemetry --csv`. Paths are relative to the current working directory.
 
-**`telemetry`.** `--duration` is a host-side collection window (default 1 s,
-maximum 1 h; not a protocol field). A small grace period (≤ half an interval,
-capped at 50 ms) is added so the last due sample is not lost; the sample count
-can therefore differ by about one from `duration/interval` and sampling is
-best-effort. With `--csv`, rows are written after stopping and human mode prints
-only a summary plus non-sample events; without `--csv`, human mode prints each
-sample live. In `--json` mode all frames are printed, including events that race
-with the stop response (those are printed after the stop response).
+**`telemetry`.** `--duration` is a host-side collection window (default 1 s, max
+1 h; not a protocol field). A small grace period (≤ half an interval, capped at
+50 ms) is added so the last due sample is not lost; sample count can differ by
+about one from `duration/interval`, and sampling is best-effort. With `--csv`,
+rows are written after stopping and human mode prints a summary plus non-sample
+events; without `--csv`, human mode prints samples live. `--json` prints all
+frames. Against the firmware harness's virtual clock with no controls, no
+telemetry events become due during the window; the command still completes with
+0 samples.
 
-**`raw`.** Inputs are JSON objects with `cmd`, optional `args` and optional
-`id`; other envelope fields are ignored (the host rebuilds the request). If
-`id` is omitted the host auto-assigns one; explicit ids are sent as given and
-advance the auto-id counter. Device errors are printed and the next request
-continues (exit 1 at the end). Host/transport errors abort (exit 2). Requests
-come from positional arguments (each may contain newlines) or stdin. After all
-requests, `--follow-ms N` keeps printing events for N ms — useful with
-`telemetry.start` without a stop. Example:
+**`raw`.** Inputs are JSON objects with `cmd`, optional `args`, optional `id`.
+If `id` is omitted the host auto-assigns one; explicit ids are sent as given and
+advance the auto-id counter. Device errors are printed and later requests
+continue (exit 1 at the end); host/transport errors abort (exit 2). Requests come
+from positional arguments (each may contain newlines) or stdin. `--follow-ms N`
+keeps printing events for N ms after the last request (useful with
+`telemetry.start` without a stop). Events received around blocking firmware
+responses are printed in arrival order (firmware may emit them before the
+response).
 
-```bash
-printf '%s\n' \
-  '{"cmd":"info"}' \
-  '{"cmd":"power.target.set","args":{"mv":5000,"ilim_ma":2500}}' \
-  '{"cmd":"power.target.on"}' \
-  '{"cmd":"measure.read","args":{"channel":"target","duration_ms":100,"interval_ms":20}}' \
-  '{"cmd":"power.target.off"}' |
-  python3 -m udbctl --sim-source int raw
-```
-
-**`serve`.** Device-side JSONL endpoint for the simulator:
+**`serve`.** Device-side simulator JSONL endpoint:
 
 ```bash
-printf '%s\n' \
-  '{"id":1,"cmd":"info"}' \
-  '{"id":2,"cmd":"power.target.on"}' |
+printf '%s\n' '{"id":1,"cmd":"info"}' '{"id":2,"cmd":"power.target.on"}' |
   python3 -m udbctl serve --source int --state-file /tmp/udbctl-sim.json
 ```
 
-`serve` prints only JSONL to stdout; startup/state errors go to stderr with exit
-code 2. It keeps running until stdin reaches EOF, emitting due telemetry events
-while waiting for the next request. On EOF it flushes remaining queued events and
-exits 0. Options: `--source` (default `off`), `--serial` (default
-`UDB1-SIM-0001`), `--target-load-ma` (120), `--ext-load-ma` (85),
-`--ext-supply-mv` (12000), `--input-active` (data_hv), `--input-mv`,
+`serve` prints only JSONL to stdout; startup/state errors go to stderr (exit 2).
+It runs until stdin EOF, emitting due telemetry events while waiting, then
+flushes queued events and exits 0. Options: `--source` (default `off`),
+`--serial` (default `UDB1-SIM-0001`), `--target-load-ma` (120), `--ext-load-ma`
+(100), `--ext-supply-mv` (5000), `--input-active` (data_hv), `--input-mv`,
 `--input-ma`, `--external-vtref-mv` (0), `--state-file PATH`, `--fresh`. Seed
-flags only apply when the state file does not exist or `--fresh` is given.
+flags apply only to a new state or with `--fresh`.
 
 **Serial backend.** `udbctl --device serial --serial-port /dev/cu.usbmodemXXXX
 info` speaks the same JSONL protocol over pyserial (no flow control, 115200
-default). pyserial is optional and only imported for `--device serial`. This
-path is implemented but untested on hardware; use the same commands and
-`--json`/`--timeout` options. `--sim-*` options are rejected for serial.
-`sim ...` commands and `demo` require the simulator.
+default). pyserial is only imported for this backend. It is implemented but
+**untested on hardware**; `--device process` covers the same host code path
+against the firmware harness. `--sim-*` options are rejected for serial/process;
+`sim ...` and `demo` require the simulator.
 
 **`demo`.** Runs `udbctl/recipes/demo.yaml` (15 steps) on a fresh private
 simulator: sim config, target 3.3 V on, GPIO config/write/read, target measure,
 telemetry capture, safe target off, SOURCE→EXT with 15 mA load, auto-range
-measure (high→low), state assertions, outputs off. It ignores saved simulator
-state and `--sim-state`/`--sim-fresh`, and rejects `--device serial`.
-`--json` emits step records + a final summary.
+measure (HIGH→LOW), state assertions, outputs off. Ignores saved simulator
+state and `--sim-state`/`--sim-fresh`; rejects non-simulator backends. `--json`
+emits step records + final summary.
 
 ## YAML recipes (host sequences)
 
-Recipes follow the v0.5 format: top-level `name`, optional `description`,
-`steps:`, plus optional `on_error`. Each step is a single-key mapping. Recipes
-are **host** sequences; on-device Flash macros (`macro.*`) are not implemented.
+Recipes follow v0.5 format: `name`, optional `description`, `steps:`, optional
+`on_error`. Steps are single-key mappings. Recipes are **host** sequences;
+on-device Flash macros (`macro.*`) are not implemented.
 
 ```yaml
 name: boot_current
 description: Power a 3.3 V target, capture current/telemetry and drive one GPIO
 on_error: safe_off
 steps:
-  - power_target: {state: off}                 # YAML 1.1 off/on booleans are accepted
+  - power_target: {state: off}                 # YAML 1.1 off/on booleans accepted
   - power_target: {state: on, mv: 3300, ilim_ma: 2000}
   - wait: {ms: 100}
   - measure: {channel: target, duration_ms: 600, interval_ms: 50, file: boot_current.csv}
-  - telemetry: {channels: [target, input], interval_ms: 100, duration_ms: 500, file: telemetry.csv}
+  - telemetry: {channels: [target, pd], interval_ms: 100, duration_ms: 500, file: telemetry.csv}
   - gpio: {op: config, port: exp, channel: 0, dir: out}
   - gpio: {op: write, port: exp, channel: 0, value: 1}
   - gpio: {op: read, port: exp}
@@ -485,97 +596,171 @@ steps:
   - power_target: {state: off}
 ```
 
-Run the shipped examples:
+Run shipped examples:
 
 ```bash
-# Real-device-compatible recipe; on the simulator, select SOURCE=INT.
+# Simulator (SOURCE=INT). Outputs are written to the current directory.
 python3 -m udbctl --sim-fresh --sim-source int sequence run examples/boot_current.yaml
-# External-supply auto-range recipe; requires SOURCE=EXT.
 python3 -m udbctl --sim-fresh --sim-source ext sequence run examples/ext_auto_range.yaml
 
+# Build the firmware harness (from repo root: make -C firmware host), then run
+# the same recipe against the real firmware core through a process wrapper that
+# selects SOURCE=INT; see tests/test_firmware_interop.py for the wrapper and
+# automated coverage. Plain recipes work unchanged because the runner only uses
+# shared commands.
 python3 -m udbctl sequence validate examples/boot_current.yaml
-python3 -m udbctl sequence validate examples/ext_auto_range.yaml --json
+python3 -m udbctl sequence validate examples/boot_current.yaml --json
 ```
 
-Output files named in `file:` fields are written relative to the current working
-directory. Recipes from untrusted sources should be reviewed: they can drive
-outputs and write files (there is no arbitrary shell `run` step, see below).
+Output files in `file:` fields are relative to the current working directory.
+Recipes can drive outputs and write files; review untrusted recipes. There is no
+shell `run` step.
 
 ### Supported steps
 
 | Step | Fields | Execution / protocol |
 |---|---|---|
-| `power_target` | `{state: on|off|cycle, mv?:1800|3300|5000, ilim_ma?:500..3000, off_ms?:50..5000, settle_ms?:0..2000}` | If `mv`/`ilim_ma` are present, first sends `power.target.set` (output must already be OFF; if only `ilim_ma` is given, current `info.target.mv` is used). Then `power.target.on/off/cycle`. `off_ms`/`settle_ms` only with `cycle`. `mv`/`ilim_ma` are not valid with `off`. |
-| `power_ext` | `{state: on|off|cycle, range?:auto|high, off_ms?:50..5000}` | If `range` is present, first sends `power.ext.range.set`. Then `power.ext.on/off/cycle`. `off_ms` only with `cycle`. |
-| `wait` | `{ms:0..600000}` | Host sleep (does not send a protocol command). |
-| `measure` | `{channel, duration_ms:10..60000, interval_ms?:10..1000, range?:auto|high, file?:path}` | `measure.read` (ext `range` sends `power.ext.range.set` first). With `file`, writes the aggregate CSV. Step result is the measure result. |
-| `telemetry` | `{channels:[...], interval_ms:50..1000, duration_ms:10..3600000, file?:path}` | Host-side telemetry capture (`telemetry.start` … events … `telemetry.stop`). With `file`: writes telemetry CSV; step result is `{count}`. Without `file`: step result is `{count, samples:[telemetry event envelopes]}`. |
-| `gpio` | `{op: config|write|read, port, channel?, dir?, value?}` | Maps to `gpio.config` / `gpio.write` / `gpio.read`. For `read`, `port` is optional. |
-| `assert` | `{source?, target_on?, target_mv?, target_ilim_ma?, ext_on?, ext_range?, ext_range_mode?, input_active?, telemetry_active?, channel?, current_between_ma?: [min,max]}` | Host-side check. State fields are checked against `info`; `current_between_ma` runs a 10 ms `measure.read` on `channel` (default `target`) and checks `avg_ma`. One or more conditions required. Failure raises `E_ASSERT` with expected/observed. |
-| `sim_set` | same args as protocol `sim.set` | **Simulator-only** extension; real firmware returns `E_UNKNOWN` (step fails). |
+| `power_target` | `{state: on|off|cycle, mv?:1800|3300|5000, ilim_ma?:500..3000, off_ms?:50..5000, settle_ms?:0..2000}` | If `mv`/`ilim_ma` present, first `power.target.set` (output must already be OFF; ilim-only uses current `info.target.mv`). Then on/off/cycle. `off_ms`/`settle_ms` only with cycle; `mv`/`ilim_ma` invalid with off. |
+| `power_ext` | `{state: on|off|cycle, range?:auto|high, off_ms?:50..5000}` | Optional `power.ext.range.set` first, then ext on/off/cycle. `off_ms` only with cycle. |
+| `wait` | `{ms:0..600000}` | Host sleep. |
+| `measure` | `{channel, duration_ms:10..60000, interval_ms?:10..1000, range?:auto|high, file?:path}` | `measure.read` (ext range first). With `file` writes aggregate CSV (host-flattened). Result is the firmware shape. |
+| `telemetry` | `{channels:[...], interval_ms:50..1000, duration_ms:10..3600000, file?:path}` | Host capture. With file writes CSV, result `{count}`; without file result `{count, samples:[event envelopes]}`. |
+| `gpio` | `{op: config|write|read, port, channel?, dir?, value?}` | Maps to `gpio.config/write/read`; read port optional. |
+| `assert` | `{source?, target_on?, target_mv?, target_ilim_ma?, ext_on?, ext_range?, ext_range_mode?, input_active?, telemetry_active?, channel?, current_between_ma?: [min,max]}` | Host-side checks; state fields via `info`, current range via a 10 ms `measure.read` on `channel` (default target) checking `avg.ma` (firmware nested or legacy flattened). `input_active` is simulator-only. Failure `E_ASSERT` with expected/observed. |
+| `sim_set` | same args as `sim.set` | Simulator-only; firmware returns `E_UNKNOWN` (step fails and safe-off applies). |
 
-Validation happens for the entire recipe **before any command is sent**.
-`sequence validate` performs this schema validation only; state-dependent
-failures (e.g. setpoint change while output is on) are only detectable at run
-time.
+Validation covers the whole recipe **before any command is sent**. Recipe
+schema validation is stricter than the wire protocol (it rejects unknown step
+fields to catch typos); the firmware ignores unknown request args. `sequence
+validate` validates shape only; state-dependent failures appear at run time.
 
 Unsupported/documented steps: `boot`, `reset`, `uart`, `swo`, `spi`, `i2c`,
-`trigger_out`, `trigger_wait`, `run`, `buzzer`. They are rejected with a clear
-error at validation time. In particular **`run` (host shell command) is
-intentionally not implemented** in this milestone; `uart`/`swo` need data
-channels that are out of scope here. Unsupported `assert` fields
-(`uart_contains`, `pwr_good`, `trigger`) are also rejected.
+`trigger_out`, `trigger_wait`, `run`, `buzzer` — rejected at validation.
+`run` (host shell) is intentionally not implemented. Unsupported `assert`
+fields (`uart_contains`, `pwr_good`, `trigger`) are rejected.
 
-YAML 1.1 note: PyYAML turns unquoted `on`/`off`/`yes`/`no` into booleans. The
-loader maps booleans back to `"on"`/`"off"` for `state` and `source` fields, so
-the natural unquoted syntax shown in the docs works. Quoting (`state: "off"`)
-also works. Boolean assert fields (`target_on`, `ext_on`, `telemetry_active`)
-require real booleans (`true`/`false`).
+YAML 1.1 note: unquoted `on`/`off`/`yes`/`no` arrive as booleans; the loader
+maps booleans to `"on"`/`"off"` for `state` and `source`. Quoting also works.
+Boolean assert fields require real booleans.
 
 ### Failure policy
 
-Default `on_error: safe_off`: when a step fails at runtime (device error,
-assertion, CSV write error, etc.), the runner stops at that step and attempts
-`power.target.off` then `power.ext.off` as a best-effort safe state. The failed
-step is reported, plus whether safe-off succeeded. Set `on_error: keep` in the
-recipe or pass `--keep-power-on-error` to leave outputs as they are. Pre-run
-validation errors abort before anything is powered.
+Default `on_error: safe_off`: on a runtime failure (device error, assertion,
+CSV write error) the runner stops at that step and attempts `power.target.off`
+then `power.ext.off` **before** reporting the failure (a broken stdout cannot
+prevent safe-off). Set `on_error: keep` or pass `--keep-power-on-error` to leave
+outputs as they are. Pre-run validation errors abort before anything is powered.
 
-`sequence run --json` prints one JSON object per completed/failed step
-(`step, action, args, ok, result|error, file?`) and a final
-`{sequence, ok, steps, completed, ...}` summary (failure summaries include
-`failed_step`, `failed_action`, `error`, `safe_off_attempted`,
-`safe_off_errors`). Human mode prints a header and indented result per step.
-Exit code 1 on any step failure.
+`sequence run --json` prints one JSON object per step (`step, action, args, ok,
+result|error, file?`) and a final `{sequence, ok, steps, completed, ...}`
+summary (failure includes `failed_step`, `failed_action`, `error`,
+`safe_off_attempted`, `safe_off_errors`). Exit 1 on step failure.
 
 ## CSV formats
 
-`measure --csv` and the YAML `measure` `file:` write one header + one aggregate
-row. Columns:
+`measure --csv` and YAML `measure` `file:` write header + one aggregate row
+(firmware result flattened):
 
 ```text
-channel,samples,start_ts_ms,end_ts_ms,duration_ms,interval_ms,
+channel,samples,start_ms,end_ms,duration_ms,interval_ms,
 avg_mv,min_mv,max_mv,last_mv,avg_ma,min_ma,max_ma,last_ma,
-avg_mw,min_mw,max_mw,last_mw,range,range_mode,range_switched,
-active,active_changed
+avg_mw,min_mw,max_mw,last_mw,range,range_mode,range_switches
 ```
+
+Non-ext rows leave range fields blank. Legacy flat measure results are also
+accepted by the flattener. Historical host files used `start_ts_ms`/`end_ts_ms`,
+`range_switched` and input metadata columns; those names are gone (aligned with
+the firmware result).
 
 `telemetry --csv` and YAML `telemetry` `file:` write one row per
 `telemetry.sample`:
 
 ```text
 ts_ms,target_mv,target_ma,target_mw,ext_mv,ext_ma,ext_mw,ext_range,
-input_mv,input_ma,input_mw,input_active
+pd_mv,pd_ma,pd_mw
 ```
 
-Cells for channels that were not requested (protocol `null`) are empty; booleans
-are `true`/`false`. The legacy `pd` key is written into the `input_*` columns.
-Files are LF-terminated UTF-8, written with the Python `csv` module. `measure`
-CSV is aggregate-only by protocol design (see above).
+Unrequested/`null` channels leave cells empty. The legacy `input` key is
+accepted as a fallback for old captures and written into the `pd_*` columns.
+Files are LF-terminated UTF-8. `measure` CSV is aggregate-only by protocol
+design; for a time series run `telemetry`.
+
+## Tests and self-check
+
+```bash
+cd software/udbctl
+python3 -m unittest discover -s tests -v
+```
+
+The suite contains **215 tests**: 203 host-only tests plus 12 firmware-harness
+interop tests. The interop tests run when `firmware/build-host/udb_host` is
+present and skip with a clear build hint otherwise; the full suite takes about
+25 s with the harness (about 1.5 s of that is the interop tests).
+
+Coverage:
+
+- `test_protocol.py` — envelopes, id 0 framing, unknown args, args null, line
+  limit 1024 bytes, NaN/Infinity, pd/input alias, strict telemetry channels,
+  helpers.
+- `test_simulator.py` — firmware-canonical defaults/info/measure count/shape,
+  cycles/defaults, auto-range no-dwell/hysteresis/clamps, telemetry scheduling
+  (missed-slot skip, tick timestamps, shape/order), GPIO latch rules, faults/
+  VTREF, `sim.set`, persistence/corrupt state, unknown args, id 0.
+- `test_server.py` — JSONL framing, malformed input recovery, line limit, event
+  ordering, real-time telemetry while idle.
+- `test_client.py` — request/response matching, event buffering before/after
+  responses, error/timeout/EOF handling, raw control lines, subprocess
+  integration, canonical shapes.
+- `test_macro.py` — recipe validation, YAML on/off coercion, execution against
+  the simulator, safe-off ordering (including reporter failure), assertions,
+  nested measure stats, CSV capture.
+- `test_cli.py` — help/info, persistence, `--sim-fresh`, GPIO, measure/CSV,
+  telemetry/CSV/JSON, raw, sequence examples and failure policy, sim/ext/fault
+  flows, serve stdio/state file, demo, process-backend usage.
+- `test_reporting.py` — duration/channel parsing, measure flattening, CSV
+  writers, pd columns.
+- `test_firmware_interop.py` — real firmware harness via `UdbClient` +
+  `SubprocessTransport` and CLI `--device process`; target/ext/measure/
+  telemetry/GPIO/unknown-args/raw/recipe coverage plus clean `E_UNKNOWN`
+  handling for simulator-only extensions. Build prerequisite:
+  `make -C firmware host` or `make -C firmware test`.
+
+Firmware interop specifically:
+
+```bash
+# from repo root
+make -C firmware host
+cd software/udbctl
+python3 -m unittest tests.test_firmware_interop -v
+# verify clean skip without a harness:
+UDB_HOST_BIN=/nonexistent/udb_host python3 -m unittest tests.test_firmware_interop -v
+```
+
+No tests require physical hardware, network access or pytest. Some tests spawn
+`python -m udbctl serve` or the firmware harness; serial tests only assert that
+opening a nonexistent port fails.
+
+Manual smoke commands with isolated simulator state:
+
+```bash
+cd software/udbctl
+python3 -m udbctl demo
+python3 -m udbctl --sim-state /tmp/udbctl-demo-state.json --sim-fresh info
+python3 -m udbctl --sim-state /tmp/udbctl-demo-state.json --sim-fresh --sim-source int \
+  target set --mv 3300 --ilim-ma 2500
+python3 -m udbctl --sim-state /tmp/udbctl-demo-state.json target on
+python3 -m udbctl --sim-state /tmp/udbctl-demo-state.json \
+  measure --channel target --duration 200ms --interval-ms 50 --csv /tmp/udbctl-measure.csv
+python3 -m udbctl --sim-state /tmp/udbctl-demo-state.json \
+  telemetry --channels target,ext,pd --interval-ms 50 --duration 200ms --csv /tmp/udbctl-telemetry.csv
+echo '{"id":1,"cmd":"info"}' | python3 -m udbctl --sim-state /tmp/udbctl-demo-state.json raw
+
+# firmware harness through the process backend
+# (build first from the repository root: make -C firmware host)
+python3 -m udbctl --device process --process-cmd ../../firmware/build-host/udb_host info
+```
 
 ## Library use
-
-Everything the CLI does is available to Python:
 
 ```python
 from udbctl.client import UdbClient
@@ -588,11 +773,11 @@ with UdbClient(simulator_transport(source="int", fresh=True)) as client:
     result = client.request(
         "measure.read", {"channel": "target", "duration_ms": 200, "interval_ms": 50}
     )
-    print(result["avg_mv"], result["avg_ma"])
+    print(result["avg"]["mv"], result["avg"]["ma"])   # firmware-nested shape
     print(client.request("power.target.off"))
 ```
 
-Direct simulator use without JSONL (deterministic tests can inject a clock):
+Direct simulator use (fake clock injection supported):
 
 ```python
 from udbctl.simulator import Simulator
@@ -600,133 +785,75 @@ from udbctl.simulator import Simulator
 sim = Simulator(source="int")          # factory default SOURCE is OFF
 print(sim.handle_request({"id": 1, "cmd": "power.target.set", "args": {"mv": 3300}}))
 print(sim.handle_request({"id": 2, "cmd": "power.target.on"}))
-print(sim.handle_request({"id": 3, "cmd": "telemetry.start", "args": {"channels": ["target"], "interval_ms": 50}}))
-events = sim.drain_events()            # events due at the current real clock
-print(events)
+print(sim.handle_request({"id": 3, "cmd": "measure.read", "args": {"channel": "target", "duration_ms": 20, "interval_ms": 10}}))
 ```
 
-For a JSONL server over arbitrary streams use
-`udbctl.server.JsonlServer(device, in_stream=..., out_stream=...)` or
-`serve(device, ...)`. `UdbClient` exposes `call` (full envelope), `request`
-(result only), `poll_event`, `drain_events` and maps error envelopes to
-`UdbError(code, message, request_id, response)`.
+For the harness, use `SubprocessTransport([path])` with `UdbClient`;
+`client.send_raw_line("@source int")` sends harness-only control lines (then
+request `info` as an event barrier). `udbctl.server.JsonlServer` and `serve`
+expose the simulator as a JSONL device on arbitrary streams. `UdbClient` maps
+error envelopes to `UdbError(code, message, request_id, response)`.
 
-## Tests and self-check
+## Interoperability notes / choices
 
-```bash
-cd software/udbctl
-python3 -m unittest discover -s tests -v
-```
-
-The suite currently has **180 tests** and takes about 20–25 s on the host. It is
-pure `unittest` (no pytest). Coverage includes:
-
-- `test_protocol.py` — JSONL encoding, request validation, error codes, helpers.
-- `test_simulator.py` — defaults/limits, SOURCE gating, target/ext cycles,
-  auto-range hysteresis, measurement statistics/sample counts, telemetry
-  scheduling and shapes, GPIO, faults/VTREF, `sim.set`, state persistence and
-  corrupt-state handling. Uses a fake clock for deterministic timing.
-- `test_server.py` — JSONL framing, malformed input resilience, event ordering,
-  real-time telemetry emission while idle, response/event interleaving.
-- `test_client.py` — request/response matching, event buffering, unknown/bad
-  line tolerance, error mapping, timeouts, EOF, explicit ids, subprocess
-  integration.
-- `test_macro.py` — recipe validation, YAML `on`/`off` coercion, execution,
-  safe-off/keep policy, assert behavior, CSV capture.
-- `test_cli.py` — help, info, state persistence across invocations,
-  `--sim-fresh`, GPIO, measure/CSV, telemetry/CSV/JSON, raw mode, follow events,
-  sequence run/validate and examples, failure/keep, sim/ext/fault flows,
-  `serve` stdio and state file, demo.
-- `test_reporting.py` — duration/channel parsing, CSV writers.
-
-Some tests spawn `python -m udbctl serve` subprocesses; no network or hardware
-is needed. Serial tests only assert that opening a nonexistent port fails.
-
-Manual smoke commands used during development (fresh/isolated state where shown):
-
-```bash
-cd software/udbctl
-python3 -m udbctl demo
-python3 -m udbctl --sim-state /tmp/udbctl-demo-state.json --sim-fresh info
-python3 -m udbctl --sim-state /tmp/udbctl-demo-state.json --sim-fresh --sim-source int \
-  target set --mv 3300 --ilim-ma 2500
-python3 -m udbctl --sim-state /tmp/udbctl-demo-state.json target on
-python3 -m udbctl --sim-state /tmp/udbctl-demo-state.json \
-  measure --channel target --duration 200ms --interval-ms 50 --csv /tmp/udbctl-measure.csv
-python3 -m udbctl --sim-state /tmp/udbctl-demo-state.json \
-  telemetry --channels target,ext,input --interval-ms 50 --duration 200ms --csv /tmp/udbctl-telemetry.csv
-echo '{"id":1,"cmd":"info"}' | python3 -m udbctl --sim-state /tmp/udbctl-demo-state.json raw
-```
-
-## Interoperability notes (choices where the docs left room)
-
-These are implemented by the simulator and expected by the CLI/recipe runner.
-They should be reconciled with firmware before hardware bring-up:
-
-- `info` includes extra fields beyond the v0.5 example: `hw`, `protocol`,
-  `simulated`, `vtref_mv`, `telemetry`, `capabilities` (array of command names),
-  full `target`/`ext` state objects. Hosts ignore unknown fields.
-- `measure.read`: flat aggregate fields listed above; averages/rounded
-  half-up; sample count `duration//interval + 1`; scheduled timestamps.
-- `power.*.cycle`: result includes `off_ms` (and `settle_ms` for target);
-  idempotent on/off; cycle is accepted from the off state and always waits
-  `off_ms` before turning on.
-- `telemetry.sample` includes both `input` and legacy `pd`; all four keys are
-  always present (unrequested = `null`).
-- `telemetry.start` requires both `channels` and `interval_ms`; starting while
-  active replaces the session. `interval_ms` default 100 exists only in the CLI,
-  not in the protocol.
-- `measure.read` default `interval_ms` 100 when omitted. `power.*.cycle` default
-  `off_ms` 200, `settle_ms` 0. These defaults are simulator choices where the
-  protocol docs gave ranges but no default.
-- `gpio.read` shapes: `{port,values}` with a port, `{ctrl,exp}` without.
-- Malformed envelopes get `id:null`; command errors echo the request id.
-- Unknown request argument keys are rejected with `E_ARG` by the simulator.
-- `power.ext.range.set auto` resets to high (including when already auto/low);
-  auto on enable/cycle starts high.
-- `fault`, `fault.clear`, and `sim.set` are extensions/behaviors beyond the
-  minimal command table: `fault`/`fault.clear` are documented in v0.5; `sim.set`
-  is simulator-only. VTREF is modeled from the documented v0.5 `on` check.
-- Errors carry free-form human messages; only `error.code` should be relied on.
-  `error.message` is not part of a stable contract.
+- **Canonical wire behavior is firmware's**, including id 0, ignored unknown
+  args, nested measure result, pd-only telemetry keys, gpio.read `ports` shape,
+  cycle defaults 100/0, and no auto-range dwell. The simulator matches these
+  for the shared subset.
+- **Host channel alias:** CLI and simulator accept `input` as an alias for
+  `pd` and map it before sending/echoing. Firmware rejects `input` (`E_ARG`);
+  serial users of `udbctl` can still type it because the CLI maps it. Raw JSONL
+  users must use `pd` with firmware.
+- **Simulator-only additions:** `sim.set`, faults/fault.clear, VTREF, input
+  model, state persistence, `simulated`/extra info fields and extra capability
+  names. They are additive and absent from firmware. A serial client must not
+  require them; CLI `sim ...` and `fault clear` are not portable to firmware.
+- **Recipe validation** is host-side and stricter than firmware's arg handling
+  (unknown recipe fields are rejected). Recipe `assert.input_active` and
+  `sim_set` are simulator-only; other asserts and shared steps work with
+  firmware.
+- **Parser limits:** host enforces the 1024-byte line limit and rejects
+  NaN/Infinity, but otherwise uses Python's JSON parser, which is more
+  permissive than firmware's fixed-pool parser. The CLI/recipes generate small,
+  canonical requests.
+- **Timing:** firmware blocked commands may emit events before their response;
+  the host client buffers/eventually reports them in arrival order, and CLI
+  JSONL output preserves arrival order. `measure` timestamps come from the
+  device clock (`ts_ms` since boot on firmware, monotonic ms on simulator).
+- **Host-only CSV field names** (`avg_mv`, `range_switches`, `pd_*`) are a
+  presentation flattening of firmware structures, not additional wire fields.
 
 ## Known limits and not implemented
 
-- Host milestone only: no firmware, hardware, schematic, or `.easyeda` changes.
-- Not implemented commands: `selftest`, `boot.set`, `reset.pulse`, `spi.xfer`,
-  `i2c.scan`, `i2c.xfer`, `trigger.pulse`, `trigger.arm`, `buzzer.beep`,
-  `macro.list/run/stop`, `fault` events from real protection, `uart`/`swo` data
-  channels, and on-device local macros. Unknown commands get `E_UNKNOWN`.
-- YAML steps `boot`, `reset`, `uart`, `swo`, `spi`, `i2c`, `trigger_out`,
-  `trigger_wait`, `run`, `buzzer` are not implemented and are rejected before
-  execution. `assert` supports state checks and current-range only.
-- `measure --csv` is aggregate-only (protocol limitation); use `telemetry` for
-  raw time series. There is no single command that returns both raw samples and
-  aggregate statistics; run `telemetry --csv` and `measure` separately if both
-  are needed.
-- Serial backend is untested on hardware. No auto-detection of ports; pass
-  `--serial-port`. No UART/SWO logging.
-- Simulator is not a safety or electrical model: constant loads, ideal
-  supplies, simple overcurrent latch, no noise/transients/thermal behavior;
-  timebase is best-effort and can burst telemetry after blocking commands.
-- State persistence is a single-user temp file without locking; concurrent CLI
-  invocations against the same state can race (last writer wins).
-- `--sim-state`/`--sim-fresh` and `sim ...` commands do not apply to serial
-  devices. `demo` is simulator-only.
-- Test suite requires PyYAML (installed); serial tests only exercise failure to
-  open; no tests require a physical device.
+- No hardware bring-up; serial backend untested on real CDC; firmware itself
+  still has placeholder target/HAL measurement/ctrl-GPIO behavior.
+- Firmware/host core do not implement: `selftest`, boot/reset, SPI/I²C,
+  trigger, buzzer, on-device macros, UART/SWO data channels, fault latches on
+  firmware, SOURCE software control, target 1.2 V supply, PD budgeting.
+- Host CLI/YAML do not implement the same unsupported steps; `run`/UART/etc.
+  are rejected during validation. Local Flash macros are absent.
+- `measure --csv` is aggregate-only; for raw time series use `telemetry --csv`.
+- Simulator is not an electrical/safety model: constant loads, ideal supplies,
+  simple overcurrent latch, no noise/transients/thermal behavior; HAL failures
+  are only injectable in the firmware mock harness, not in the host simulator.
+- Simulator state persistence is a single-user temp file without locking.
+- Firmware harness virtual time advances only on controls/blocking commands;
+  CLI telemetry windows against it produce no events without injected controls.
+  Interop tests cover event shape via the client and `@advance` controls.
+- `info.input`, `vtref_mv`, `simulated`, fault fields and extras are simulator
+  only; clients must treat them as optional.
+- Only the shared commands listed above are covered; commands listed in v0.5
+  return `E_UNKNOWN` on firmware.
 
 ## References
 
-- [README.md](../../README.md) — project overview and confirmed decisions.
-- [CHANGELOG.md](../../CHANGELOG.md) — version history (v0.5 protocol/CLI/YAML
-  introduced; v0.6–v0.9 changes reflected above).
-- [docs/report_v0.5.html](../../docs/report_v0.5.html) §6.2–6.6.
-- [docs/report_v0.6.html](../../docs/report_v0.6.html) §7 (input source, `pd`
-  alias).
-- [docs/report_v0.7.html](../../docs/report_v0.7.html) §6 (input telemetry,
-  range start high).
-- [docs/report_v0.8.html](../../docs/report_v0.8.html) §6 (30 V/5 A ext, target
-  2 A/3 A).
-- [docs/report_v0.9.html](../../docs/report_v0.9.html) §6.1 (protocol/CLI
-  boundary: `ilim_ma` 500–3000 mA, high range 0–5 A).
+- [firmware/README.md](../../firmware/README.md) — canonical core, harness
+  controls, host build, safety/state rules, sample/telemetry scheduling.
+- [firmware/src/udb_core.c](../../firmware/src/udb_core.c) — canonical
+  implementation.
+- [README.md](../../README.md), [CHANGELOG.md](../../CHANGELOG.md).
+- [docs/report_v0.5.html](../../docs/report_v0.5.html) §6.2–6.6;
+  [v0.6](../../docs/report_v0.6.html) §7;
+  [v0.7](../../docs/report_v0.7.html) §6;
+  [v0.8](../../docs/report_v0.8.html) §6;
+  [v0.9](../../docs/report_v0.9.html) §6.1.

@@ -160,6 +160,26 @@ class UdbClient:
             parts.append(f"device stderr: {stderr.strip()}")
         return "; ".join(parts)
 
+    # -- low-level writes ----------------------------------------------
+
+    def send_raw_line(self, line: str) -> None:
+        """Write one line without waiting for a response.
+
+        For advanced use and test-harness controls (the firmware host harness
+        accepts ``@source``/``@advance`` control lines). Do not call this while
+        another request is in flight. Newlines inside ``line`` are rejected.
+        """
+
+        if not isinstance(line, str) or "\n" in line or "\r" in line:
+            raise ValueError("raw line must be a single line of text")
+        with self._request_lock:
+            if not self._started:
+                self.start()
+            try:
+                self._transport.send_line(line)
+            except TransportError as exc:
+                raise UdbError(E_IO, str(exc)) from exc
+
     # -- requests -------------------------------------------------------
 
     def _allocate_id(self) -> int:

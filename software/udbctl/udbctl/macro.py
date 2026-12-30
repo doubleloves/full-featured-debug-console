@@ -50,7 +50,11 @@ from .protocol import (
     require_int,
     require_str,
 )
-from .reporting import write_measure_csv, write_telemetry_csv
+from .reporting import (
+    flatten_measure_result,
+    write_measure_csv,
+    write_telemetry_csv,
+)
 from .simulator import (
     EXT_LOAD_SIM_MAX_MA,
     EXT_SUPPLY_MAX_MV,
@@ -857,11 +861,12 @@ class RecipeRunner:
                 {"channel": channel, "duration_ms": 10, "interval_ms": 10},
             )
             result = response.get("result") or {}
-            actual = result.get("avg_ma")
+            # Firmware measure.read shape is nested: {"avg":{"mv","ma","mw"},...}.
+            actual = flatten_measure_result(result).get("avg_ma")
             if not isinstance(actual, (int, float)):
                 raise StepFailure(
                     "E_ASSERT",
-                    f"measure.read({channel}) result has no avg_ma: {result!r}",
+                    f"measure.read({channel}) result has no avg.ma: {result!r}",
                 )
             expected["avg_ma"] = [low, high]
             observed["avg_ma"] = actual

@@ -11,13 +11,27 @@ It intentionally models only the documented behaviour (plus a small, clearly
 marked simulator-only ``sim.set`` control command used to vary the simulated
 electrical environment and to inject faults). It does not touch hardware.
 
-Defaults and limits follow the v0.5 protocol plus later decisions:
+Shared protocol behavior follows the committed firmware core
+(``firmware/src/udb_core.c`` and ``firmware/README.md``), which is canonical:
 
-* target: 1800/3300/5000 mV, ``ilim_ma`` 500-3000 mA (v0.9), default 2000 mA;
-* external supply: 0-30 V / 5 A, auto range 30/20 mA hysteresis, start high;
-* input: ``input`` channel, ``pd`` accepted as a legacy alias (v0.6/v0.7);
-* SOURCE: OFF / INT / EXT mechanical switch semantics (INT for target,
-  EXT for external supply, outputs forced off when not selected).
+* request ids 1..4294967295; malformed requests/invalid ids get id 0; unknown
+  request args are ignored; max line length 1024 bytes;
+* target: 1800/3300/5000 mV, ``ilim_ma`` 500-3000 mA, default 2000 mA;
+* cycle defaults: off_ms 100, settle_ms 0 (actual elapsed timings reported);
+* external supply: 0-30 V / 5 A; auto range 30/20 mA hysteresis, adapts only
+  while ext is ON, starts HIGH, switches after the sample (no dwell); the
+  simulated LOW range clamps at 50 mA and HIGH at 5000 mA;
+* ``measure.read`` sampling: ceil(duration/interval) samples; nested
+  avg/min/max/last result; ext adds range/range_mode/range_switches;
+* telemetry data keys are target/ext/pd (no input key); channels are
+  target/ext/pd; this host also accepts "input" as a local alias for "pd";
+* SOURCE: OFF / INT / EXT mechanical switch (default OFF); outputs forced off
+  when not selected; SOURCE itself is changed only through simulator controls.
+
+Simulator-only additions: target/ext overcurrent faults + ``fault.clear``,
+external VTREF injection, the input-source model (``info.input``), persistent
+state files, and the ``sim.set`` command. They are additive and do not change
+the canonical shared responses for normal operation.
 """
 
 from __future__ import annotations
@@ -55,7 +69,7 @@ from .protocol import (
 # Documented limits / defaults
 # ---------------------------------------------------------------------------
 
-FW_VERSION = "0.9.0-sim"
+FW_VERSION = "0.1.0-sim"  # firmware baseline 0.1.0, simulator suffix
 HW_NAME = "UDB-1-sim"
 DEFAULT_SERIAL = "UDB1-SIM-0001"
 
@@ -67,19 +81,23 @@ TARGET_ILIM_MIN = 500
 TARGET_ILIM_MAX = 3000
 TARGET_ILIM_DEFAULT = 2000
 
-CYCLE_OFF_MIN, CYCLE_OFF_MAX, CYCLE_OFF_DEFAULT = 50, 5000, 200
+CYCLE_OFF_MIN, CYCLE_OFF_MAX, CYCLE_OFF_DEFAULT = 50, 5000, 100
 CYCLE_SETTLE_MIN, CYCLE_SETTLE_MAX, CYCLE_SETTLE_DEFAULT = 0, 2000, 0
 
 EXT_SUPPLY_MAX_MV = 30000
 EXT_CURRENT_MAX_MA = 5000  # high-range full scale / overcurrent threshold
-EXT_SUPPLY_DEFAULT_MV = 12000
+EXT_SUPPLY_DEFAULT_MV = 5000
+EXT_RANGE_LOW_LIMIT_MA = 50  # simulated LOW-range shunt clamp
+EXT_RANGE_HIGH_LIMIT_MA = EXT_CURRENT_MAX_MA  # HIGH-range clamp
 EXT_LOAD_SIM_MAX_MA = 8000  # simulator-only load knob (allows faults to be injected)
 TARGET_LOAD_SIM_MAX_MA = 5000
 EXTERNAL_VTREF_MAX_MV = 5500
 
-AUTO_RANGE_HIGH_MA = 30  # low -> high immediately above this
-AUTO_RANGE_LOW_MA = 20  # high -> low after AUTO_RANGE_DELAY_MS below this
-AUTO_RANGE_DELAY_MS = 100
+# Firmware auto-range: adapts only while ext is ON; LOW->HIGH above 30 mA,
+# HIGH->LOW below 20 mA. There is no dwell timer: the switch happens after the
+# sample that observed the current (the sample itself reports the old range).
+AUTO_RANGE_HIGH_MA = 30  # low -> high when sample current > 30 mA
+AUTO_RANGE_LOW_MA = 20  # high -> low when sample current < 20 mA
 
 MEASURE_DURATION_MIN, MEASURE_DURATION_MAX = 10, 60000
 MEASURE_INTERVAL_MIN, MEASURE_INTERVAL_MAX = 10, 1000
@@ -93,7 +111,10 @@ GPIO_DIRS = ("in", "out")
 
 INPUT_ACTIVES = ("data_hv", "pd_power", "data_5v", "none")
 INPUT_DEFAULTS = {
-    "data_hv": (15000, 600),
+    # data_hv/pd_power defaults match the firmware mock PD source (15 V / 500 mA);
+    # the input-source model itself (data_hv/pd_power/data_5v/none) is a
+    # simulator-only extension used by info.input and sim.set.
+    "data_hv": (15000, 500),
     "pd_power": (15000, 500),
     "data_5v": (5000, 900),
     "none": (0, 0),
@@ -108,8 +129,10 @@ INPUT_MV_MAX = 30000
 INPUT_MA_MAX = 5000
 
 SIM_DEFAULTS = {
+    # Electrical environment defaults mirror firmware's mock HAL defaults
+    # (target 120 mA; ext 100 mA / 5000 mV; pd 15000 mV / 500 mA).
     "target_load_ma": 120,
-    "ext_load_ma": 85,
+    "ext_load_ma": 100,
     "ext_supply_mv": EXT_SUPPLY_DEFAULT_MV,
     "external_vtref_mv": 0,
     "input_active": "data_hv",
@@ -141,6 +164,7 @@ CAPABILITIES = [
     "gpio.read",
     "telemetry.start",
     "telemetry.stop",
+    # Simulator-only extensions appended after the canonical firmware list:
     "fault.clear",
     "sim.set",
 ]
@@ -246,7 +270,6 @@ class Simulator:
         self.ext_range = "high"
         self.ext_range_mode = "auto"
         self.ext_fault: str | None = None
-        self._ext_low_since_ms: float | None = None
 
         # --- GPIO ----------------------------------------------------------
         self._gpio: dict[str, dict[str, list[Any]]] = {
@@ -262,7 +285,7 @@ class Simulator:
         self._telemetry: dict[str, Any] = {
             "active": False,
             "channels": [],
-            "interval_ms": None,
+            "interval_ms": 0,
             "next_due_ms": None,
         }
         self._events: deque[dict[str, Any]] = deque()
@@ -373,62 +396,63 @@ class Simulator:
             "mw": milliwatts(self.target_mv, self.target_load_ma),
         }
 
-    def _set_ext_range(self, new_range: str, now_ms: float) -> None:
-        if new_range == self.ext_range:
-            return
-        self.ext_range = new_range
-        self._queue_power_state(int(now_ms))
-
-    def _update_ext_range(self, now_ms: float) -> None:
-        """Advance the auto-range state machine at time ``now_ms``.
-
-        * ``high`` mode: high range is forced (0-5 A).
-        * ``auto`` mode starts high; low -> high above 30 mA immediately;
-          high -> low after the current stays below 20 mA for 100 ms.
-        """
-
-        if self.ext_range_mode == "high":
-            self._ext_low_since_ms = None
-            self._set_ext_range("high", now_ms)
-            return
-        if not self.ext_on:
-            self._ext_low_since_ms = None
-            return
-        load = self.ext_load_ma
-        if self.ext_range == "high":
-            if load > AUTO_RANGE_HIGH_MA:
-                self._ext_low_since_ms = None
-            elif load < AUTO_RANGE_LOW_MA:
-                if self._ext_low_since_ms is None:
-                    self._ext_low_since_ms = now_ms
-                elif now_ms - self._ext_low_since_ms >= AUTO_RANGE_DELAY_MS:
-                    self._set_ext_range("low", now_ms)
-                    self._ext_low_since_ms = None
-            else:
-                self._ext_low_since_ms = None
-        else:  # low range
-            if load > AUTO_RANGE_HIGH_MA:
-                self._set_ext_range("high", now_ms)
-                self._ext_low_since_ms = None
-
-    def _sample_ext(self, now_ms: float) -> dict[str, Any]:
-        self._update_ext_range(now_ms)
-        if not self.ext_on:
-            return {"mv": 0, "ma": 0, "mw": 0, "range": self.ext_range}
-        return {
-            "mv": self.ext_supply_mv,
-            "ma": self.ext_load_ma,
-            "mw": milliwatts(self.ext_supply_mv, self.ext_load_ma),
-            "range": self.ext_range,
-        }
-
-    def _sample_input(self) -> dict[str, Any]:
+    def _sample_pd(self) -> dict[str, int]:
         return {
             "mv": self.input_mv,
             "ma": self.input_ma,
             "mw": milliwatts(self.input_mv, self.input_ma),
-            "active": self.input_active,
         }
+
+    def _sample_ext(self) -> dict[str, Any]:
+        """Ext sample on the currently selected range (firmware mock model).
+
+        The LOW range clamps at 50 mA and the HIGH range at 5000 mA. Switching
+        is decided *after* the sample by :meth:`_auto_range_step`.
+        """
+
+        if not self.ext_on:
+            return {"mv": 0, "ma": 0, "mw": 0, "range": self.ext_range}
+        limit = (
+            EXT_RANGE_LOW_LIMIT_MA
+            if self.ext_range == "low"
+            else EXT_RANGE_HIGH_LIMIT_MA
+        )
+        ma = min(self.ext_load_ma, limit)
+        return {
+            "mv": self.ext_supply_mv,
+            "ma": ma,
+            "mw": milliwatts(self.ext_supply_mv, ma),
+            "range": self.ext_range,
+        }
+
+    def _auto_range_step(self, sample: Mapping[str, Any]) -> bool:
+        """Apply firmware auto-range hysteresis after one ext sample.
+
+        Only adapts while auto mode is active and the ext output is ON. The
+        sample is on the old range; a switch takes effect for the next sample
+        and queues a ``power.state`` event (after the sample event, if any).
+        Returns True when the range changed.
+        """
+
+        if self.ext_range_mode != "auto" or not self.ext_on:
+            return False
+        wanted = self.ext_range
+        if self.ext_range == "high" and sample["ma"] < AUTO_RANGE_LOW_MA:
+            wanted = "low"
+        elif self.ext_range == "low" and sample["ma"] > AUTO_RANGE_HIGH_MA:
+            wanted = "high"
+        if wanted == self.ext_range:
+            return False
+        self.ext_range = wanted
+        self._queue_power_state()
+        return True
+
+    def _sample_channel(self, channel: str) -> dict[str, Any]:
+        if channel == "target":
+            return self._sample_target()
+        if channel == "ext":
+            return self._sample_ext()
+        return self._sample_pd()
 
     def _input_result(self) -> dict[str, Any]:
         return {
@@ -448,75 +472,67 @@ class Simulator:
     # Event draining / telemetry
     # ------------------------------------------------------------------
 
-    def _generate_due_telemetry(self, now_ms: float) -> None:
-        """Queue telemetry samples whose scheduled time is <= ``now_ms``.
+    def _telemetry_sample(self) -> tuple[dict[str, Any], dict[str, Any] | None]:
+        """Build one firmware-shaped sample: data keys target/ext/pd only."""
 
-        Telemetry is generated lazily from the simulator clock. Range switches
-        triggered while sampling queue ``power.state`` events directly; the
-        generated samples are appended after those.
+        channels = self._telemetry["channels"]
+        data: dict[str, Any] = {"target": None, "ext": None, "pd": None}
+        ext_sample: dict[str, Any] | None = None
+        if "target" in channels:
+            data["target"] = self._sample_target()
+        if "ext" in channels:
+            ext_sample = self._sample_ext()
+            data["ext"] = ext_sample
+        if "pd" in channels:
+            data["pd"] = self._sample_pd()
+        return data, ext_sample
+
+    def _generate_due_telemetry(self, now_ms: float) -> None:
+        """Emit at most one due telemetry sample at the current tick time.
+
+        Mirrors ``udb_core_tick``: a sample is taken when ``now >= next_due``
+        and the next due time is ``now + interval``; missed slots are skipped,
+        never burst-replayed. The ``telemetry.sample`` event is queued first,
+        then an ext auto-range switch (if any) queues ``power.state``, matching
+        firmware ordering. ``ts_ms`` is the tick time, not the stale due time.
         """
 
         telemetry = self._telemetry
         if not telemetry["active"] or telemetry["next_due_ms"] is None:
             return
-        generated: list[dict[str, Any]] = []
-        guard = 0
-        while telemetry["next_due_ms"] <= now_ms + 1e-9:
-            due = telemetry["next_due_ms"]
-            telemetry["next_due_ms"] = due + telemetry["interval_ms"]
-            generated.append(
-                event_message(
-                    "telemetry.sample",
-                    int(due),
-                    self._telemetry_sample(due),
-                )
-            )
-            guard += 1
-            if guard >= 1_000_000:  # pathological clock jump / interval guard
-                telemetry["next_due_ms"] = now_ms + telemetry["interval_ms"]
-                break
-        self._events.extend(generated)
+        if telemetry["next_due_ms"] > now_ms + 1e-9:
+            return
+        data, ext_sample = self._telemetry_sample()
+        self._events.append(
+            event_message("telemetry.sample", int(now_ms), data)
+        )
+        if ext_sample is not None:
+            self._auto_range_step(ext_sample)
+        telemetry["next_due_ms"] = now_ms + telemetry["interval_ms"]
 
     def _sleep_and_pump(self, ms: float) -> None:
-        """Sleep in short chunks, streaming due telemetry on the way."""
+        """Wait in <=10 ms slices, ticking telemetry/SOURCE like firmware."""
 
         remaining = float(ms)
         while remaining > 0:
-            chunk = min(remaining, 50.0)
+            chunk = min(remaining, 10.0)
             self._sleep(chunk)
             remaining -= chunk
             self._generate_due_telemetry(self._clock_ms())
 
     def drain_events(self) -> list[dict[str, Any]]:
-        """Return all queued events, generating due telemetry samples first.
+        """Tick once and return all queued events.
 
-        Telemetry is generated lazily from the simulator clock, so this method
-        must be called periodically (the JSONL server does so, and also wakes
-        up at :meth:`next_deadline_ms`) to stream samples.
+        The JSONL server calls this on every loop iteration and wakes up at
+        :meth:`next_deadline_ms`, so due telemetry is emitted close to its
+        scheduled time while idle. A late call emits only one sample and skips
+        missed slots, mirroring firmware.
         """
 
         self._generate_due_telemetry(self._clock_ms())
         events = list(self._events)
         self._events.clear()
         return events
-
-    def _telemetry_sample(self, due_ms: float) -> dict[str, Any]:
-        channels = self._telemetry["channels"]
-        data: dict[str, Any] = {
-            "target": None,
-            "ext": None,
-            "input": None,
-            "pd": None,
-        }
-        if "target" in channels:
-            data["target"] = self._sample_target()
-        if "ext" in channels:
-            data["ext"] = self._sample_ext(due_ms)
-        if "input" in channels:
-            input_sample = self._sample_input()
-            data["input"] = input_sample
-            data["pd"] = dict(input_sample)  # legacy v0.5 key
-        return data
 
     # ------------------------------------------------------------------
     # Request handling
@@ -554,34 +570,42 @@ class Simulator:
     # ------------------------------------------------------------------
 
     def _cmd_info(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        reject_unknown_keys(args, ())
+        # Unknown args are ignored (firmware semantics).
+        target: dict[str, Any] = {
+            "mv": self.target_mv,
+            "ilim_ma": self.target_ilim_ma,
+            "on": self.target_on,
+        }
+        target_fault = self._fault_view(self.target_fault)
+        if target_fault is not None:
+            target["fault"] = target_fault  # simulator-only extension field
+        ext: dict[str, Any] = {
+            "on": self.ext_on,
+            "range_mode": self.ext_range_mode,
+            "range": self.ext_range,
+        }
+        ext_fault = self._fault_view(self.ext_fault)
+        if ext_fault is not None:
+            ext["fault"] = ext_fault  # simulator-only extension field
         return {
+            # Canonical firmware-shaped fields:
             "fw": FW_VERSION,
+            "protocol": PROTOCOL_NAME,
             "hw": HW_NAME,
             "serial": self.serial,
-            "protocol": PROTOCOL_NAME,
-            "simulated": True,
             "source": self.source,
-            "target": {
-                "mv": self.target_mv,
-                "ilim_ma": self.target_ilim_ma,
-                "on": self.target_on,
-                "fault": self._fault_view(self.target_fault),
-            },
-            "ext": {
-                "on": self.ext_on,
-                "range": self.ext_range,
-                "range_mode": self.ext_range_mode,
-                "fault": self._fault_view(self.ext_fault),
-            },
-            "input": self._input_result(),
-            "vtref_mv": self.target_mv if self.target_on else self.external_vtref_mv,
+            "target": target,
+            "ext": ext,
             "telemetry": {
                 "active": self._telemetry["active"],
+                "interval_ms": self._telemetry["interval_ms"] or 0,
                 "channels": list(self._telemetry["channels"]),
-                "interval_ms": self._telemetry["interval_ms"],
             },
             "capabilities": list(CAPABILITIES),
+            # Simulator-only additive fields (firmware-shaped hosts ignore them):
+            "simulated": True,
+            "input": self._input_result(),
+            "vtref_mv": self.target_mv if self.target_on else self.external_vtref_mv,
         }
 
     # ------------------------------------------------------------------
@@ -591,7 +615,7 @@ class Simulator:
     def _cmd_power_target_set(
         self, args: Mapping[str, Any]
     ) -> dict[str, Any]:
-        reject_unknown_keys(args, ("mv", "ilim_ma"))
+        # Unknown args are ignored (firmware semantics).
         if "mv" not in args:
             raise ProtocolError(E_ARG, "missing required argument 'mv'")
         mv = require_int(args, "mv")
@@ -609,11 +633,9 @@ class Simulator:
         if self.target_on:
             raise ProtocolError(
                 E_STATE,
-                "target output is ON; turn it off before changing the setpoint",
+                "target output is ON; turn it off before changing settings",
             )
-        changed = (
-            mv != self.target_mv or ilim_ma != self.target_ilim_ma
-        )
+        changed = mv != self.target_mv or ilim_ma != self.target_ilim_ma
         self.target_mv = mv
         self.target_ilim_ma = ilim_ma
         if changed:
@@ -637,7 +659,7 @@ class Simulator:
             raise ProtocolError(
                 E_SAFETY,
                 f"external VTREF detected ({self.external_vtref_mv} mV); "
-                "target is already powered externally",
+                "refusing to drive target",
             )
         if self.target_load_ma > self.target_ilim_ma:
             self.target_fault = "E_OVERCURRENT"
@@ -652,7 +674,6 @@ class Simulator:
         return {"mv": self.target_mv, "ilim_ma": self.target_ilim_ma, "on": on}
 
     def _cmd_power_target_on(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        reject_unknown_keys(args, ())
         if self.target_on:
             return self._target_state_result(on=True)
         self._require_target_on_preconditions()
@@ -661,7 +682,6 @@ class Simulator:
         return self._target_state_result(on=True)
 
     def _cmd_power_target_off(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        reject_unknown_keys(args, ())
         if self.target_on:
             self.target_on = False
             self._queue_power_state()
@@ -670,7 +690,7 @@ class Simulator:
     def _cmd_power_target_cycle(
         self, args: Mapping[str, Any]
     ) -> dict[str, Any]:
-        reject_unknown_keys(args, ("off_ms", "settle_ms"))
+        # Defaults follow firmware: off_ms 100, settle_ms 0.
         off_ms = require_int(
             args,
             "off_ms",
@@ -690,11 +710,20 @@ class Simulator:
             self.target_on = False
             self._queue_power_state()
         self._sleep_and_pump(off_ms)
+        # Firmware checks VTREF again after the off window, before re-enabling.
+        if self.external_vtref_mv > 0:
+            raise ProtocolError(
+                E_SAFETY,
+                "external VTREF present; refusing to drive target",
+            )
         self.target_on = True
         self._queue_power_state()
         if settle_ms:
             self._sleep_and_pump(settle_ms)
         result = self._target_state_result(on=True)
+        # Like the firmware mock, report the requested cycle timings. Real
+        # firmware hardware reports measured actuals, which can be slightly
+        # larger due to tick/sleep granularity.
         result.update({"off_ms": off_ms, "settle_ms": settle_ms})
         return result
 
@@ -732,31 +761,27 @@ class Simulator:
             "range_mode": self.ext_range_mode,
         }
 
+    def _ext_enable(self) -> None:
+        """Enable ext and always start on HIGH (firmware ext_enable)."""
+
+        self.ext_on = True
+        self.ext_range = "high"
+
     def _cmd_power_ext_on(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        reject_unknown_keys(args, ())
         if self.ext_on:
             return self._ext_state_result()
         self._require_ext_on_preconditions()
-        self.ext_on = True
-        self._ext_low_since_ms = None
-        if self.ext_range_mode == "auto":
-            # v0.7: always start in the high range, then auto-range down.
-            self.ext_range = "high"
-            if self.ext_load_ma < AUTO_RANGE_LOW_MA:
-                self._ext_low_since_ms = self._clock_ms()
+        self._ext_enable()
         self._queue_power_state()
         return self._ext_state_result()
 
     def _cmd_power_ext_off(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        reject_unknown_keys(args, ())
         if self.ext_on:
             self.ext_on = False
-            self._ext_low_since_ms = None
             self._queue_power_state()
         return self._ext_state_result()
 
     def _cmd_power_ext_cycle(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        reject_unknown_keys(args, ("off_ms",))
         off_ms = require_int(
             args,
             "off_ms",
@@ -767,15 +792,9 @@ class Simulator:
         self._require_ext_on_preconditions()
         if self.ext_on:
             self.ext_on = False
-            self._ext_low_since_ms = None
             self._queue_power_state()
         self._sleep_and_pump(off_ms)
-        self.ext_on = True
-        self._ext_low_since_ms = None
-        if self.ext_range_mode == "auto":
-            self.ext_range = "high"
-            if self.ext_load_ma < AUTO_RANGE_LOW_MA:
-                self._ext_low_since_ms = self._clock_ms()
+        self._ext_enable()
         self._queue_power_state()
         result = self._ext_state_result()
         result.update({"off_ms": off_ms})
@@ -784,27 +803,23 @@ class Simulator:
     def _cmd_power_ext_range_set(
         self, args: Mapping[str, Any]
     ) -> dict[str, Any]:
-        reject_unknown_keys(args, ("mode",))
         mode = require_enum(args, "mode", ("auto", "high"))
         before = (self.ext_range_mode, self.ext_range)
+        # Both modes start/remain on HIGH; LOW can never be forced.
         self.ext_range_mode = mode
-        self._ext_low_since_ms = None
-        # high is forced high; auto (re)starts in the high range.
         self.ext_range = "high"
-        if mode == "auto" and self.ext_on and self.ext_load_ma < AUTO_RANGE_LOW_MA:
-            self._ext_low_since_ms = self._clock_ms()
         if before != (self.ext_range_mode, self.ext_range):
             self._queue_power_state()
-        return {"mode": mode, "range": self.ext_range}
+        return {"mode": mode, "range": "high"}
 
     # ------------------------------------------------------------------
     # Measurement
     # ------------------------------------------------------------------
 
     def _cmd_measure_read(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        reject_unknown_keys(args, ("channel", "duration_ms", "interval_ms"))
+        # Unknown args are ignored (firmware semantics).
         if "channel" not in args:
-            raise ProtocolError(E_ARG, "missing required argument 'channel'")
+            raise ProtocolError(E_ARG, "channel must be target, ext or pd")
         channel = normalize_channel(args["channel"])
         duration_ms = require_int(
             args,
@@ -820,53 +835,52 @@ class Simulator:
             default=MEASURE_INTERVAL_DEFAULT,
         )
 
+        # Firmware sampling rule: samples at start + k*interval for
+        # k = 0..ceil(duration/interval)-1, then wait out the remainder so
+        # end - start == duration. No sample is taken at start + duration.
+        # The sample count is fixed by the rule. Like the firmware mock, the
+        # reported start/end are scheduled timestamps; real host sleeps may
+        # overshoot, in which case the remaining samples are taken immediately
+        # and the response still reports end_ms = start_ms + duration_ms.
+        sample_count = (duration_ms + interval_ms - 1) // interval_ms
         start_ms = self._clock_ms()
-        count = duration_ms // interval_ms + 1
-        samples: list[dict[str, Any]] = []
-        for index in range(count):
-            if index > 0:
-                self._sleep(interval_ms)
-            scheduled_ms = start_ms + index * interval_ms
-            if channel == "target":
-                samples.append(self._sample_target())
-            elif channel == "ext":
-                samples.append(self._sample_ext(scheduled_ms))
+        accumulated: list[dict[str, Any]] = []
+        range_switches = 0
+        for index in range(sample_count):
+            sample = self._sample_channel(channel)
+            accumulated.append(sample)
+            if channel == "ext" and self._auto_range_step(sample):
+                range_switches += 1
+            elapsed = self._clock_ms() - start_ms
+            if index + 1 < sample_count:
+                target_next = (index + 1) * interval_ms
+                if elapsed < target_next:
+                    self._sleep_and_pump(target_next - elapsed)
             else:
-                samples.append(self._sample_input())
-            # Emit due telemetry with the state seen by this sample so that a
-            # concurrent telemetry stream tracks range switches correctly.
-            self._generate_due_telemetry(scheduled_ms)
-        remainder = duration_ms - (count - 1) * interval_ms
-        if remainder > 0:
-            self._sleep(remainder)
+                if elapsed < duration_ms:
+                    self._sleep_and_pump(duration_ms - elapsed)
         end_ms = start_ms + duration_ms
-        self._generate_due_telemetry(end_ms)
 
         result: dict[str, Any] = {
             "channel": channel,
-            "samples": count,
-            "start_ts_ms": int(start_ms),
-            "end_ts_ms": int(end_ms),
+            "samples": len(accumulated),
+            "start_ms": int(start_ms),
+            "end_ms": int(start_ms) + duration_ms,
             "duration_ms": duration_ms,
             "interval_ms": interval_ms,
         }
+        for group in ("avg", "min", "max", "last"):
+            result[group] = {}
         for quantity in ("mv", "ma", "mw"):
-            values = [int(sample[quantity]) for sample in samples]
-            result[f"avg_{quantity}"] = mean_int(values)
-            result[f"min_{quantity}"] = min(values)
-            result[f"max_{quantity}"] = max(values)
-            result[f"last_{quantity}"] = values[-1]
+            values = [int(sample[quantity]) for sample in accumulated]
+            result["avg"][quantity] = mean_int(values)
+            result["min"][quantity] = min(values)
+            result["max"][quantity] = max(values)
+            result["last"][quantity] = values[-1]
         if channel == "ext":
             result["range"] = self.ext_range
             result["range_mode"] = self.ext_range_mode
-            result["range_switched"] = any(
-                sample["range"] != samples[0]["range"] for sample in samples
-            )
-        elif channel == "input":
-            result["active"] = self.input_active
-            result["active_changed"] = any(
-                sample["active"] != samples[0]["active"] for sample in samples
-            )
+            result["range_switches"] = range_switches
         return result
 
     # ------------------------------------------------------------------
@@ -874,15 +888,22 @@ class Simulator:
     # ------------------------------------------------------------------
 
     def _cmd_gpio_config(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        reject_unknown_keys(args, ("port", "channel", "dir"))
         port = require_enum(args, "port", GPIO_PORTS)
         channel = require_int(args, "channel", minimum=0, maximum=GPIO_CHANNELS - 1)
         direction = require_enum(args, "dir", GPIO_DIRS)
-        self._gpio[port]["dirs"][channel] = direction
+        state = self._gpio[port]
+        was_output = state["dirs"][channel] == "out"
+        if direction == "out":
+            if not was_output:
+                # Firmware drives the latch low before enabling the driver.
+                state["out"][channel] = 0
+            state["dirs"][channel] = "out"
+        else:
+            state["dirs"][channel] = "in"
+            state["out"][channel] = 0  # firmware clears the latch on config in
         return {"port": port, "channel": channel, "dir": direction}
 
     def _cmd_gpio_write(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        reject_unknown_keys(args, ("port", "channel", "value"))
         port = require_enum(args, "port", GPIO_PORTS)
         channel = require_int(args, "channel", minimum=0, maximum=GPIO_CHANNELS - 1)
         value = require_int(args, "value", minimum=0, maximum=1)
@@ -906,20 +927,24 @@ class Simulator:
         return levels
 
     def _cmd_gpio_read(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        reject_unknown_keys(args, ("port",))
         port = require_enum(args, "port", GPIO_PORTS, default=None)
         if port is not None:
             return {"port": port, "values": self._gpio_port_levels(port)}
-        return {name: self._gpio_port_levels(name) for name in GPIO_PORTS}
+        # Canonical firmware shape: {"ports":{"ctrl":[...],"exp":[...]}}.
+        return {
+            "ports": {
+                name: self._gpio_port_levels(name) for name in GPIO_PORTS
+            }
+        }
 
     # ------------------------------------------------------------------
     # Telemetry
     # ------------------------------------------------------------------
 
     def _cmd_telemetry_start(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        reject_unknown_keys(args, ("channels", "interval_ms"))
+        # Validate everything before committing (firmware has no partial commit).
         if "channels" not in args:
-            raise ProtocolError(E_ARG, "missing required argument 'channels'")
+            raise ProtocolError(E_ARG, "channels must be an array of channel names")
         channels = normalize_channels(args["channels"])
         interval_ms = require_int(
             args,
@@ -931,7 +956,7 @@ class Simulator:
         self._telemetry.update(
             {
                 "active": True,
-                "channels": channels,
+                "channels": list(channels),
                 "interval_ms": interval_ms,
                 "next_due_ms": now_ms + interval_ms,
             }
@@ -943,23 +968,23 @@ class Simulator:
         }
 
     def _cmd_telemetry_stop(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        reject_unknown_keys(args, ())
         self._telemetry.update(
             {
                 "active": False,
                 "channels": [],
-                "interval_ms": None,
+                "interval_ms": 0,
                 "next_due_ms": None,
             }
         )
-        return {"active": False, "channels": [], "interval_ms": None}
+        return {"active": False}
 
     # ------------------------------------------------------------------
     # Faults
     # ------------------------------------------------------------------
 
     def _cmd_fault_clear(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        reject_unknown_keys(args, ())
+        # Simulator-only extension; unknown args are ignored like other no-arg
+        # firmware commands.
         reasons: list[str] = []
         if self.target_fault and self.target_load_ma > self.target_ilim_ma:
             reasons.append(
@@ -1139,14 +1164,6 @@ class Simulator:
             self.target_on = False
         if self.source != "ext" and self.ext_on:
             self.ext_on = False
-            self._ext_low_since_ms = None
-        if self.ext_on and self.ext_range_mode == "auto" and self.ext_range == "high":
-            # Start/clear the <20 mA dwell timer at the moment the load changes.
-            if self.ext_load_ma < AUTO_RANGE_LOW_MA:
-                if self._ext_low_since_ms is None:
-                    self._ext_low_since_ms = self._clock_ms()
-            else:
-                self._ext_low_since_ms = None
 
         # If the new load exceeds the active protection threshold while an
         # output is enabled, trip it exactly like the hardware would.
@@ -1156,7 +1173,6 @@ class Simulator:
             self._queue_fault("target")
         if self.ext_on and self.ext_load_ma > EXT_CURRENT_MAX_MA:
             self.ext_on = False
-            self._ext_low_since_ms = None
             self.ext_fault = "E_OVERCURRENT"
             self._queue_fault("ext")
 
@@ -1380,7 +1396,6 @@ class Simulator:
         self.ext_range = ext_range
         self.ext_range_mode = ext_range_mode
         self.ext_fault = ext_fault
-        self._ext_low_since_ms = None
         self._gpio = gpio_new
         self.target_load_ma = target_load
         self.ext_load_ma = ext_load

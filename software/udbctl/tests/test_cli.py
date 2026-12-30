@@ -57,6 +57,7 @@ class HelpAndInfoTests(CliCase):
             "raw",
             "demo",
             "serve",
+            "--process-cmd",
             "--sim-state",
         ):
             self.assertIn(token, result.stdout)
@@ -107,6 +108,25 @@ class HelpAndInfoTests(CliCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("only valid with --device serial", result.stderr)
 
+    def test_process_backend_usage_errors(self) -> None:
+        result = run_cli("--device", "process", "info")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--process-cmd is required with --device process", result.stderr)
+        result = run_cli(
+            "--device", "process", "--process-cmd", "/bin/false", "--sim-source", "ext", "info"
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("only valid with --device sim", result.stderr)
+        result = run_cli("--process-cmd", "/bin/false", "info")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--process-cmd is only valid with --device process", result.stderr)
+        result = run_cli(
+            "--device", "process", "--process-cmd", "/bin/false",
+            "--serial-port", "/dev/null", "info",
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--serial-port is only valid with --device serial", result.stderr)
+
 
 class PersistentSimulatorCliTests(CliCase):
     def test_target_state_persists_across_invocations(self) -> None:
@@ -141,10 +161,9 @@ class PersistentSimulatorCliTests(CliCase):
             "--json",
         )
         measure = self.frames(result)[-1]["result"]
-        self.assertEqual(measure["samples"], 4)
-        self.assertEqual(measure["avg_mv"], 5000)
-        self.assertEqual(measure["avg_ma"], 120)
-        self.assertEqual(measure["avg_mw"], 600)
+        # Firmware rule: ceil(60/20) = 3 samples at 0/20/40.
+        self.assertEqual(measure["samples"], 3)
+        self.assertEqual(measure["avg"], {"mv": 5000, "ma": 120, "mw": 600})
         result = self.run_ok("info", "--sim-state", self.state, "--json")
         info = self.frames(result)[0]["result"]
         self.assertTrue(info["target"]["on"])
@@ -228,7 +247,7 @@ class PersistentSimulatorCliTests(CliCase):
         result = self.run_ok("gpio", "read", "--sim-state", self.state, "--json")
         self.assertEqual(
             self.frames(result)[0]["result"],
-            {"ctrl": [0, 0, 0, 0], "exp": [1, 0, 0, 0]},
+            {"ports": {"ctrl": [0, 0, 0, 0], "exp": [1, 0, 0, 0]}},
         )
         result = self.run_ok("gpio", "read", "--port", "ctrl", "--sim-state", self.state)
         self.assertIn("gpio ctrl: [0, 0, 0, 0]", result.stdout)
@@ -255,8 +274,8 @@ class PersistentSimulatorCliTests(CliCase):
         frames = self.frames(result)
         self.assertEqual(len(frames), 1)
         measure = frames[0]["result"]
-        self.assertEqual(measure["samples"], 5)
-        self.assertEqual(measure["avg_mv"], 3300)
+        self.assertEqual(measure["samples"], 4)  # ceil(80/20)
+        self.assertEqual(measure["avg"]["mv"], 3300)
         # The human "csv file:" notice is not emitted in JSON mode.
         self.assertNotIn("csv file:", result.stdout)
         with open(csv_path, newline="", encoding="utf-8") as handle:
@@ -264,14 +283,16 @@ class PersistentSimulatorCliTests(CliCase):
         self.assertEqual(len(rows), 1)
         row = rows[0]
         self.assertEqual(row["channel"], "target")
-        self.assertEqual(row["samples"], "5")
+        self.assertEqual(row["samples"], "4")
         self.assertEqual(row["duration_ms"], "80")
         self.assertEqual(row["interval_ms"], "20")
         self.assertEqual(row["avg_mv"], "3300")
         self.assertEqual(row["avg_ma"], "120")
         self.assertEqual(row["avg_mw"], "396")
         self.assertEqual(row["range"], "")
-        self.assertEqual(row["range_switched"], "")
+        self.assertEqual(row["range_switches"], "")
+        self.assertIn("start_ms", row)
+        self.assertNotIn("start_ts_ms", row)
 
     def test_measure_human_and_validation_errors(self) -> None:
         result = self.run_ok(
@@ -283,7 +304,7 @@ class PersistentSimulatorCliTests(CliCase):
             "--interval-ms",
             "25",
         )
-        self.assertIn("channel: target | samples: 3", result.stdout)
+        self.assertIn("channel: target | samples: 2", result.stdout)
         self.assertIn("avg: 0 mV, 0 mA, 0 mW", result.stdout)
         for args, message in (
             (("--duration", "5ms"), "--duration must be in 10..60000"),
@@ -328,17 +349,18 @@ class TelemetryCliTests(CliCase):
         responses = [f for f in frames if "id" in f and "ok" in f]
         self.assertEqual(len(responses), 2)
         self.assertTrue(responses[0]["result"]["active"])
-        self.assertEqual(responses[0]["result"]["channels"], ["target", "input"])
-        self.assertFalse(responses[1]["result"]["active"])
+        self.assertEqual(responses[0]["result"]["channels"], ["target", "pd"])
+        self.assertEqual(responses[1]["result"], {"active": False})
         telemetry = [f for f in frames if f.get("event") == "telemetry.sample"]
         self.assertGreaterEqual(len(telemetry), 3)
         self.assertLessEqual(len(telemetry), 6)
         for event in telemetry:
             data = event["data"]
+            self.assertEqual(set(data), {"target", "ext", "pd"})
             self.assertEqual(data["target"], {"mv": 3300, "ma": 120, "mw": 396})
-            self.assertEqual(data["input"]["mv"], 15000)
-            self.assertEqual(data["pd"], data["input"])
+            self.assertEqual(data["pd"], {"mv": 15000, "ma": 500, "mw": 7500})
             self.assertIsNone(data["ext"])
+            self.assertNotIn("input", data)
         with open(csv_path, newline="", encoding="utf-8") as handle:
             reader = csv.DictReader(handle)
             rows = list(reader)
@@ -346,9 +368,34 @@ class TelemetryCliTests(CliCase):
         self.assertEqual(len(rows), len(telemetry))
         self.assertEqual(rows[0]["target_mv"], "3300")
         self.assertEqual(rows[0]["target_ma"], "120")
-        self.assertEqual(rows[0]["input_active"], "data_hv")
+        self.assertEqual(rows[0]["pd_mv"], "15000")
+        self.assertEqual(rows[0]["pd_ma"], "500")
+        self.assertEqual(rows[0]["pd_mw"], "7500")
         self.assertIn("ext_range", header)
-        self.assertNotIn("pd_mv", header)
+        self.assertIn("pd_mv", header)
+        self.assertNotIn("input_mv", header)
+
+    def test_telemetry_input_alias_maps_to_pd(self) -> None:
+        result = self.run_ok(
+            "telemetry",
+            "--channels",
+            "input",
+            "--interval-ms",
+            "50",
+            "--duration",
+            "60ms",
+            "--json",
+        )
+        frames = self.frames(result)
+        responses = [f for f in frames if "id" in f and "ok" in f]
+        self.assertEqual(responses[0]["result"]["channels"], ["pd"])
+        self.assertEqual(responses[1]["result"], {"active": False})
+        for event in frames:
+            if event.get("event") == "telemetry.sample":
+                self.assertEqual(set(event["data"]), {"target", "ext", "pd"})
+                self.assertEqual(
+                    event["data"]["pd"], {"mv": 15000, "ma": 500, "mw": 7500}
+                )
 
     def test_telemetry_human_stream(self) -> None:
         result = self.run_ok(
@@ -405,9 +452,8 @@ class RawCliTests(CliCase):
         self.assertEqual([r["id"] for r in responses], [1, 2, 3, 4, 5])
         self.assertTrue(all(r["ok"] for r in responses))
         measure = responses[3]["result"]
-        self.assertEqual(measure["avg_mv"], 5000)
-        self.assertEqual(measure["avg_ma"], 120)
-        self.assertEqual(measure["samples"], 4)
+        self.assertEqual(measure["avg"], {"mv": 5000, "ma": 120, "mw": 600})
+        self.assertEqual(measure["samples"], 3)  # ceil(60/20)
         events = [f for f in frames if f.get("event") == "power.state"]
         # --sim-source int presets the mechanical switch (one event), then the
         # target set / on / off transitions each emit an event.
@@ -443,6 +489,7 @@ class RawCliTests(CliCase):
             ("not json\n", "invalid JSON"),
             ('{"id":1}\n', "'cmd' must be a non-empty string"),
             ('{"cmd":"info","args":[]}\n', "'args' must be a JSON object"),
+            ('{"cmd":"info","args":null}\n', "'args' must be a JSON object"),
             ('{"id":0,"cmd":"info"}\n', "'id' must be an integer"),
             ("", "no JSONL requests supplied"),
             ("   \n\n", "no JSONL requests supplied"),
@@ -458,16 +505,19 @@ class RawCliTests(CliCase):
             "raw",
             "--follow-ms",
             "170",
-            '{"id":10,"cmd":"telemetry.start","args":{"channels":["target","input"],"interval_ms":50}}',
+            '{"id":10,"cmd":"telemetry.start","args":{"channels":["target","pd"],"interval_ms":50}}',
         )
         frames = self.frames(result)
         self.assertEqual(frames[0]["id"], 10)
         self.assertTrue(frames[0]["ok"])
         telemetry = [f for f in frames if f.get("event") == "telemetry.sample"]
         self.assertGreaterEqual(len(telemetry), 2)
-        self.assertEqual(set(telemetry[0]["data"]), {"target", "ext", "input", "pd"})
+        self.assertEqual(set(telemetry[0]["data"]), {"target", "ext", "pd"})
         self.assertIsNone(telemetry[0]["data"]["ext"])
-        self.assertEqual(telemetry[0]["data"]["input"]["mv"], 15000)
+        self.assertEqual(
+            telemetry[0]["data"]["pd"], {"mv": 15000, "ma": 500, "mw": 7500}
+        )
+        self.assertNotIn("input", telemetry[0]["data"])
 
 
 class SequenceCliTests(CliCase):
@@ -526,7 +576,9 @@ class SequenceCliTests(CliCase):
             telemetry_rows = list(csv.DictReader(handle))
         self.assertGreaterEqual(len(telemetry_rows), 2)
         self.assertEqual(telemetry_rows[0]["target_mv"], "3300")
-        self.assertEqual(telemetry_rows[0]["input_mv"], "15000")
+        self.assertEqual(telemetry_rows[0]["pd_mv"], "15000")
+        self.assertEqual(telemetry_rows[0]["pd_ma"], "500")
+        self.assertEqual(telemetry_rows[0]["pd_mw"], "7500")
 
         info = self.run_ok("info", "--sim-state", self.state, "--json")
         self.assertFalse(self.frames(info)[0]["result"]["target"]["on"])
@@ -552,7 +604,8 @@ class SequenceCliTests(CliCase):
         self.assertTrue(all(r["ok"] for r in step_records))
         self.assertEqual(step_records[1]["action"], "power_target")
         # Step 4 is measure, step 5 is telemetry, step 8 is gpio read.
-        self.assertEqual(step_records[3]["result"]["avg_ma"], 120)
+        self.assertEqual(step_records[3]["result"]["avg"]["ma"], 120)
+        self.assertEqual(step_records[3]["result"]["samples"], 12)  # ceil(600/50)
         self.assertEqual(step_records[3]["file"], "boot_current.csv")
         self.assertIn("count", step_records[4]["result"])
         self.assertNotIn("samples", step_records[4]["result"])
@@ -679,11 +732,10 @@ class SimulatorCliTests(CliCase):
         self.assertEqual(len(frames), 2)
         self.assertEqual(frames[0]["result"], {"mode": "auto", "range": "high"})
         measure = frames[1]["result"]
-        self.assertEqual(measure["avg_mv"], 12000)
-        self.assertEqual(measure["avg_ma"], 15)
-        self.assertEqual(measure["avg_mw"], 180)
+        self.assertEqual(measure["avg"], {"mv": 5000, "ma": 15, "mw": 75})
+        self.assertEqual(measure["samples"], 5)  # ceil(250/50)
         self.assertEqual(measure["range"], "low")
-        self.assertTrue(measure["range_switched"])
+        self.assertEqual(measure["range_switches"], 1)
         result = self.run_ok("ext", "off", "--sim-state", self.state, "--json")
         self.assertFalse(self.frames(result)[0]["result"]["on"])
 
@@ -695,7 +747,8 @@ class SimulatorCliTests(CliCase):
         config = self.frames(result)[0]["result"]
         # Factory default SOURCE is OFF (mechanical switch per v0.5).
         self.assertEqual(config["source"], "off")
-        self.assertEqual(config["ext_load_ma"], 85)
+        self.assertEqual(config["ext_load_ma"], 100)
+        self.assertEqual(config["ext_supply_mv"], 5000)
         info = self.run_ok("info", "--sim-state", self.state, "--json")
         info_result = self.frames(info)[0]["result"]
         self.assertEqual(info_result["source"], "off")
@@ -770,8 +823,11 @@ class SimulatorCliTests(CliCase):
             "--json",
         )
         cycle = self.frames(result)[0]["result"]
-        self.assertEqual(cycle["off_ms"], 60)
-        self.assertEqual(cycle["settle_ms"], 10)
+        # Firmware reports actual elapsed timings; host real sleeps can overshoot.
+        self.assertGreaterEqual(cycle["off_ms"], 60)
+        self.assertLess(cycle["off_ms"], 500)
+        self.assertGreaterEqual(cycle["settle_ms"], 10)
+        self.assertLess(cycle["settle_ms"], 500)
         self.assertTrue(cycle["on"])
         info = self.run_ok("info", "--sim-state", self.state, "--json")
         self.assertTrue(self.frames(info)[0]["result"]["target"]["on"])
@@ -811,7 +867,10 @@ class ServeAndDemoTests(CliCase):
         self.assertEqual([r["id"] for r in responses], [1, 2, 3, 4])
         self.assertEqual(responses[0]["result"]["source"], "ext")
         self.assertTrue(responses[1]["result"]["on"])
-        self.assertEqual(responses[2]["result"]["avg_ma"], 85)
+        self.assertEqual(
+            responses[2]["result"]["avg"], {"mv": 5000, "ma": 100, "mw": 500}
+        )
+        self.assertEqual(responses[2]["result"]["samples"], 1)
         self.assertFalse(responses[3]["result"]["on"])
         self.assertTrue(all(r["ok"] for r in responses))
         events = [f for f in frames if f.get("event") == "power.state"]
@@ -856,7 +915,8 @@ class ServeAndDemoTests(CliCase):
         result = self.run_ok("demo", timeout=30)
         self.assertIn("UDB-CTL simulator demo", result.stdout)
         self.assertIn("sequence 'udbctl-sim-demo': ok (15 steps)", result.stdout)
-        self.assertIn("range: low (auto), switched=yes", result.stdout)
+        self.assertIn("range: low (auto), switches=1", result.stdout)
+        self.assertIn("pd=15000 mV/500 mA/7500 mW", result.stdout)
         self.assertIn("gpio exp: [1, 0, 0, 0]", result.stdout)
         self.assertIn("captured", result.stdout)
         self.assertEqual(result.stderr, "")
@@ -881,7 +941,10 @@ class ServeAndDemoTests(CliCase):
             if r["action"] == "measure" and r["result"].get("channel") == "ext"
         ][0]
         self.assertEqual(ext_measure["result"]["range"], "low")
-        self.assertTrue(ext_measure["result"]["range_switched"])
+        self.assertEqual(ext_measure["result"]["range_switches"], 1)
+        self.assertEqual(
+            ext_measure["result"]["avg"], {"mv": 5000, "ma": 15, "mw": 75}
+        )
 
     def test_demo_rejects_serial(self) -> None:
         result = run_cli("demo", "--device", "serial", "--serial-port", "/dev/null")

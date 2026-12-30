@@ -1,9 +1,20 @@
 """UDB-CTL JSONL protocol primitives and shared validation helpers.
 
 Reference: ``docs/report_v0.5.html`` sections 6.2-6.4, with the changes
-documented in v0.6 (``input`` channel, ``pd`` alias), v0.7 (isolated input
-telemetry), v0.8 (external supply 0-30 V / 5 A, target 2 A continuous / 3 A
-limit) and v0.9 (``ilim_ma`` 500-3000 mA).
+documented in v0.6-v0.9 (input telemetry, auto range, external supply 0-30 V /
+5 A, target 2 A continuous / 3 A limit, ``ilim_ma`` 500-3000 mA).
+
+The committed firmware core (``firmware/src/udb_core.c`` and
+``firmware/README.md``) is canonical for the shared UDB-CTL subset:
+
+* request ``id`` is required (1..4294967295); malformed requests / invalid ids
+  get a response with ``id: 0``;
+* unknown request *args* are ignored (unknown top-level fields too);
+* channels are ``target``, ``ext`` and ``pd`` on the wire. This host also
+  accepts ``input`` as a local alias of ``pd`` and maps it before sending;
+* max request line length is 1024 bytes, and blank lines are ignored;
+* error codes are ``E_ARG``/``E_RANGE``/``E_STATE``/``E_SAFETY``/``E_HW``/
+  ``E_UNKNOWN`` (``E_BUSY``/``E_TIMEOUT`` are reserved).
 
 Wire format
 -----------
@@ -21,8 +32,9 @@ from __future__ import annotations
 import json
 from typing import Any, Iterable, Mapping
 
-PROTOCOL_NAME = "udbctl-jsonl/1"
+PROTOCOL_NAME = "UDB-CTL/1"
 MAX_REQUEST_ID = 2**32 - 1
+LINE_MAX_BYTES = 1024  # excluding trailing CR/LF, as in firmware
 
 # Error codes defined by the UDB-CTL specification.
 E_ARG = "E_ARG"
@@ -48,23 +60,27 @@ DEVICE_ERROR_CODES = (
 E_IO = "E_IO"
 E_HOST = "E_HOST"
 
-CHANNELS = ("target", "ext", "input")
+# Canonical wire channel names, matching firmware. "input" (the v0.6/v0.7 host
+# name) is accepted as a host-side alias and mapped to "pd" before sending.
+CHANNELS = ("target", "ext", "pd")
 CHANNEL_ALIASES = {
     "target": "target",
     "ext": "ext",
-    "input": "input",
-    "pd": "input",  # v0.5 name, kept as an alias (v0.6+)
+    "pd": "pd",
+    "input": "pd",
 }
+MAX_TELEMETRY_CHANNELS = 3
 
 
 class ProtocolError(Exception):
     """A malformed request or a command rejected by the device.
 
-    ``request_id`` is the request id that could be correlated, or ``None`` when
-    the envelope itself was unusable (invalid JSON, missing/invalid id).
+    ``request_id`` is the request id that could be correlated. Uncorrelatable
+    requests (invalid JSON, non-object root, missing/invalid id) use ``0``,
+    matching firmware.
     """
 
-    def __init__(self, code: str, message: str, request_id: int | None = None):
+    def __init__(self, code: str, message: str, request_id: int = 0):
         super().__init__(f"{code}: {message}")
         self.code = code
         self.message = message
@@ -93,7 +109,7 @@ def ok_response(request_id: int, result: Any) -> dict[str, Any]:
     return {"id": request_id, "ok": True, "result": result}
 
 
-def error_response(request_id: int | None, code: str, message: str) -> dict[str, Any]:
+def error_response(request_id: int, code: str, message: str) -> dict[str, Any]:
     return {
         "id": request_id,
         "ok": False,
@@ -121,40 +137,52 @@ def is_valid_request_id(value: Any) -> bool:
 def validate_request(obj: Any) -> dict[str, Any]:
     """Validate a decoded request object and return ``{"id","cmd","args"}``.
 
-    Unknown fields are ignored for forward compatibility (hosts should ignore
-    unknown response/event fields as well).
+    Unknown top-level fields and unknown argument keys are ignored for forward
+    compatibility (matching firmware). ``args: null`` is rejected like any
+    non-object args. Requests that cannot be correlated use id ``0``.
     """
 
     if not isinstance(obj, dict):
-        raise ProtocolError(E_ARG, "request must be a JSON object")
+        raise ProtocolError(E_ARG, "request must be a JSON object", 0)
     if "id" not in obj:
-        raise ProtocolError(E_ARG, "missing required field 'id'")
+        raise ProtocolError(E_ARG, "id must be an integer in 1..4294967295", 0)
     request_id = obj["id"]
     if not is_valid_request_id(request_id):
-        raise ProtocolError(E_ARG, "field 'id' must be an integer in 1..4294967295")
+        raise ProtocolError(E_ARG, "id must be an integer in 1..4294967295", 0)
     cmd = obj.get("cmd")
-    if not isinstance(cmd, str) or not cmd.strip():
-        raise ProtocolError(E_ARG, "field 'cmd' must be a non-empty string", request_id)
+    if not isinstance(cmd, str) or cmd == "":
+        raise ProtocolError(E_ARG, "cmd must be a non-empty string", request_id)
     args = obj.get("args", {})
-    if args is None:
-        args = {}
     if not isinstance(args, dict):
-        raise ProtocolError(E_ARG, "field 'args' must be a JSON object", request_id)
+        raise ProtocolError(E_ARG, "args must be an object", request_id)
     return {"id": request_id, "cmd": cmd, "args": args}
 
 
+def _reject_json_constant(token: str) -> Any:
+    raise ValueError(f"invalid JSON constant {token}")
+
+
 def parse_request_line(line: str) -> dict[str, Any]:
-    """Parse and validate one JSONL request line."""
+    """Parse and validate one JSONL request line.
+
+    Applies the firmware framing rules: trailing CR/LF is stripped, blank /
+    whitespace-only lines are rejected here (the server skips them before
+    calling), lines longer than 1024 bytes are rejected with id 0, and
+    NaN/Infinity are not valid JSON.
+    """
 
     if not isinstance(line, str):
-        raise ProtocolError(E_ARG, "request line must be text")
-    text = line.strip()
+        raise ProtocolError(E_ARG, "request line must be text", 0)
+    raw = line.rstrip("\r\n")
+    if len(raw.encode("utf-8")) > LINE_MAX_BYTES:
+        raise ProtocolError(E_ARG, "line too long", 0)
+    text = raw.strip()
     if not text:
-        raise ProtocolError(E_ARG, "empty request line")
+        raise ProtocolError(E_ARG, "empty request line", 0)
     try:
-        obj = json.loads(text)
-    except (json.JSONDecodeError, ValueError) as exc:
-        raise ProtocolError(E_ARG, f"invalid JSON: {exc}") from None
+        obj = json.loads(text, parse_constant=_reject_json_constant)
+    except (json.JSONDecodeError, ValueError):
+        raise ProtocolError(E_ARG, "invalid JSON", 0) from None
     return validate_request(obj)
 
 
@@ -241,27 +269,32 @@ def reject_unknown_keys(args: Mapping[str, Any], allowed: Iterable[str]) -> None
 
 
 def normalize_channel(value: Any) -> str:
-    """Return the canonical channel name; ``pd`` is an alias of ``input``."""
+    """Return the canonical wire channel name (``input`` is an alias of ``pd``)."""
 
     if not isinstance(value, str) or value not in CHANNEL_ALIASES:
         raise ProtocolError(
-            E_ARG, "channel must be one of: target, ext, input (alias: pd)"
+            E_ARG, "channel must be one of: target, ext, pd (alias: input)"
         )
     return CHANNEL_ALIASES[value]
 
 
 def normalize_channels(values: Any) -> list[str]:
-    """Validate a telemetry channel list, preserving order and deduplicating."""
+    """Validate a telemetry channel list like firmware (order preserved).
+
+    Must be a non-empty array of at most 3 channel names from target/ext/pd
+    (``input`` is accepted as a host alias for pd); duplicates are rejected.
+    """
 
     if not isinstance(values, list) or not values:
-        raise ProtocolError(
-            E_ARG, "argument 'channels' must be a non-empty list of channel names"
-        )
+        raise ProtocolError(E_ARG, "channels must be a non-empty array")
+    if len(values) > MAX_TELEMETRY_CHANNELS:
+        raise ProtocolError(E_ARG, "channels must contain at most 3 entries")
     channels: list[str] = []
     for item in values:
         channel = normalize_channel(item)
-        if channel not in channels:
-            channels.append(channel)
+        if channel in channels:
+            raise ProtocolError(E_ARG, "duplicate channel")
+        channels.append(channel)
     return channels
 
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Host/firmware protocol reconciliation (2026-12-31)
+
+- Reconciled `software/udbctl/` with the committed firmware core as canonical: malformed requests return `id: 0`, unknown request args are ignored, 1024-byte lines and blank-line handling match, wire channels are `pd` (CLI accepts `input` as an alias), `measure.read` uses `ceil(duration/interval)` samples and nested `avg/min/max/last`, cycle defaults are `off_ms=100`/`settle_ms=0`, GPIO info shapes and telemetry scheduling match firmware.
+- Added external-process transport backend (`--device process --process-cmd CMD`) so the same host client/render/CSV path can drive `firmware/build-host/udb_host` without serial hardware.
+- Added 12 firmware-interop tests (`tests/test_firmware_interop.py`) covering info, target set/on/off/cycle, measure, PD, ext auto-range, telemetry with `@advance`, GPIO, extension rejection, CLI/CSV, and the `boot_current.yaml` recipe against the firmware harness; they skip cleanly with a build instruction when the harness is absent.
+- Host suite now **215 tests OK** (12 interop tests included); compileall and `git diff --check` clean. Simulator retains documented additive features (`sim.set`, `fault.clear`, input-source model, state files) while shared wire behavior follows the firmware.
+- Still no hardware run: serial backend and UDB-1 power-stage/INA/MCP23017 drivers remain unvalidated.
+
 ## Unreleased — Firmware and host tooling milestone 1 (2026-12-31)
 
 - Added `firmware/` RP2040 Pico SDK project: shared UDB-CTL JSONL core (`src/udb_core.c`), strict zero-heap JSON reader, mock HAL + host harness, RP2040 HAL/USB-CDC skeleton, and 63 `unittest` cases. Commands: `info`, `power.target.set/on/off/cycle`, `power.ext.on/off/cycle`, `power.ext.range.set`, `measure.read`, `gpio.config/write/read`, `telemetry.start/stop`. Builds `firmware.elf` (713 KB) and `firmware.uf2` (102 KB) with Pico SDK 2.3.1 + Arm GNU Toolchain 15.3 (Homebrew GCC lacks newlib).

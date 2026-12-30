@@ -7,7 +7,10 @@ simulated loads) is persisted in a small JSON state file so that separate CLI
 invocations behave like one device. Use ``--sim-fresh`` / ``udbctl sim reset``
 to start over, or ``UDBCTL_SIM_STATE=`` (empty) for ephemeral runs.
 
-Real hardware is reached with ``--device serial --serial-port PORT``.
+Real hardware is reached with ``--device serial --serial-port PORT``. For
+tests and manual bring-up, ``--device process --process-cmd CMD`` talks to any
+external JSONL device process (for example ``firmware/build-host/udb_host``)
+through the same client/operations/rendering path as the serial backend.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import shutil
 import sys
 import tempfile
@@ -87,6 +91,7 @@ from .simulator import (
 )
 from .transport import (
     SerialTransport,
+    SubprocessTransport,
     TransportError,
     simulator_transport,
 )
@@ -106,8 +111,9 @@ class UsageError(Exception):
 
 
 COMMON_HELP = {
-    "device": "device backend (default: sim)",
+    "device": "device backend: sim (default), serial, or process",
     "serial_port": "serial port for --device serial (e.g. /dev/cu.usbmodemXXXX)",
+    "process_cmd": "command for --device process (JSONL over stdin/stdout), e.g. firmware/build-host/udb_host",
     "baud": "serial baudrate for --device serial (default: 115200)",
     "json": "emit JSONL protocol frames on stdout (one JSON object per line)",
     "timeout": "per-request timeout in seconds (default: command-specific)",
@@ -123,7 +129,7 @@ def _add_common_options(parser: argparse.ArgumentParser, *, suppress: bool) -> N
 
     parser.add_argument(
         "--device",
-        choices=("sim", "serial"),
+        choices=("sim", "serial", "process"),
         default=default("sim"),
         help=COMMON_HELP["device"],
     )
@@ -133,6 +139,13 @@ def _add_common_options(parser: argparse.ArgumentParser, *, suppress: bool) -> N
         metavar="PORT",
         default=default(None),
         help=COMMON_HELP["serial_port"],
+    )
+    parser.add_argument(
+        "--process-cmd",
+        dest="process_cmd",
+        metavar="CMD",
+        default=default(None),
+        help=COMMON_HELP["process_cmd"],
     )
     parser.add_argument(
         "--baud",
@@ -200,7 +213,7 @@ def build_parser() -> argparse.ArgumentParser:
             "  udbctl target set --mv 3300 --ilim-ma 2000\n"
             "  udbctl target on\n"
             "  udbctl measure --channel target --duration 2s --interval-ms 50 --csv boot_current.csv\n"
-            "  udbctl telemetry --channels target,ext,input --interval-ms 100 --duration 10s --csv telemetry.csv\n"
+            "  udbctl telemetry --channels target,ext,pd --interval-ms 100 --duration 10s --csv telemetry.csv\n"
             "  udbctl gpio config --port exp --channel 0 --dir out\n"
             "  udbctl gpio write --port exp --channel 0 --value 1\n"
             "  udbctl gpio read --port exp\n"
@@ -208,6 +221,7 @@ def build_parser() -> argparse.ArgumentParser:
             "  udbctl demo\n"
             "  udbctl raw '{\"id\":1,\"cmd\":\"info\"}'\n"
             "  udbctl --device serial --serial-port /dev/cu.usbmodemXXXX info\n"
+            "  udbctl --device process --process-cmd firmware/build-host/udb_host info\n"
             "\n"
             "The simulator keeps state between commands in a temp state file; use\n"
             "'udbctl sim reset', 'udbctl --sim-fresh ...' or 'UDBCTL_SIM_STATE=' to\n"
@@ -224,7 +238,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser(
         "info",
         parents=[common],
-        help="query firmware/hardware info, SOURCE, target/ext/input state",
+        help="query firmware/hardware info, SOURCE, target/ext/pd state",
     )
 
     # -- target --------------------------------------------------------
@@ -301,8 +315,8 @@ def build_parser() -> argparse.ArgumentParser:
         "measure", parents=[common], help="blocking sampled measurement (avg/min/max/last)"
     )
     p.add_argument(
-        "--channel", required=True, choices=("target", "ext", "input", "pd"),
-        help="channel to sample ('pd' is an alias of 'input')",
+        "--channel", required=True, choices=("target", "ext", "pd", "input"),
+        help="channel to sample: target, ext or pd ('input' is accepted as a host alias)",
     )
     p.add_argument(
         "--duration", default="1s", metavar="DURATION",
@@ -326,8 +340,8 @@ def build_parser() -> argparse.ArgumentParser:
         "telemetry", parents=[common], help="stream telemetry.sample events / CSV"
     )
     p.add_argument(
-        "--channels", default="target,ext,input", metavar="LIST",
-        help="comma-separated channels: target,ext,input ('pd' accepted); default all",
+        "--channels", default="target,ext,pd", metavar="LIST",
+        help="comma-separated channels: target,ext,pd ('input' accepted as alias); default all",
     )
     p.add_argument(
         "--interval-ms", dest="interval_ms", type=int, default=100, metavar="MS",
@@ -516,20 +530,36 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _device_checks(args: argparse.Namespace) -> None:
     device = getattr(args, "device", "sim")
+    serial_port = getattr(args, "serial_port", None)
+    process_cmd = getattr(args, "process_cmd", None)
+    sim_options = (
+        getattr(args, "sim_source", None) is not None
+        or getattr(args, "sim_state", None) is not None
+        or getattr(args, "sim_fresh", False)
+    )
     if device == "serial":
-        if not getattr(args, "serial_port", None):
+        if not serial_port:
             raise UsageError("--serial-port is required with --device serial")
-        if (
-            getattr(args, "sim_source", None) is not None
-            or getattr(args, "sim_state", None) is not None
-            or getattr(args, "sim_fresh", False)
-        ):
+        if sim_options:
             raise UsageError(
                 "--sim-source/--sim-state/--sim-fresh are only valid with --device sim"
             )
-    else:
-        if getattr(args, "serial_port", None):
+        if process_cmd:
+            raise UsageError("--process-cmd is only valid with --device process")
+    elif device == "process":
+        if not process_cmd:
+            raise UsageError("--process-cmd is required with --device process")
+        if sim_options:
+            raise UsageError(
+                "--sim-source/--sim-state/--sim-fresh are only valid with --device sim"
+            )
+        if serial_port:
             raise UsageError("--serial-port is only valid with --device serial")
+    else:
+        if serial_port:
+            raise UsageError("--serial-port is only valid with --device serial")
+        if process_cmd:
+            raise UsageError("--process-cmd is only valid with --device process")
 
 
 def _resolve_state_path(args: argparse.Namespace) -> str | None:
@@ -561,6 +591,17 @@ def _open_client(
         default_timeout = 10.0
         transport = SerialTransport(args.serial_port, args.baud)
         client = UdbClient(transport, default_timeout=default_timeout)
+        try:
+            return client.start()
+        except Exception:
+            client.close()
+            raise
+    if device == "process":
+        argv = shlex.split(args.process_cmd or "")
+        if not argv:
+            raise UsageError("--process-cmd must not be empty")
+        transport = SubprocessTransport(argv)
+        client = UdbClient(transport)
         try:
             return client.start()
         except Exception:
@@ -668,9 +709,8 @@ def _cmd_raw(args: argparse.Namespace) -> int:
         if not isinstance(cmd, str) or not cmd:
             raise UsageError(f"request {number}: 'cmd' must be a non-empty string")
         raw_args = obj.get("args", {})
-        if raw_args is None:
-            raw_args = {}
         if not isinstance(raw_args, dict):
+            # Matches the protocol: args must be an object (null is not {}).
             raise UsageError(f"request {number}: 'args' must be a JSON object")
         request_id = obj.get("id")
         if request_id is not None and not is_valid_request_id(request_id):

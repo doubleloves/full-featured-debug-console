@@ -68,10 +68,10 @@
 | 固件公共核心 / JSON / HAL 接口 | [firmware/src/](firmware/src/) | 与宿主测试共用同一份 `udb_core.c`、`udb_json.c` |
 | RP2040 HAL / USB-CDC 入口 | [firmware/src/hal_pico.c](firmware/src/hal_pico.c)、[firmware/src/main.c](firmware/src/main.c) | `firmware/build/firmware.elf`、`firmware.uf2`（未上板） |
 | 宿主 mock HAL / 测试 | [firmware/host/](firmware/host/)、[firmware/tests/](firmware/tests/) | 63 tests OK |
-| 主机 CLI / 客户端 / 服务器 | [software/udbctl/udbctl/](software/udbctl/udbctl/) | 180 tests OK；`python3 -m udbctl demo` 15 步通过 |
+| 主机 CLI / 客户端 / 服务器 | [software/udbctl/udbctl/](software/udbctl/udbctl/) | 215 tests OK（含 12 项固件互操作）；`python3 -m udbctl demo` 15 步通过 |
 | 示例配方 | [software/udbctl/examples/](software/udbctl/examples/) | `sequence validate` / 模拟器运行 |
 
-> 尚未在 UDB-1 硬件上验证；模拟器与固件的协议细节差异见各自 README 的“已知限制 / 互操作说明”。
+> 尚未在 UDB-1 硬件上验证；主机工具已按固件核心对齐共享协议，模拟器扩展与真实/模拟范围见各自 README。
 
 ## 命名约定
 

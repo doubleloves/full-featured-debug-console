@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping
 
+from .reporting import flatten_measure_result
+
 
 def _cell(value: Any) -> str:
     if value is None:
@@ -58,33 +60,35 @@ def render_info(result: Mapping[str, Any]) -> str:
         header_parts.append("SIMULATED")
     lines = [" | ".join(header_parts)]
     lines.append(f"source: {str(result.get('source', '-')).upper()}")
-    lines.append(
-        "target: {on} | {mv} mV | ilim {ilim} mA | fault: {fault}".format(
-            on="on" if target.get("on") else "off",
-            mv=_cell(target.get("mv")),
-            ilim=_cell(target.get("ilim_ma")),
-            fault=_fault_text(target.get("fault")),
-        )
+    target_text = "target: {on} | {mv} mV | ilim {ilim} mA".format(
+        on="on" if target.get("on") else "off",
+        mv=_cell(target.get("mv")),
+        ilim=_cell(target.get("ilim_ma")),
     )
-    lines.append(
-        "ext: {on} | range {rng} ({mode}) | fault: {fault}".format(
-            on="on" if ext.get("on") else "off",
-            rng=_cell(ext.get("range")),
-            mode=_cell(ext.get("range_mode")),
-            fault=_fault_text(ext.get("fault")),
-        )
+    if target.get("fault"):
+        target_text += f" | fault: {_fault_text(target.get('fault'))}"
+    lines.append(target_text)
+    ext_text = "ext: {on} | range {rng} ({mode})".format(
+        on="on" if ext.get("on") else "off",
+        rng=_cell(ext.get("range")),
+        mode=_cell(ext.get("range_mode")),
     )
-    valid = input_data.get("valid")
-    valid_text = ", ".join(str(v) for v in valid) if isinstance(valid, list) else "-"
-    lines.append(
-        "input: {active} | {mv} mV | {ma} mA | {mw} mW | valid: {valid}".format(
-            active=_cell(input_data.get("active")),
-            mv=_cell(input_data.get("mv")),
-            ma=_cell(input_data.get("ma")),
-            mw=_cell(input_data.get("mw")),
-            valid=valid_text,
+    if ext.get("fault"):
+        ext_text += f" | fault: {_fault_text(ext.get('fault'))}"
+    lines.append(ext_text)
+    # The input-source model is simulator-only; firmware info has no input key.
+    if "input" in result and isinstance(result.get("input"), Mapping):
+        valid = input_data.get("valid")
+        valid_text = ", ".join(str(v) for v in valid) if isinstance(valid, list) else "-"
+        lines.append(
+            "input: {active} | {mv} mV | {ma} mA | {mw} mW | valid: {valid}".format(
+                active=_cell(input_data.get("active")),
+                mv=_cell(input_data.get("mv")),
+                ma=_cell(input_data.get("ma")),
+                mw=_cell(input_data.get("mw")),
+                valid=valid_text,
+            )
         )
-    )
     if "vtref_mv" in result:
         lines.append(f"vtref: {_cell(result.get('vtref_mv'))} mV")
     lines.append(f"telemetry: {telemetry_text}")
@@ -140,65 +144,61 @@ def render_gpio_write(result: Mapping[str, Any]) -> str:
 def render_gpio_read(result: Mapping[str, Any]) -> str:
     if "values" in result:
         return f"gpio {result.get('port')}: {result.get('values')}"
+    ports = result.get("ports") if isinstance(result.get("ports"), Mapping) else None
     lines = []
     for port in ("ctrl", "exp"):
-        if port in result:
-            lines.append(f"gpio {port}: {result.get(port)}")
+        values = ports.get(port) if ports is not None else result.get(port)
+        if isinstance(values, list):
+            lines.append(f"gpio {port}: {values}")
     if not lines:
         return json.dumps(dict(result), ensure_ascii=False, sort_keys=True)
     return "\n".join(lines)
 
 
 def render_measure(result: Mapping[str, Any]) -> str:
+    flat = flatten_measure_result(result)
     lines = [
         "channel: {ch} | samples: {n} | start/end: {start}..{end} ms | "
         "duration {dur} ms | interval {interval} ms".format(
-            ch=_cell(result.get("channel")),
-            n=_cell(result.get("samples")),
-            start=_cell(result.get("start_ts_ms")),
-            end=_cell(result.get("end_ts_ms")),
-            dur=_cell(result.get("duration_ms")),
-            interval=_cell(result.get("interval_ms")),
+            ch=_cell(flat.get("channel")),
+            n=_cell(flat.get("samples")),
+            start=_cell(flat.get("start_ms")),
+            end=_cell(flat.get("end_ms")),
+            dur=_cell(flat.get("duration_ms")),
+            interval=_cell(flat.get("interval_ms")),
         )
     ]
-    if "avg_mv" in result or "avg_ma" in result or "avg_mw" in result:
+    if any(flat.get(f"avg_{q}") is not None for q in ("mv", "ma", "mw")):
         lines.append(
             "avg: {mv} mV, {ma} mA, {mw} mW".format(
-                mv=_cell(result.get("avg_mv")),
-                ma=_cell(result.get("avg_ma")),
-                mw=_cell(result.get("avg_mw")),
+                mv=_cell(flat.get("avg_mv")),
+                ma=_cell(flat.get("avg_ma")),
+                mw=_cell(flat.get("avg_mw")),
             )
         )
         lines.append(
             "min/max: mV {minv}/{maxv}; mA {mina}/{maxa}; mW {minw}/{maxw}".format(
-                minv=_cell(result.get("min_mv")),
-                maxv=_cell(result.get("max_mv")),
-                mina=_cell(result.get("min_ma")),
-                maxa=_cell(result.get("max_ma")),
-                minw=_cell(result.get("min_mw")),
-                maxw=_cell(result.get("max_mw")),
+                minv=_cell(flat.get("min_mv")),
+                maxv=_cell(flat.get("max_mv")),
+                mina=_cell(flat.get("min_ma")),
+                maxa=_cell(flat.get("max_ma")),
+                minw=_cell(flat.get("min_mw")),
+                maxw=_cell(flat.get("max_mw")),
             )
         )
         lines.append(
             "last: {mv} mV, {ma} mA, {mw} mW".format(
-                mv=_cell(result.get("last_mv")),
-                ma=_cell(result.get("last_ma")),
-                mw=_cell(result.get("last_mw")),
+                mv=_cell(flat.get("last_mv")),
+                ma=_cell(flat.get("last_ma")),
+                mw=_cell(flat.get("last_mw")),
             )
         )
-    if "range" in result:
+    if flat.get("range") is not None:
         lines.append(
-            "range: {rng} ({mode}), switched={switched}".format(
-                rng=_cell(result.get("range")),
-                mode=_cell(result.get("range_mode")),
-                switched=_cell(result.get("range_switched")),
-            )
-        )
-    if "active" in result:
-        lines.append(
-            "active: {active}, changed={changed}".format(
-                active=_cell(result.get("active")),
-                changed=_cell(result.get("active_changed")),
+            "range: {rng} ({mode}), switches={switches}".format(
+                rng=_cell(flat.get("range")),
+                mode=_cell(flat.get("range_mode")),
+                switches=_cell(flat.get("range_switches")),
             )
         )
     return "\n".join(lines)
@@ -215,20 +215,20 @@ def _telemetry_channel_text(
     )
     if extra_key is not None:
         text += f" [{obj.get(extra_key, '-')}]"
-    elif "active" in obj:
-        text += f" [{obj.get('active')}]"
     return text
 
 
 def render_telemetry_sample(event: Mapping[str, Any]) -> str:
     data = event.get("data") if isinstance(event.get("data"), Mapping) else {}
-    input_data = data.get("input")
-    if not isinstance(input_data, Mapping) and isinstance(data.get("pd"), Mapping):
-        input_data = data.get("pd")
+    # Firmware emits target/ext/pd. Legacy host simulator samples that carried
+    # both `input` and `pd` are still rendered under the canonical `pd` label.
+    pd_data = data.get("pd")
+    if not isinstance(pd_data, Mapping) and isinstance(data.get("input"), Mapping):
+        pd_data = data.get("input")
     parts = [
         _telemetry_channel_text("target", data.get("target")),
         _telemetry_channel_text("ext", data.get("ext"), "range"),
-        _telemetry_channel_text("input", input_data),
+        _telemetry_channel_text("pd", pd_data),
     ]
     return f"[{event.get('ts_ms', '-')} ms] " + " | ".join(parts)
 

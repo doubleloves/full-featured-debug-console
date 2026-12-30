@@ -161,6 +161,18 @@ class ClientProtocolTests(unittest.TestCase):
                         client.call("info", request_id=bad)  # type: ignore[arg-type]
         self.assertEqual(transport.sent, [])
 
+    def test_send_raw_line_for_harness_controls(self) -> None:
+        transport = ScriptedTransport(
+            ['{"id":1,"ok":true,"result":{}}']
+        )
+        with UdbClient(transport) as client:
+            client.send_raw_line("@source int")
+            self.assertEqual(client.request("info"), {})
+        self.assertEqual(transport.sent[0], "@source int")
+        self.assertEqual(json.loads(transport.sent[1]), {"id": 1, "cmd": "info"})
+        with self.assertRaises(ValueError):
+            UdbClient(ScriptedTransport([])).send_raw_line("two\nlines")
+
     def test_timeout_closes_connection(self) -> None:
         transport = BlockingTransport()
         client = UdbClient(transport, default_timeout=0.2)
@@ -260,19 +272,23 @@ class SubprocessIntegrationTests(unittest.TestCase):
                 "measure.read",
                 {"channel": "target", "duration_ms": 80, "interval_ms": 20},
             )
-            self.assertEqual(measure["samples"], 5)
-            self.assertEqual(measure["avg_mv"], 5000)
-            self.assertEqual(measure["avg_ma"], 120)
-            self.assertEqual(measure["avg_mw"], 600)
+            # Firmware rule: ceil(80/20) = 4 samples at 0/20/40/60.
+            self.assertEqual(measure["samples"], 4)
+            self.assertEqual(measure["avg"], {"mv": 5000, "ma": 120, "mw": 600})
+            # Real-time host: timestamps are monotonic and may overshoot duration
+            # slightly due to OS sleep granularity; the sample count is canonical.
+            self.assertGreaterEqual(measure["end_ms"] - measure["start_ms"], 80)
+            self.assertLess(measure["end_ms"] - measure["start_ms"], 500)
             # Events produced by earlier requests are buffered, not lost.
             buffered = client.drain_events()
             state_events = [e for e in buffered if e["event"] == "power.state"]
             self.assertEqual([e["data"]["target_on"] for e in state_events], [False, True])
 
+            # request "input" alias is mapped to wire-canonical "pd"
             start = client.request(
                 "telemetry.start", {"channels": ["target", "input"], "interval_ms": 50}
             )
-            self.assertEqual(start["channels"], ["target", "input"])
+            self.assertEqual(start["channels"], ["target", "pd"])
             telemetry = []
             deadline = time.monotonic() + 1.0
             while len(telemetry) < 2 and time.monotonic() < deadline:
@@ -281,10 +297,12 @@ class SubprocessIntegrationTests(unittest.TestCase):
                     telemetry.append(event)
             self.assertGreaterEqual(len(telemetry), 2)
             for event in telemetry:
-                self.assertEqual(event["data"]["target"], {"mv": 5000, "ma": 120, "mw": 600})
-                self.assertEqual(event["data"]["input"]["mv"], 15000)
-                self.assertEqual(event["data"]["pd"], event["data"]["input"])
-                self.assertIsNone(event["data"]["ext"])
+                data = event["data"]
+                self.assertEqual(set(data), {"target", "ext", "pd"})
+                self.assertEqual(data["target"], {"mv": 5000, "ma": 120, "mw": 600})
+                self.assertEqual(data["pd"], {"mv": 15000, "ma": 500, "mw": 7500})
+                self.assertIsNone(data["ext"])
+                self.assertNotIn("input", data)
             stop = client.request("telemetry.stop")
             self.assertFalse(stop["active"])
 
@@ -328,8 +346,8 @@ class SubprocessIntegrationTests(unittest.TestCase):
                 {"channel": "ext", "duration_ms": 250, "interval_ms": 50},
             )
             self.assertEqual(measure["range"], "low")
-            self.assertTrue(measure["range_switched"])
-            self.assertEqual(measure["avg_ma"], 15)
+            self.assertEqual(measure["range_switches"], 1)
+            self.assertEqual(measure["avg"]["ma"], 15)
             self.assertIn("fault.clear", client.request("info")["capabilities"])
 
 

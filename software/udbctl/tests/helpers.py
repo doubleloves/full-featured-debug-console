@@ -6,14 +6,33 @@ import json
 import os
 import subprocess
 import sys
+import unittest
 from pathlib import Path
 from typing import Any
 
 from udbctl.simulator import Simulator
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PACKAGE_ROOT.parents[1]
 EXAMPLES = PACKAGE_ROOT / "examples"
 PYTHON = sys.executable
+FIRMWARE_HOST = Path(
+    os.environ.get(
+        "UDB_HOST_BIN", str(REPO_ROOT / "firmware" / "build-host" / "udb_host")
+    )
+)
+FIRMWARE_BUILD_HINT = (
+    "firmware host harness not built at %s; run `make -C firmware host` "
+    "(or `make -C firmware test`) and retry" % FIRMWARE_HOST
+)
+
+
+def require_firmware_harness(test: "unittest.TestCase") -> Path:
+    """Skip a test with a clear build hint when udb_host is unavailable."""
+
+    if not FIRMWARE_HOST.is_file() or not os.access(str(FIRMWARE_HOST), os.X_OK):
+        raise unittest.SkipTest(FIRMWARE_BUILD_HINT)
+    return FIRMWARE_HOST
 
 
 class FakeClock:
@@ -44,6 +63,22 @@ def make_sim(**kwargs: Any) -> tuple[Simulator, FakeClock]:
     clock = FakeClock(kwargs.pop("now_ms", 0.0))
     simulator = Simulator(clock_ms=clock.now, sleep_ms=clock.sleep, **kwargs)
     return simulator, clock
+
+
+def tick_events(
+    simulator: Simulator, clock: FakeClock, ms: int
+) -> list[dict[str, Any]]:
+    """Advance a fake clock 1 ms at a time, ticking like firmware @advance.
+
+    Each tick calls ``drain_events`` so due telemetry is emitted at its exact
+    scheduled time; all events emitted during the window are returned in order.
+    """
+
+    collected: list[dict[str, Any]] = []
+    for _ in range(int(ms)):
+        clock.advance(1)
+        collected.extend(simulator.drain_events())
+    return collected
 
 
 def call(

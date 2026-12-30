@@ -76,8 +76,8 @@ class RecipeParsingTests(unittest.TestCase):
             recipe.steps[1].args,
             {"state": "cycle", "range": "auto", "off_ms": 100},
         )
-        self.assertEqual(recipe.steps[2].args["channels"], ["target", "input"])
-        self.assertEqual(recipe.steps[3].args["channel"], "input")
+        self.assertEqual(recipe.steps[2].args["channels"], ["target", "pd"])
+        self.assertEqual(recipe.steps[3].args["channel"], "pd")
 
     def test_description_and_on_error_defaults(self) -> None:
         recipe = parse_recipe(
@@ -305,18 +305,17 @@ class RecipeExecutionTests(_ClientCase):
         self.assertEqual(results[2].result["on"], True)
         self.assertEqual(results[5].result, {"port": "exp", "values": [1, 0, 0, 0]})
         measure = results[6].result
-        self.assertEqual(measure["avg_mv"], 3300)
-        self.assertEqual(measure["avg_ma"], 120)
-        self.assertEqual(measure["avg_mw"], 396)
-        self.assertEqual(measure["samples"], 4)
+        self.assertEqual(measure["avg"], {"mv": 3300, "ma": 120, "mw": 396})
+        self.assertEqual(measure["samples"], 3)  # ceil(60/20) = 3
         self.assertEqual(results[6].file, measure_csv)
         with open(measure_csv, newline="", encoding="utf-8") as handle:
             rows = list(csv.DictReader(handle))
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["channel"], "target")
-        self.assertEqual(rows[0]["samples"], "4")
+        self.assertEqual(rows[0]["samples"], "3")
         self.assertEqual(rows[0]["avg_ma"], "120")
         self.assertEqual(rows[0]["range"], "")
+        self.assertEqual(rows[0]["range_switches"], "")
 
         telemetry = results[7].result
         self.assertGreaterEqual(telemetry["count"], 2)
@@ -327,15 +326,18 @@ class RecipeExecutionTests(_ClientCase):
         self.assertEqual(len(telemetry_rows), telemetry["count"])
         self.assertEqual(telemetry_rows[0]["target_mv"], "3300")
         self.assertEqual(telemetry_rows[0]["target_ma"], "120")
-        self.assertEqual(telemetry_rows[0]["input_mv"], "15000")
-        self.assertEqual(telemetry_rows[0]["input_active"], "data_hv")
+        self.assertEqual(telemetry_rows[0]["pd_mv"], "15000")
+        self.assertEqual(telemetry_rows[0]["pd_ma"], "500")
+        self.assertEqual(telemetry_rows[0]["pd_mw"], "7500")
+        self.assertNotIn("input_mv", telemetry_rows[0])
 
         self.assertEqual(results[8].result["observed"]["target_mv"], 3300)
         self.assertEqual(results[8].result["observed"]["avg_ma"], 120)
         ext_measure = results[12].result
-        self.assertEqual(ext_measure["avg_ma"], 15)
+        self.assertEqual(ext_measure["avg"], {"mv": 5000, "ma": 15, "mw": 75})
+        self.assertEqual(ext_measure["samples"], 5)  # ceil(250/50)
         self.assertEqual(ext_measure["range"], "low")
-        self.assertTrue(ext_measure["range_switched"])
+        self.assertEqual(ext_measure["range_switches"], 1)
         self.assertEqual(results[13].result["observed"]["ext_range"], "low")
 
         info = client.request("info")
@@ -367,7 +369,9 @@ class RecipeExecutionTests(_ClientCase):
         for event in result["samples"]:
             self.assertEqual(event["event"], "telemetry.sample")
             self.assertEqual(event["data"]["target"], {"mv": 0, "ma": 0, "mw": 0})
-            self.assertIsNone(event["data"]["input"])
+            self.assertIsNone(event["data"]["pd"])
+            self.assertIsNone(event["data"]["ext"])
+            self.assertNotIn("input", event["data"])
         self.assertIsNone(results[0].file)
 
     def test_ilim_only_uses_current_voltage_and_cycle(self) -> None:
@@ -392,7 +396,9 @@ class RecipeExecutionTests(_ClientCase):
         results = RecipeRunner(client, recipe).run()
         self.assertEqual(results[0].result["mv"], 3300)
         self.assertEqual(results[0].result["ilim_ma"], 1500)
-        self.assertEqual(results[2].result["off_ms"], 50)
+        # Real sleeps may overshoot; cycle reports actual elapsed off_ms (>=50).
+        self.assertGreaterEqual(results[2].result["off_ms"], 50)
+        self.assertLess(results[2].result["off_ms"], 500)
         self.assertTrue(results[2].result["on"])
         self.assertFalse(results[4].result["on"])
 

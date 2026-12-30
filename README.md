@@ -62,8 +62,8 @@
 ## 控制固件与主机工具（首个里程碑）
 
 - **RP2040 固件骨架**：[firmware/README.md](firmware/README.md)。Pico SDK 2.3.1 工程可构建 `firmware.elf` / `firmware.uf2`；与主机测试共用同一份 UDB-CTL JSONL 核心（`udb_core.c`）和 63 项 `unittest`。当前实现 `info`、目标/外供电源控制、`measure.read`、GPIO 与遥测的核心状态机和安全互锁；真实电源级、INA226/228、MCP23017、仪表与 CMSIS-DAP 仍为占位/未实现。
-- **主机 `udbctl`**：[software/udbctl/README.md](software/udbctl/README.md)。Python 包 + CLI、JSONL 客户端/串口传输、内置设备模拟器、CSV 遥测记录和 YAML 配方运行器；180 项 `unittest` 通过。当前为宿主机/模拟器验证，未在 UDB-1 硬件上运行。
-- **已知边界**：两个里程碑独立完成，协议细节仍有少量不兼容（例如 `measure.read` 的采样数定义、遥测 `input` 字段、cycle 默认时间和部分错误响应形状）。在上板或串口联调前需统一；详见各自 README 的互操作说明。
+- **主机 `udbctl`**：[software/udbctl/README.md](software/udbctl/README.md)。Python 包 + CLI、JSONL 客户端/串口/外部进程传输、内置设备模拟器、CSV 遥测记录和 YAML 配方运行器；215 项 `unittest` 通过（含 12 项直接驱动固件宿主核心的互操作测试）。当前为宿主机/模拟器验证，未在 UDB-1 硬件上运行。
+- **协议对齐**：主机 CLI/模拟器已按固件 `udb_core.c` 校准：`measure.read` 采样数、`pd` 遥测通道、cycle 默认时间、错误帧 `id`、未知参数忽略等；可通过 `udbctl --device process --process-cmd firmware/build-host/udb_host` 直接驱动固件宿主核心。`sim.set`、`fault.clear`、输入源模型等为模拟器扩展；串口硬件链路仍未验证。
 
 ## 仓库结构
 
@@ -118,7 +118,7 @@ make -C firmware firmware \
     PICO_TOOLCHAIN_PATH=/Users/yp/tools/arm-gcc-expanded/Payload
 # → firmware/build/firmware.elf, firmware/build/firmware.uf2
 
-# 主机 udbctl 测试（180 项）与模拟器演示
+# 主机 udbctl 测试（215 项，含 12 项固件互操作）与模拟器演示
 cd software/udbctl && python3 -m unittest discover -s tests
 python3 -m udbctl demo
 ```

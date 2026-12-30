@@ -1,4 +1,12 @@
-"""Host-side formatting helpers: duration/channel parsing and CSV writers."""
+"""Host-side formatting helpers: duration/channel parsing and CSV writers.
+
+The wire shapes follow the committed firmware core. In particular
+``measure.read`` returns nested ``avg``/``min``/``max``/``last`` objects and
+``start_ms``/``end_ms``; telemetry samples carry ``target``/``ext``/``pd`` and
+never an ``input`` key. The host still accepts the older host-only flat
+measure fields and an ``input`` telemetry key as fallbacks so old simulator
+captures can be displayed.
+"""
 
 from __future__ import annotations
 
@@ -14,8 +22,8 @@ _DURATION_RE = re.compile(r"^([0-9]+(?:\.[0-9]+)?)\s*(ms|s)?$", re.IGNORECASE)
 MEASURE_CSV_COLUMNS = [
     "channel",
     "samples",
-    "start_ts_ms",
-    "end_ts_ms",
+    "start_ms",
+    "end_ms",
     "duration_ms",
     "interval_ms",
     "avg_mv",
@@ -32,9 +40,7 @@ MEASURE_CSV_COLUMNS = [
     "last_mw",
     "range",
     "range_mode",
-    "range_switched",
-    "active",
-    "active_changed",
+    "range_switches",
 ]
 
 TELEMETRY_CSV_COLUMNS = [
@@ -46,10 +52,9 @@ TELEMETRY_CSV_COLUMNS = [
     "ext_ma",
     "ext_mw",
     "ext_range",
-    "input_mv",
-    "input_ma",
-    "input_mw",
-    "input_active",
+    "pd_mv",
+    "pd_ma",
+    "pd_mw",
 ]
 
 
@@ -81,7 +86,12 @@ def parse_duration_ms(value: str | int | float) -> int:
 
 
 def parse_channels_arg(value: str | Iterable[str]) -> list[str]:
-    """Parse ``target,ext,input`` (``pd`` allowed) into canonical channels."""
+    """Parse CLI channel lists into canonical wire channels.
+
+    ``pd`` is canonical; ``input`` is accepted as a host alias. Duplicates are
+    removed for CLI convenience (the device itself rejects duplicates on the
+    wire, so the CLI never sends them).
+    """
 
     if isinstance(value, str):
         raw_items = value.split(",")
@@ -101,6 +111,39 @@ def parse_channels_arg(value: str | Iterable[str]) -> list[str]:
     if not channels:
         raise ValueError("at least one channel is required")
     return channels
+
+
+def flatten_measure_result(result: Mapping[str, Any]) -> dict[str, Any]:
+    """Normalize a ``measure.read`` result for host rendering / CSV export.
+
+    Firmware shape (canonical):
+    ``{channel, samples, start_ms, end_ms, duration_ms, interval_ms,
+    avg:{mv,ma,mw}, min:{...}, max:{...}, last:{...}, range, range_mode,
+    range_switches}``. Legacy host-flat fields (``start_ts_ms``, ``avg_mv``,
+    ``range_switched`` ...) are accepted as fallbacks.
+    """
+
+    flat: dict[str, Any] = {}
+    for key in ("channel", "samples", "duration_ms", "interval_ms"):
+        flat[key] = result.get(key)
+    flat["start_ms"] = result.get("start_ms", result.get("start_ts_ms"))
+    flat["end_ms"] = result.get("end_ms", result.get("end_ts_ms"))
+    for group in ("avg", "min", "max", "last"):
+        nested = result.get(group)
+        for quantity in ("mv", "ma", "mw"):
+            if isinstance(nested, Mapping):
+                flat[f"{group}_{quantity}"] = nested.get(quantity)
+            else:
+                flat[f"{group}_{quantity}"] = result.get(f"{group}_{quantity}")
+    flat["range"] = result.get("range")
+    flat["range_mode"] = result.get("range_mode")
+    if "range_switches" in result:
+        flat["range_switches"] = result.get("range_switches")
+    elif "range_switched" in result:
+        flat["range_switches"] = 1 if result.get("range_switched") else 0
+    else:
+        flat["range_switches"] = None
+    return flat
 
 
 def _cell(value: Any) -> str:
@@ -123,11 +166,13 @@ def write_measure_csv(path: str | Path, result: Mapping[str, Any]) -> None:
     """Write the aggregate statistics returned by ``measure.read``.
 
     ``measure.read`` deliberately does not retain raw samples, so this file has
-    one data row with average/min/max/last, sample count and timing. For a
-    time-series capture use ``write_telemetry_csv`` / ``udbctl telemetry --csv``.
+    one data row with average/min/max/last (flattened), sample count and timing.
+    For a time-series capture use ``write_telemetry_csv`` / ``udbctl telemetry
+    --csv``.
     """
 
-    row = [result.get(column) for column in MEASURE_CSV_COLUMNS]
+    flat = flatten_measure_result(result)
+    row = [flat.get(column) for column in MEASURE_CSV_COLUMNS]
     _write_csv(path, MEASURE_CSV_COLUMNS, [row])
 
 
@@ -137,9 +182,10 @@ def _telemetry_row(event: Mapping[str, Any]) -> list[Any]:
         data = {}
     target = data.get("target") if isinstance(data.get("target"), Mapping) else None
     ext = data.get("ext") if isinstance(data.get("ext"), Mapping) else None
-    input_data = data.get("input")
-    if not isinstance(input_data, Mapping):
-        input_data = data.get("pd") if isinstance(data.get("pd"), Mapping) else None
+    pd_data = data.get("pd")
+    if not isinstance(pd_data, Mapping):
+        # Legacy host simulator emitted "input"; accept it as a fallback.
+        pd_data = data.get("input") if isinstance(data.get("input"), Mapping) else None
 
     def value(mapping: Mapping[str, Any] | None, key: str) -> Any:
         return None if mapping is None else mapping.get(key)
@@ -153,18 +199,17 @@ def _telemetry_row(event: Mapping[str, Any]) -> list[Any]:
         value(ext, "ma"),
         value(ext, "mw"),
         value(ext, "range"),
-        value(input_data, "mv"),
-        value(input_data, "ma"),
-        value(input_data, "mw"),
-        value(input_data, "active"),
+        value(pd_data, "mv"),
+        value(pd_data, "ma"),
+        value(pd_data, "mw"),
     ]
 
 
 def write_telemetry_csv(path: str | Path, events: Iterable[Mapping[str, Any]]) -> int:
     """Write ``telemetry.sample`` events as a wide CSV; returns the row count.
 
-    Columns are stable across channel selections; cells for channels that were
-    not subscribed (represented as ``null`` by the device) are left empty.
+    Columns match the firmware sample keys (``target``, ``ext``, ``pd``). Cells
+    for channels that were not subscribed (protocol ``null``) are left empty.
     """
 
     rows = [
