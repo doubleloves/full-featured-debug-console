@@ -1,0 +1,190 @@
+{
+  "connections": [
+    {
+      "pin": "J11:5",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "TVS1:3",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "TVS2:3",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "R129:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "R130:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "R132:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "R131:2",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "J11:1",
+      "kind": "netport",
+      "net": "RS485_P1"
+    },
+    {
+      "pin": "TVS1:1",
+      "kind": "netport",
+      "net": "RS485_P1"
+    },
+    {
+      "pin": "R120:1",
+      "kind": "netport",
+      "net": "RS485_P1"
+    },
+    {
+      "pin": "J11:2",
+      "kind": "netport",
+      "net": "RS485_P2"
+    },
+    {
+      "pin": "TVS1:2",
+      "kind": "netport",
+      "net": "RS485_P2"
+    },
+    {
+      "pin": "R121:1",
+      "kind": "netport",
+      "net": "RS485_P2"
+    },
+    {
+      "pin": "J11:3",
+      "kind": "netport",
+      "net": "RS485_P3"
+    },
+    {
+      "pin": "TVS2:1",
+      "kind": "netport",
+      "net": "RS485_P3"
+    },
+    {
+      "pin": "R122:1",
+      "kind": "netport",
+      "net": "RS485_P3"
+    },
+    {
+      "pin": "J11:4",
+      "kind": "netport",
+      "net": "RS485_P4"
+    },
+    {
+      "pin": "TVS2:2",
+      "kind": "netport",
+      "net": "RS485_P4"
+    },
+    {
+      "pin": "R123:1",
+      "kind": "netport",
+      "net": "RS485_P4"
+    },
+    {
+      "pin": "R120:2",
+      "kind": "netport",
+      "net": "BUS1"
+    },
+    {
+      "pin": "R124:1",
+      "kind": "netport",
+      "net": "BUS1"
+    },
+    {
+      "pin": "R121:2",
+      "kind": "netport",
+      "net": "BUS2"
+    },
+    {
+      "pin": "JP16:2",
+      "kind": "netport",
+      "net": "BUS2"
+    },
+    {
+      "pin": "R122:2",
+      "kind": "netport",
+      "net": "BUS3"
+    },
+    {
+      "pin": "R125:1",
+      "kind": "netport",
+      "net": "BUS3"
+    },
+    {
+      "pin": "R131:1",
+      "kind": "netport",
+      "net": "BUS3"
+    },
+    {
+      "pin": "R123:2",
+      "kind": "netport",
+      "net": "BUS4"
+    },
+    {
+      "pin": "JP17:2",
+      "kind": "netport",
+      "net": "BUS4"
+    },
+    {
+      "pin": "R132:1",
+      "kind": "netport",
+      "net": "BUS4"
+    },
+    {
+      "pin": "R124:2",
+      "kind": "netport",
+      "net": "TERM_AB"
+    },
+    {
+      "pin": "JP16:1",
+      "kind": "netport",
+      "net": "TERM_AB"
+    },
+    {
+      "pin": "R125:2",
+      "kind": "netport",
+      "net": "TERM_CD"
+    },
+    {
+      "pin": "JP17:1",
+      "kind": "netport",
+      "net": "TERM_CD"
+    },
+    {
+      "pin": "R129:1",
+      "kind": "netport",
+      "net": "FD_A_PARK"
+    },
+    {
+      "pin": "R130:1",
+      "kind": "netport",
+      "net": "FD_B_PARK"
+    }
+  ],
+  "rules": {
+    "avoidTitleBlock": true,
+    "avoidPinFanout": true,
+    "staggerLabels": true,
+    "offsetRange": [
+      18,
+      80
+    ],
+    "offsetStep": 6,
+    "minLabelGap": 12
+  }
+}

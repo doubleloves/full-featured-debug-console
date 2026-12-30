@@ -36,10 +36,67 @@
       "zone": "center-top"
     },
     {
-      "name": "SERIAL",
+      "name": "SERIAL_RS232",
       "kind": "IO",
-      "parts": [],
-      "page": "SERIAL",
+      "parts": [
+        "U30",
+        "J10",
+        "C170",
+        "C171",
+        "C172",
+        "C173",
+        "C174",
+        "C175",
+        "R133",
+        "R134"
+      ],
+      "page": "SERIAL_RS232",
+      "zone": "right-top"
+    },
+    {
+      "name": "SERIAL_RS485",
+      "kind": "IO",
+      "parts": [
+        "U31",
+        "U32",
+        "JP10",
+        "JP11",
+        "JP12",
+        "JP13",
+        "JP14",
+        "JP15",
+        "R126",
+        "R127",
+        "R128",
+        "R135",
+        "C176",
+        "C177",
+        "C178"
+      ],
+      "page": "SERIAL_RS485",
+      "zone": "right-top"
+    },
+    {
+      "name": "SERIAL_BUS",
+      "kind": "IO",
+      "parts": [
+        "J11",
+        "TVS1",
+        "TVS2",
+        "R120",
+        "R121",
+        "R122",
+        "R123",
+        "R124",
+        "R125",
+        "R129",
+        "R130",
+        "R131",
+        "R132",
+        "JP16",
+        "JP17"
+      ],
+      "page": "SERIAL_BUS",
       "zone": "right-top"
     },
     {
@@ -114,10 +171,24 @@
       ]
     },
     {
-      "name": "SERIAL",
+      "name": "SERIAL_RS232",
       "sheet": "A4",
       "modules": [
-        "SERIAL"
+        "SERIAL_RS232"
+      ]
+    },
+    {
+      "name": "SERIAL_RS485",
+      "sheet": "A4",
+      "modules": [
+        "SERIAL_RS485"
+      ]
+    },
+    {
+      "name": "SERIAL_BUS",
+      "sheet": "A4",
+      "modules": [
+        "SERIAL_BUS"
       ]
     },
     {

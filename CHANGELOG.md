@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Serial subsystem schematics complete (2026-12-31)
+
+- Split the dense serial page into three A4 pages: `SERIAL_RS232`, `SERIAL_RS485`, `SERIAL_BUS` (S0 spec now 10 pages, still 0 error / 0 warn).
+- **SERIAL_RS232**: TRSF3243E + DB9 male DTE full 9-wire on FT4232H CH C; 10 parts, 55 connections, 26 nets; unused outputs ROUT2B/INVALID# parked with 100k (R133/R134). `sch check` 0, bridge 0, `sch gate` PASS.
+- **SERIAL_RS485**: THVD1426 half-duplex (auto-direction) + ADM3491 full-duplex on CH D; JP10–JP15 6-position jumper block selects CH D and bus together; DE from CHD_RTS with 100k pull-down; NC pins parked via 100k; 15 parts, 54 connections, 22 nets. `sch check` 0, bridge 0, `sch gate` PASS.
+- **SERIAL_BUS**: 5-pin 5.08mm terminal, 2× SM712 TVS, 10Ω pulse resistors, switchable 120Ω termination (JP16/JP17, default OFF), 560Ω fail-safe bias and 10k parking; 15 parts, 35 connections, 14 nets. `sch check` 0, bridge 0, `sch gate` PASS.
+- Page rules/notes/titleblock added; clusters clean; connection specs committed under `.easyeda/`.
+- Project-wide DRC is 22 `SHOWDANDLING` warnings (UI 12 + CHC_* 8 + CHD_TXD/CHD_RXD 2), all expected cross-page single-pin nets pending USB_HUB_BRIDGE. Strict gate therefore remains FAIL until that page is built; non-strict gate passes on all four completed pages.
+- Not yet hardware-validated: full-duplex mode switch is a 6-jumper block (not a ganged switch), power-off switching required; terminal/TVS/pulse resistors are design choices for EVT; USB Hub/Bridge and remaining power/IO pages still open.
+- Caveat: EasyEDA's title-block `Name`/`Drawed`/`Description` values were applied in the live session but do not appear in the exported `.esch2` data (already true for the UI page); re-apply via `sch titleblock` after reopening the project. Zone frames, notes, nets and pages persisted. The EasyEDA connector window disconnected while saving at the end of this round, so reopened-page checks are still required.
+
 ## Unreleased — Host/firmware protocol reconciliation (2026-12-31)
 
 - Reconciled `software/udbctl/` with the committed firmware core as canonical: malformed requests return `id: 0`, unknown request args are ignored, 1024-byte lines and blank-line handling match, wire channels are `pd` (CLI accepts `input` as an alias), `measure.read` uses `ceil(duration/interval)` samples and nested `avg/min/max/last`, cycle defaults are `off_ms=100`/`settle_ms=0`, GPIO info shapes and telemetry scheduling match firmware.

@@ -1,0 +1,290 @@
+{
+  "connections": [
+    {
+      "pin": "U30:22",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U30:23",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U30:26",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C174:1",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C175:1",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U30:25",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "J10:5",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "J10:10",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "J10:11",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C172:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C173:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C174:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C175:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "U30:28",
+      "kind": "netport",
+      "net": "RS232_C1P"
+    },
+    {
+      "pin": "C170:1",
+      "kind": "netport",
+      "net": "RS232_C1P"
+    },
+    {
+      "pin": "U30:24",
+      "kind": "netport",
+      "net": "RS232_C1N"
+    },
+    {
+      "pin": "C170:2",
+      "kind": "netport",
+      "net": "RS232_C1N"
+    },
+    {
+      "pin": "U30:1",
+      "kind": "netport",
+      "net": "RS232_C2P"
+    },
+    {
+      "pin": "C171:1",
+      "kind": "netport",
+      "net": "RS232_C2P"
+    },
+    {
+      "pin": "U30:2",
+      "kind": "netport",
+      "net": "RS232_C2N"
+    },
+    {
+      "pin": "C171:2",
+      "kind": "netport",
+      "net": "RS232_C2N"
+    },
+    {
+      "pin": "U30:27",
+      "kind": "netport",
+      "net": "RS232_VPLUS"
+    },
+    {
+      "pin": "C172:1",
+      "kind": "netport",
+      "net": "RS232_VPLUS"
+    },
+    {
+      "pin": "U30:3",
+      "kind": "netport",
+      "net": "RS232_VMINUS"
+    },
+    {
+      "pin": "C173:1",
+      "kind": "netport",
+      "net": "RS232_VMINUS"
+    },
+    {
+      "pin": "U30:14",
+      "kind": "netport",
+      "net": "CHC_TXD"
+    },
+    {
+      "pin": "U30:13",
+      "kind": "netport",
+      "net": "CHC_RTS"
+    },
+    {
+      "pin": "U30:12",
+      "kind": "netport",
+      "net": "CHC_DTR"
+    },
+    {
+      "pin": "U30:19",
+      "kind": "netport",
+      "net": "CHC_RXD"
+    },
+    {
+      "pin": "U30:18",
+      "kind": "netport",
+      "net": "CHC_CTS"
+    },
+    {
+      "pin": "U30:17",
+      "kind": "netport",
+      "net": "CHC_DSR"
+    },
+    {
+      "pin": "U30:16",
+      "kind": "netport",
+      "net": "CHC_DCD"
+    },
+    {
+      "pin": "U30:15",
+      "kind": "netport",
+      "net": "CHC_RI"
+    },
+    {
+      "pin": "U30:9",
+      "kind": "netport",
+      "net": "RS232_TXD"
+    },
+    {
+      "pin": "J10:3",
+      "kind": "netport",
+      "net": "RS232_TXD"
+    },
+    {
+      "pin": "U30:10",
+      "kind": "netport",
+      "net": "RS232_RTS"
+    },
+    {
+      "pin": "J10:7",
+      "kind": "netport",
+      "net": "RS232_RTS"
+    },
+    {
+      "pin": "U30:11",
+      "kind": "netport",
+      "net": "RS232_DTR"
+    },
+    {
+      "pin": "J10:4",
+      "kind": "netport",
+      "net": "RS232_DTR"
+    },
+    {
+      "pin": "U30:4",
+      "kind": "netport",
+      "net": "RS232_RXD"
+    },
+    {
+      "pin": "J10:2",
+      "kind": "netport",
+      "net": "RS232_RXD"
+    },
+    {
+      "pin": "U30:5",
+      "kind": "netport",
+      "net": "RS232_CTS"
+    },
+    {
+      "pin": "J10:8",
+      "kind": "netport",
+      "net": "RS232_CTS"
+    },
+    {
+      "pin": "U30:6",
+      "kind": "netport",
+      "net": "RS232_DSR"
+    },
+    {
+      "pin": "J10:6",
+      "kind": "netport",
+      "net": "RS232_DSR"
+    },
+    {
+      "pin": "U30:7",
+      "kind": "netport",
+      "net": "RS232_DCD"
+    },
+    {
+      "pin": "J10:1",
+      "kind": "netport",
+      "net": "RS232_DCD"
+    },
+    {
+      "pin": "U30:8",
+      "kind": "netport",
+      "net": "RS232_RI"
+    },
+    {
+      "pin": "J10:9",
+      "kind": "netport",
+      "net": "RS232_RI"
+    },
+    {
+      "pin": "U30:20",
+      "kind": "netport",
+      "net": "ROUT2B_T"
+    },
+    {
+      "pin": "R133:1",
+      "kind": "netport",
+      "net": "ROUT2B_T"
+    },
+    {
+      "pin": "R133:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "U30:21",
+      "kind": "netport",
+      "net": "INVALID_T"
+    },
+    {
+      "pin": "R134:1",
+      "kind": "netport",
+      "net": "INVALID_T"
+    },
+    {
+      "pin": "R134:2",
+      "kind": "gnd",
+      "net": "GND"
+    }
+  ],
+  "rules": {
+    "avoidTitleBlock": true,
+    "avoidPinFanout": true,
+    "staggerLabels": true,
+    "offsetRange": [
+      18,
+      80
+    ],
+    "offsetStep": 6,
+    "minLabelGap": 12
+  }
+}

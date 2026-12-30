@@ -31,8 +31,8 @@
         "name": "Schematic1",
         "board": "0f2643fd524267e4",
         "source": "",
-        "version": "1798650947982",
-        "updateTime": 1798650947982
+        "version": "1798655024480",
+        "updateTime": 1798655024480
       }
     },
     "sheets": {
@@ -83,12 +83,12 @@
       },
       "375b931f6703b8db": {
         "uuid": "375b931f6703b8db",
-        "title": "SERIAL",
+        "title": "SERIAL_RS485",
         "schematic_uuid": "b1e12d1ba69d8648",
         "zIndex": 6,
         "source": "",
-        "version": "1798650145950",
-        "updateTime": 1798650145950
+        "version": "1798653975139",
+        "updateTime": 1798653975139
       },
       "3f9be7a7017a250d": {
         "uuid": "3f9be7a7017a250d",
@@ -107,6 +107,24 @@
         "source": "",
         "version": "1798650947982",
         "updateTime": 1798650947982
+      },
+      "4ed4589e500b6a3e": {
+        "uuid": "4ed4589e500b6a3e",
+        "title": "SERIAL_RS232",
+        "schematic_uuid": "b1e12d1ba69d8648",
+        "zIndex": 9,
+        "source": "",
+        "version": "1798653826121",
+        "updateTime": 1798653826121
+      },
+      "6ddf0bbe312dc6df": {
+        "uuid": "6ddf0bbe312dc6df",
+        "title": "SERIAL_BUS",
+        "schematic_uuid": "b1e12d1ba69d8648",
+        "zIndex": 10,
+        "source": "",
+        "version": "1798655024480",
+        "updateTime": 1798655024480
       }
     },
     "pcbs": {

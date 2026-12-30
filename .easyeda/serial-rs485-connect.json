@@ -1,0 +1,285 @@
+{
+  "connections": [
+    {
+      "pin": "U31:2",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U31:3",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U31:8",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U32:13",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U32:14",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C176:1",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C177:1",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C178:1",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U31:5",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "U32:3",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "U32:6",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "U32:7",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C176:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C177:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C178:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "R126:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "R127:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "R128:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "R135:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "JP10:2",
+      "kind": "netport",
+      "net": "CHD_TXD"
+    },
+    {
+      "pin": "JP11:2",
+      "kind": "netport",
+      "net": "CHD_RXD"
+    },
+    {
+      "pin": "U32:4",
+      "kind": "netport",
+      "net": "CHD_RTS"
+    },
+    {
+      "pin": "R128:1",
+      "kind": "netport",
+      "net": "CHD_RTS"
+    },
+    {
+      "pin": "U31:4",
+      "kind": "netport",
+      "net": "HD_D"
+    },
+    {
+      "pin": "JP10:1",
+      "kind": "netport",
+      "net": "HD_D"
+    },
+    {
+      "pin": "R127:1",
+      "kind": "netport",
+      "net": "HD_D"
+    },
+    {
+      "pin": "U31:1",
+      "kind": "netport",
+      "net": "HD_R"
+    },
+    {
+      "pin": "JP11:1",
+      "kind": "netport",
+      "net": "HD_R"
+    },
+    {
+      "pin": "U32:5",
+      "kind": "netport",
+      "net": "FD_DI"
+    },
+    {
+      "pin": "JP10:3",
+      "kind": "netport",
+      "net": "FD_DI"
+    },
+    {
+      "pin": "R126:1",
+      "kind": "netport",
+      "net": "FD_DI"
+    },
+    {
+      "pin": "U32:2",
+      "kind": "netport",
+      "net": "FD_RO"
+    },
+    {
+      "pin": "JP11:3",
+      "kind": "netport",
+      "net": "FD_RO"
+    },
+    {
+      "pin": "U31:6",
+      "kind": "netport",
+      "net": "HD_A"
+    },
+    {
+      "pin": "JP12:1",
+      "kind": "netport",
+      "net": "HD_A"
+    },
+    {
+      "pin": "U31:7",
+      "kind": "netport",
+      "net": "HD_B"
+    },
+    {
+      "pin": "JP13:1",
+      "kind": "netport",
+      "net": "HD_B"
+    },
+    {
+      "pin": "U32:9",
+      "kind": "netport",
+      "net": "FD_Y"
+    },
+    {
+      "pin": "JP12:3",
+      "kind": "netport",
+      "net": "FD_Y"
+    },
+    {
+      "pin": "U32:10",
+      "kind": "netport",
+      "net": "FD_Z"
+    },
+    {
+      "pin": "JP13:3",
+      "kind": "netport",
+      "net": "FD_Z"
+    },
+    {
+      "pin": "U32:12",
+      "kind": "netport",
+      "net": "FD_A"
+    },
+    {
+      "pin": "JP14:2",
+      "kind": "netport",
+      "net": "FD_A"
+    },
+    {
+      "pin": "U32:11",
+      "kind": "netport",
+      "net": "FD_B"
+    },
+    {
+      "pin": "JP15:2",
+      "kind": "netport",
+      "net": "FD_B"
+    },
+    {
+      "pin": "JP12:2",
+      "kind": "netport",
+      "net": "BUS1"
+    },
+    {
+      "pin": "JP13:2",
+      "kind": "netport",
+      "net": "BUS2"
+    },
+    {
+      "pin": "JP14:1",
+      "kind": "netport",
+      "net": "BUS3"
+    },
+    {
+      "pin": "JP15:1",
+      "kind": "netport",
+      "net": "BUS4"
+    },
+    {
+      "pin": "JP14:3",
+      "kind": "netport",
+      "net": "FD_A_PARK"
+    },
+    {
+      "pin": "JP15:3",
+      "kind": "netport",
+      "net": "FD_B_PARK"
+    },
+    {
+      "pin": "U32:1",
+      "kind": "netport",
+      "net": "ADM_NC"
+    },
+    {
+      "pin": "U32:8",
+      "kind": "netport",
+      "net": "ADM_NC"
+    },
+    {
+      "pin": "R135:1",
+      "kind": "netport",
+      "net": "ADM_NC"
+    }
+  ],
+  "rules": {
+    "avoidTitleBlock": true,
+    "avoidPinFanout": true,
+    "staggerLabels": true,
+    "offsetRange": [
+      18,
+      80
+    ],
+    "offsetStep": 6,
+    "minLabelGap": 12
+  }
+}

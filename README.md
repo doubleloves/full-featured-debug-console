@@ -6,7 +6,7 @@
 >
 > [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **状态：硬件开发进行中。** 功能/UI 基线 [v0.9](out/UDB-1_升级基线_v0.9.pdf) 与机械接口 [v0.9.2](out/UDB-1_机械接口_v0.9.2.pdf) 已冻结；EasyEDA Pro 工程已建立，UI 原理图页完成并通过自检，其余原理图页与 PCB 布线仍在开发。RP2040 固件骨架与主机 `udbctl` 模拟器已完成首个可测试里程碑（宿主机测试通过，**尚未上板验证**）。
+> **状态：硬件开发进行中。** 功能/UI 基线 [v0.9](out/UDB-1_升级基线_v0.9.pdf) 与机械接口 [v0.9.2](out/UDB-1_机械接口_v0.9.2.pdf) 已冻结；EasyEDA Pro 工程已建立，UI 与三张串口原理图页完成并通过自检，其余原理图页与 PCB 布线仍在开发。RP2040 固件骨架与主机 `udbctl` 模拟器已完成首个可测试里程碑（宿主机测试通过，**尚未上板验证**）。
 
 ![UDB-1 2.0″ TFT 仪表盘 UI 概念](out/figures/fig9a_ui_dashboard.png)
 
@@ -53,9 +53,10 @@
 ## 硬件开发进展
 
 - **EasyEDA Pro 工程**：`hardware/UDB-1/UDB-1.eprj3`（`hardware/` 目录，git 友好的 eprj3 格式）。
-- **S0 方案书**：`.easyeda/s0-UDB-1.json`（`easyeda spec validate` 通过）；8 个 A4 原理图页已建立，按模块分页，开始逐页开发。
-- 页面：POWER_INPUT / TARGET_POWER / EXT_POWER / USB_ISOLATION / USB_HUB_BRIDGE / SERIAL / TARGET_IO / UI。
-- **已完成页面：UI 页**（13 个器件、33 网络；`sch check` 0 finding、bridge 0；严格 gate 仅剩 12 条跨页单端网络 DRC WARN，待后续页连接）。
+- **S0 方案书**：`.easyeda/s0-UDB-1.json`（`easyeda spec validate` 通过）；10 个 A4 原理图页已建立，按模块分页，开始逐页开发。
+- 页面：POWER_INPUT / TARGET_POWER / EXT_POWER / USB_ISOLATION / USB_HUB_BRIDGE / SERIAL_RS232 / SERIAL_RS485 / SERIAL_BUS / TARGET_IO / UI。
+- **已完成页面**：UI 页（13 器件、33 网络）；SERIAL_RS232（TRSF3243E + DB9 全 9 线 DTE，10 器件/55 连接）；SERIAL_RS485（THVD1426 + ADM3491 + 六位模式跳线，15 器件/54 连接）；SERIAL_BUS（5-pin 端子 + TVS/10Ω/120Ω/偏置，15 器件/35 连接）。四页 `sch check` 0 finding、bridge 0、`sch gate` 非严格 PASS。
+- **工程级 DRC**：22 条 `SHOWDANDLING` 跨页单端网络告警（UI 12 + CHC_* 8 + CHD_TXD/CHD_RXD 2），待 USB_HUB_BRIDGE 连接 FT4232H 后消除；当前 `sch gate --strict` 仍需等该页完成。
 - **PCB 机械基础**：180×120mm 板框、6 层、4×M3（310mil≈7.87mm，8mm 目标取整）；原理图网络尚未导入。
 - 硬件说明见 [hardware/README.md](hardware/README.md)。当前原理图仍在开发中，未冻结；每次完成一页会运行 `sch gate --strict` 并更新 CHANGELOG。
 
@@ -73,7 +74,7 @@
 ├── CHANGELOG.md            # v0.1 → v0.9.2 版本记录
 ├── FILES.md                # 完整文件索引（当前/历史/源码/图）
 ├── NOTICE.md               # 第三方资料、商标与使用边界
-├── hardware/               # EasyEDA Pro 工程 UDB-1（8 页原理图 + PCB1）
+├── hardware/               # EasyEDA Pro 工程 UDB-1（10 页原理图 + PCB1）
 ├── firmware/               # RP2040 固件（Pico SDK）+ 宿主测试核心 / mock HAL
 ├── software/udbctl/        # 主机 CLI、串口/JSONL 客户端、模拟器、YAML 配方
 ├── docs/                   # 报告源 HTML、BOM/图生成脚本、构建说明
@@ -127,9 +128,9 @@ python3 -m udbctl demo
 
 ## 路线图
 
-0. **已完成**：工程与机械基础、UI 原理图页、固件/主机首个可测试里程碑。
+0. **已完成**：工程与机械基础、UI 页、SERIAL_RS232 / SERIAL_RS485 / SERIAL_BUS 三张串口页、固件/主机首个可测试里程碑与协议对齐。
 1. **器件冻结**：2.0″ TFT（带 4 安装孔）/ 30W 模块 / 5V/8A / TPS22975 / ADM3491 / TXU + TCA39306 / 内部模式开关。
-2. **原理图与网表**：继续完成 POWER_INPUT、TARGET_POWER、EXT_POWER、USB_ISOLATION、USB_HUB_BRIDGE、SERIAL、TARGET_IO；逐页自检并消除跨页告警。
+2. **原理图与网表**：继续完成 POWER_INPUT、TARGET_POWER、EXT_POWER、USB_ISOLATION、USB_HUB_BRIDGE、TARGET_IO；逐页自检并消除跨页告警。
 3. **PCB / 结构**：按 v0.9.2 机械接口布线/装配；验证 RP2040 引脚预算、屏下器件 ≤8mm、顶面 <32mm。
 4. **固件/主机联调**：统一 UDB-CTL 响应/默认值，补 INA226/228、MCP23017、电源级、显示/按键、CMSIS-DAP 等真实 HAL 驱动。
 5. **EVT**：30W/5V/8A 热、目标 2A 连续/3A 限流、5A 外供、1.2V TXU 时序、全双工/半双工、显示/UI、4×M3 外壳装配。
