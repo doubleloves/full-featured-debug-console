@@ -2,7 +2,7 @@
 
 **Full-Featured Debug Console (UDB-1)** — 单板、全 USB-C、整板隔离的 USB 调试 / 自动化 / 目标供电与测量板。
 
-> GitHub: https://github.com/doubleloves/full-featured-debug-console （当前为私有仓库）
+> GitHub: https://github.com/doubleloves/full-featured-debug-console
 
 > **状态：设计基线阶段。** 功能/UI 基线 [v0.9](out/UDB-1_升级基线_v0.9.pdf) 与机械接口 [v0.9.2](out/UDB-1_机械接口_v0.9.2.pdf) 已冻结；尚未完成关键器件终选、原理图、PCB 和 EVT。当前文件可直接用于结构建模与下一步原理图输入。
 
@@ -69,7 +69,7 @@
 │   ├── UDB-1_关键BOM_v0.9.2.xlsx
 │   └── figures/
 └── research/               # 前期技术调研与参考链接
-    └── refs/               # 第三方 datasheet / 应用笔记（内部参考）
+    └── refs/               # 第三方 datasheet 仅本地参考，不随仓库分发
 ```
 
 ## 构建 / 复现
@@ -98,5 +98,5 @@ PDF 由 HTML 用 Microsoft Edge headless 打印 A4，再用 PyMuPDF 加页眉/�
 - 完整版本记录：[CHANGELOG.md](CHANGELOG.md)
 - 完整文件索引：[FILES.md](FILES.md)
 - 当前功能/UI 基线为 v0.9，机械接口为 v0.9.2；v0.9.1 仅保留作历史。
-- 本仓库目前未声明开源许可证（All rights reserved）。如计划公开，请先确定许可证；第三方 datasheet 与 trademark 说明见 [NOTICE.md](NOTICE.md)；仓库内的第三方文档仅供内部参考，公开前请先核对再分发。
+- 本仓库目前未声明开源许可证（All rights reserved）。如计划公开，请先确定许可证；第三方 datasheet 与 trademark 说明见 [NOTICE.md](NOTICE.md)；第三方 datasheet 未随仓库分发，来源链接见 [research/refs/README.md](research/refs/README.md)。
 - 设计基线不等同于已打样/已认证产品；所有器件、价格、封装、安规与性能需以实时询价、数据手册和 EVT 为准。

@@ -1,6 +1,6 @@
-# 参考资料（随仓库归档）
+# 本地参考资料（不随 Git 分发）
 
-以下第三方 datasheet/应用笔记随本仓库归档在 `research/refs/`，仅供内部参考；版权属于各自厂商，公开前请核对再分发：
+以下第三方 datasheet/应用笔记仅在本机 `research/refs/` 留存，已由 `.gitignore` 排除，不随仓库分发；版权属于各自厂商：
 
 - **ISOUSB211.pdf** — TI, ISOUSB211 High/Full/Low Speed Isolated USB Repeater；产品页：https://www.ti.com/product/ISOUSB211
 - **SDAA460.pdf** — TI, *Powering the ISOUSB211 – A Guide to Power Supply Configuration Options*；可在 TI 文档库检索文档号 SDAA460。
