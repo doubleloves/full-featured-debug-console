@@ -52,7 +52,8 @@
 ## 调研与参考
 
 - 调研笔记：[research/system.md](research/system.md)、[research/probe.md](research/probe.md)、[research/serial.md](research/serial.md)。
-- 第三方 datasheet 仅本地留存（`research/refs/`，未纳入 Git）：ISOUSB211、TI SDAA460 应用笔记、Microchip USB2517；来源链接见 [research/refs/README.md](research/refs/README.md)。
+- 第三方 datasheet / 应用笔记随仓库归档在 `research/refs/`：ISOUSB211、TI SDAA460 应用笔记、Microchip USB2517；来源链接见 [research/refs/README.md](research/refs/README.md)。
+- 说明：这些文档版权属于各自厂商，仅供内部参考；如仓库公开，请先核对再分发。
 - 第三方名称/商标与再分发限制见 [NOTICE.md](NOTICE.md)。
 
 ## 命名约定
