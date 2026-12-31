@@ -31,8 +31,8 @@
         "name": "Schematic1",
         "board": "0f2643fd524267e4",
         "source": "",
-        "version": "1798687721701",
-        "updateTime": 1798687721701
+        "version": "1798688373642",
+        "updateTime": 1798688373642
       }
     },
     "sheets": {
@@ -188,6 +188,15 @@
         "source": "",
         "version": "1798687721701",
         "updateTime": 1798687721701
+      },
+      "c3539183950f252a": {
+        "uuid": "c3539183950f252a",
+        "title": "TARGET_UART",
+        "schematic_uuid": "b1e12d1ba69d8648",
+        "zIndex": 18,
+        "source": "",
+        "version": "1798688373642",
+        "updateTime": 1798688373642
       }
     },
     "pcbs": {

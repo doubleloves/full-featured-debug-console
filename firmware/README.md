@@ -210,12 +210,12 @@ firmware has not been run on hardware.**
 
 | GPIO | Signal / net | Notes |
 |---|---|---|
-| 0/1 | RP_UART0_TX/RX | target UART0 via TARGET_IO |
+| 0/1 | RP_UART0_TX/RX | target UART0 via TARGET_UART |
 | 2/3 | RP_SWCLK/RP_SWDIO | CMSIS-DAP target SWD |
 | 4/5 | ISO_I2C_SDA/SCL | I2C0: U57 MCP23017 + isolated INA226 |
 | 6 | SWDIO_OE_FWD | SWDIO forward output-enable (TXU0101 U60; active high, 10k pulldown) |
 | 7 | RP_nRESET | target reset |
-| 8/9 | RP_UART1_TX/RX | second TTL UART |
+| 8/9 | RP_UART1_TX/RX | second TTL UART via TARGET_UART |
 | 10–15 | LCD_SCK/MOSI/BL/CS/DC/RST | SPI1 + backlight PWM |
 | 16 | BUZZER_CTRL | PWM0A |
 | 17/18/19 | TARGET_EN/EXT_EN/EXT_RANGE_LOW | active high; power-stage 10k pulldowns |
@@ -232,10 +232,11 @@ goes to FT4232H CH B RXD through the TARGET_IO SWD level translator and is not
 an RP2040 input. U57 GPB7/GPA6/GPA7 and U57 NC pins are marked NC.
 
 Still **not wired** in firmware: RP2040 I2C backend, target SWD/UART/control
-interfaces (the TARGET_IO JTAG/SWD level shifters are placed, but no target
-SWD backend is implemented; TTL UART and target-control pages are not placed
-yet), UI SPI, keys/IN_C handlers, MCP23017 interrupts, CMSIS-DAP and the power
-stage. The pin map is recorded so those backends can use the same macros.
+interfaces (the TARGET_IO JTAG/SWD and TARGET_UART TX/RX level shifters are
+placed, but no target SWD/UART backend is implemented; the target-control page
+is not placed yet), UI SPI, keys/IN_C handlers, MCP23017 interrupts, CMSIS-DAP
+and the power stage. The pin map is recorded so those backends can use the same
+macros.
 
 ---
 

@@ -1,6 +1,6 @@
 # UDB-1 MCU 页规划（RP2040 + W25Q16JV + MCP23017）
 
-状态：**已落图（2026-12-31，第 17 页 `MCU`）**。本文记录选型、引脚和固件改动；实现核对见文末“落图记录”。`TARGET_IO` 的 JTAG/SWD/AUX 子集已落图；TTL UART 与目标控制/扩展仍需后续页闭合 `MCU` 预留网。
+状态：**已落图（2026-12-31，第 17 页 `MCU`）**。本文记录选型、引脚和固件改动；实现核对见文末“落图记录”。`TARGET_IO` 的 JTAG/SWD/AUX 与 `TARGET_UART` 2×TTL UART 已落图；目标控制/扩展仍需后续 `TARGET_CTRL` 页闭合 `MCU` 预留网。
 
 ## 1. 选型与偏离说明
 
@@ -75,6 +75,6 @@
 - `MCU` 页已建立并随后按 TARGET_IO 需求调整：现为 **34 器件 / 153 连接 / 64 网络**，逐引脚网表 **0 mismatch**，`sch check` 0 电气/几何 finding（仅 `missing-titleblock`），非严格 `sch gate` PASS，分区规划 `fits=true`，保存 `saved:true`，`doc reload` 后仍为 34 器件 / 153 连接 / 0 mismatch。
 - 器件：U55 RP2040 QFN-56、U56 W25Q16JVSSIQ、U57 MCP23017-E/SO、Y3 ABM8-272-T3、SW6（BOOTSEL）、SW7（RUN）、J17（自用 SWD 3-pin）、R215/R216 27Ω USB、R217/R219/R221/R222/R223 10k、R218/R220 1k、C285/C286 15pF、C287–C302 去耦/1µF/10µF。U55 底部 GND 采用 10 单位短桩；顶部电源脚按网络用两条水平母线归并（+3V3 组 1/10/22/33/42/43/44/48/49，RP_1V1 组 23/45/50），各一个标签，避免 10 单位间距标签重叠。
 - 未用引脚已标 NC（后续调整 GPIO6/29 后共 5 个）：U57 GPB7（pin8）、NC11、NC14、GPA6（pin27）、GPA7（pin28）。U55 GPIO29 已改作 `SWDIO_OE_REV`；J17.1=`RP_DBG_SWDIO`、J17.2=`RP_DBG_SWCLK`、J17.3=GND。网络数由 63 变为 64，floating 由 6 变为 5。
-- 跨页闭合：UI 6×LCD + BUZZER_CTRL（共 7）、5×KEY、4×IN_C、`RP_USB_DP/DM` 已闭合；`TARGET_IO`（JTAG/SWD/AUX）页又闭合 `JTAG_*` 6 条、`CHB_TXD/RXD` 2 条、`RP_SWCLK/RP_SWDIO/RP_nRESET` 3 条及 `SWDIO_OE_FWD/REV` 2 条。工程 DRC：MCU 落图时 30 → GPIO6/29 改作两个 SWDIO OE 后 31 → `TARGET_IO` 落图后 **18 条**；剩余 18 条均等待未完成的 `TARGET_UART`/`TARGET_CTRL`/`TARGET_POWER`（RP_UART0/1 ×4、TARGET_EN/EXT_EN/EXT_RANGE_LOW ×3、VTREF/SOURCE ×3、EXP_GPIO0–3 ×4、CTRL_GPIO0–3 ×4）。
+- 跨页闭合：UI 6×LCD + BUZZER_CTRL（共 7）、5×KEY、4×IN_C、`RP_USB_DP/DM` 已闭合；`TARGET_IO`（JTAG/SWD/AUX）页闭合 `JTAG_*` 6 条、`CHB_TXD/RXD` 2 条、`RP_SWCLK/RP_SWDIO/RP_nRESET` 3 条及 `SWDIO_OE_FWD/REV` 2 条；`TARGET_UART` 页再闭合 `RP_UART0/1_TX/RX` 4 条。工程 DRC：MCU 落图时 30 → GPIO6/29 改作两个 SWDIO OE 后 31 → `TARGET_IO` 后 18 → `TARGET_UART` 后 **14 条**；剩余 14 条均等待未完成的 `TARGET_CTRL`/`TARGET_POWER`（TARGET_EN/EXT_EN/EXT_RANGE_LOW ×3、VTREF/SOURCE ×3、EXP_GPIO0–3 ×4、CTRL_GPIO0–3 ×4）。
 - 固件已同步：`firmware/src/udb_pins.h` 改为本表 GPIO 映射（`TARGET_EN` 17、`EXT_EN` 18、`EXT_RANGE_LOW` 19、`VTREF_SENSE` 20、`SOURCE_INT` 21、`SOURCE_EXT` 22、`GPIO_EXP_BASE` 23、`SWDIO_OE_FWD` 6、`SWDIO_OE_REV` 29，并补充 UART/SWD/I2C/UI/MCP_INT 宏）；`hal_pico.c` 注释更新；`firmware/README.md` 更新 MCU 引脚表、MCP23017 U57 0x20 / ctrl port B 说明。`make -C firmware test`（148 tests OK）与 Pico SDK 固件构建均通过；仍无上板验证。
-- 风险不变：需确认 U55 到货为 B2 步进（RP2040-E5）；27Ω/15pF 与实际晶体/布局需首板复核；`TARGET_IO` 已闭合 JTAG/SWD 与两组 SWDIO OE，但 RP_UART/TARGET_EN/EXT_SOURCE/EXP/CTRL 等 18 条仍为单端预留网，等待 `TARGET_UART`/`TARGET_CTRL`/`TARGET_POWER` 页。
+- 风险不变：需确认 U55 到货为 B2 步进（RP2040-E5）；27Ω/15pF 与实际晶体/布局需首板复核；`TARGET_IO` 已闭合 JTAG/SWD 与两组 SWDIO OE，`TARGET_UART` 已闭合 RP_UART，但 TARGET_EN/EXT_SOURCE/EXP/CTRL 等 14 条仍为单端预留网，等待 `TARGET_CTRL`/`TARGET_POWER` 页。

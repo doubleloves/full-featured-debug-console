@@ -1,0 +1,264 @@
+{
+  "connections": [
+    {
+      "pin": "J8:1",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J8:2",
+      "kind": "netport",
+      "net": "J8_TX"
+    },
+    {
+      "pin": "J8:3",
+      "kind": "netport",
+      "net": "J8_RX"
+    },
+    {
+      "pin": "J8:8",
+      "kind": "netport",
+      "net": "VIO_UART0"
+    },
+    {
+      "pin": "J9:1",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J9:2",
+      "kind": "netport",
+      "net": "J9_TX"
+    },
+    {
+      "pin": "J9:3",
+      "kind": "netport",
+      "net": "J9_RX"
+    },
+    {
+      "pin": "J9:8",
+      "kind": "netport",
+      "net": "VIO_UART1"
+    },
+    {
+      "pin": "U64:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U64:2",
+      "kind": "netport",
+      "net": "RP_UART0_TX"
+    },
+    {
+      "pin": "U64:3",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U64:4",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U64:5",
+      "kind": "netport",
+      "net": "RP_UART0_RX"
+    },
+    {
+      "pin": "U64:7",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U64:8",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U64:10",
+      "kind": "netport",
+      "net": "UART0_RX_TGT"
+    },
+    {
+      "pin": "U64:13",
+      "kind": "netport",
+      "net": "UART0_TX_TGT"
+    },
+    {
+      "pin": "U64:14",
+      "kind": "netport",
+      "net": "VIO_UART0"
+    },
+    {
+      "pin": "U65:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U65:2",
+      "kind": "netport",
+      "net": "RP_UART1_TX"
+    },
+    {
+      "pin": "U65:3",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U65:4",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U65:5",
+      "kind": "netport",
+      "net": "RP_UART1_RX"
+    },
+    {
+      "pin": "U65:7",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U65:8",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U65:10",
+      "kind": "netport",
+      "net": "UART1_RX_TGT"
+    },
+    {
+      "pin": "U65:13",
+      "kind": "netport",
+      "net": "UART1_TX_TGT"
+    },
+    {
+      "pin": "U65:14",
+      "kind": "netport",
+      "net": "VIO_UART1"
+    },
+    {
+      "pin": "U66:1",
+      "kind": "netport",
+      "net": "J8_TX"
+    },
+    {
+      "pin": "U66:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U66:6",
+      "kind": "netport",
+      "net": "J8_RX"
+    },
+    {
+      "pin": "U66:5",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U67:1",
+      "kind": "netport",
+      "net": "J9_TX"
+    },
+    {
+      "pin": "U67:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U67:6",
+      "kind": "netport",
+      "net": "J9_RX"
+    },
+    {
+      "pin": "U67:5",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R244:1",
+      "kind": "netport",
+      "net": "UART0_TX_TGT"
+    },
+    {
+      "pin": "R244:2",
+      "kind": "netport",
+      "net": "J8_TX"
+    },
+    {
+      "pin": "R245:1",
+      "kind": "netport",
+      "net": "UART0_RX_TGT"
+    },
+    {
+      "pin": "R245:2",
+      "kind": "netport",
+      "net": "J8_RX"
+    },
+    {
+      "pin": "R246:1",
+      "kind": "netport",
+      "net": "UART1_TX_TGT"
+    },
+    {
+      "pin": "R246:2",
+      "kind": "netport",
+      "net": "J9_TX"
+    },
+    {
+      "pin": "R247:1",
+      "kind": "netport",
+      "net": "UART1_RX_TGT"
+    },
+    {
+      "pin": "R247:2",
+      "kind": "netport",
+      "net": "J9_RX"
+    },
+    {
+      "pin": "C311:1",
+      "kind": "netport",
+      "net": "VIO_UART0"
+    },
+    {
+      "pin": "C311:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C312:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C312:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C313:1",
+      "kind": "netport",
+      "net": "VIO_UART1"
+    },
+    {
+      "pin": "C313:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C314:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C314:2",
+      "kind": "netport",
+      "net": "GND"
+    }
+  ]
+}

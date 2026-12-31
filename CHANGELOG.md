@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — TARGET_UART (2×TTL UART TX/RX) page (2026-12-31)
+
+- Added `TARGET_UART` (14 parts / 52 connections / 16 nets): two 2×4 2.54mm TTL UART headers J8/J9, U64/U65 TXU0304PW level translators, U66/U67 TPD4E1U06DBVR ESD arrays, R244–R247 33Ω series resistors and C311–C314 decoupling. Verified pin-by-pin netlist 0 mismatch, `sch check` 0 electrical/geometric findings, non-strict `sch gate` PASS, zone `fits=true`, save `saved:true`, `doc reload` 14 parts/52 connections/0 mismatch; 20 unused pins marked NC.
+- Signal path: `RP_UART0_TX`(U55.2) → U64 A1 → B1Y → R244 33Ω → J8.2; J8.3 → R245 33Ω → U64 B4 → A4Y → `RP_UART0_RX`(U55.3). UART1/J9 is identical with U65/R246/R247. U64/U65 VCCA=+3V3, VCCB=`VIO_UART0/1`, OE tied to +3V3; A2/A3 grounded, unused B2Y/B3Y and NC pins left NC. J8/J9 pinout: 1=GND, 2=TX, 3=RX, 4–7 NC, 8=VIO_EXT. U66 protects J8_TX/J8_RX; U67 protects J9_TX/J9_RX.
+- VIO: `VIO_UART0`/`VIO_UART1` are supplied only by J8.8/J9.8 target VIO_EXT (1.2–5.5V), decoupled by C311/C313; this implements the baseline EXT/default mode and supports 1.2V targets when the target provides VIO. The onboard 1.2/1.8/2.5/3.3/5V selection switches/LDOs and RTS/CTS/DTR/DSR handshake are **not implemented** (J8/J9 pins 4–7 NC), consistent with the 30/30 GPIO scope freeze. This is a documented scope reduction versus v0.8.
+- Cross-page connectivity: `RP_UART0_TX/RX` (U55.2/U55.3+U64) and `RP_UART1_TX/RX` (U55.11/U55.12+U65) are now closed; J8_TX/J8_RX/J9_TX/J9_RX each have 3 pins (connector, ESD, series resistor); VIO_UART0/1 each 3 pins. Project DRC drops from 18 to **14 expected `SHOWDANDLING` warnings**: `TARGET_EN/EXT_EN/EXT_RANGE_LOW` 3, `VTREF_SENSE/SOURCE_INT/SOURCE_EXT` 3, `EXP_GPIO0–3` 4, `CTRL_GPIO0–3` 4 — waiting on TARGET_CTRL/TARGET_POWER.
+- S0 is now **18 pages with 16 completed**; remaining pages: TARGET_POWER, EXT_POWER, plus the planned TARGET_CTRL page (S0 will grow to 19). All 18 sheets healthy; 17 titleblocks still blank (non-blocking; CLI `sch titleblock --data` still must not be used).
+- Firmware: no code change needed this round (RP_UART0/1 GPIO macros were already in `udb_pins.h`); UART backends are still unimplemented in `hal_pico.c`. The prior 148-test host run and Pico SDK build remain valid; no hardware run. Risks: target VIO_EXT must be present and match target I/O levels before signaling; 1.2V UART rate derating; no hardware handshake/auto-download; ESD only on TX/RX; J8/J9 2×4 keep reserved pins.
+
 ## Unreleased — TARGET_IO (JTAG/SWD/AUX) and MCU SWDIO-OE reassignment (2026-12-31)
 
 - Added the first `TARGET_IO` page: **39 parts / 138 connections / 37 nets**, covering JTAG J5 (2×10 2.54mm), SWD J6 (2×5 1.27mm) + J7 (2×2 2.54mm) and AUX UART header J18 (1×3). Verified pin-by-pin netlist 0 mismatch, `sch check` 0 electrical/geometric findings, non-strict `sch gate` PASS, zone `fits=true`, save `saved:true`, `doc reload` 39 parts/138 wires/0 mismatch; 12 unused pins marked NC.

@@ -448,6 +448,28 @@
       "zone": "bottom"
     },
     {
+      "name": "TARGET_UART",
+      "kind": "IO",
+      "parts": [
+        "J8",
+        "J9",
+        "U64",
+        "U65",
+        "U66",
+        "U67",
+        "R244",
+        "R245",
+        "R246",
+        "R247",
+        "C311",
+        "C312",
+        "C313",
+        "C314"
+      ],
+      "page": "TARGET_UART",
+      "zone": "bottom"
+    },
+    {
       "name": "UI",
       "kind": "IO",
       "parts": [
@@ -586,6 +608,13 @@
       "sheet": "A4",
       "modules": [
         "TARGET_IO"
+      ]
+    },
+    {
+      "name": "TARGET_UART",
+      "sheet": "A4",
+      "modules": [
+        "TARGET_UART"
       ]
     },
     {
