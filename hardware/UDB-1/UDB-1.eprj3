@@ -31,8 +31,8 @@
         "name": "Schematic1",
         "board": "0f2643fd524267e4",
         "source": "",
-        "version": "1798682776182",
-        "updateTime": 1798682776182
+        "version": "1798683988020",
+        "updateTime": 1798683988020
       }
     },
     "sheets": {
@@ -161,6 +161,15 @@
         "source": "",
         "version": "1798682426320",
         "updateTime": 1798682426320
+      },
+      "ef261932012c6a84": {
+        "uuid": "ef261932012c6a84",
+        "title": "POWER_5V",
+        "schematic_uuid": "b1e12d1ba69d8648",
+        "zIndex": 15,
+        "source": "",
+        "version": "1798683988020",
+        "updateTime": 1798683988020
       }
     },
     "pcbs": {

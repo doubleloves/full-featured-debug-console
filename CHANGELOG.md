@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — POWER_5V (LM5176 5V/8A buck-boost) schematic (2026-12-31)
+
+- Added `POWER_5V` (45 parts / 140 connections): LM5176PWPT four-switch synchronous buck-boost from `VIN_SYS` 5–15V to `+5V`/8A, 300kHz. Power stage: input half-bridge Q43/Q44, output half-bridge Q45/Q46 (four CSD18540Q5B 60V/205A/2.6mΩ), L40 4.7µH/25.4A, R180 8mΩ/3W 2512 with Kelvin CS/CSG (R190/R191 100Ω + C235 47pF). Feedback 105k/20k to 5.0V; UVLO R181 100k/R182 43.2k (~4.25V turn-on, ~0.3V hysteresis); RT 27.4k, MODE 93.1k (CCM + hiccup), SLOPE 220pF, SS 0.1µF (~16ms), COMP 3.32k/82nF/2.2nF (initial values, EVT tune). Bootstrap D41/D42 + 0.1µF; VCC 1µF + 0.1µF; BIAS tied to +5V; ISNS± shorted to GND_HOST (average current limit disabled); PGOOD NC. Input caps 4×10µF/35V + 100µF/25V + 100nF; output caps 4×100µF/10V + 2×220µF/6.3V + 2×100nF (~840µF nominal).
+- Verified: pin-by-pin netlist comparison 0 mismatch; `sch check` 0 electrical/geometric findings (only `missing-titleblock`); non-strict `sch gate` PASS; zone plan clean and `fits=true`; save returned `saved:true`; `doc reload` restored 45 parts / 140 wires / 26 nets with 0 mismatches. Exported project netlist confirmed `+5V` (24 pins, including U34/U37/U42 and POWER_5V) and `VIN_SYS` (15 pins, including R148/U33 and POWER_5V) cross-page connectivity. Project DRC stays at 28 expected `SHOWDANDLING` cross-page warnings; all remaining are pending USB_HUB_BRIDGE.
+- S0 is now 15 pages with 11 completed; remaining schematic pages: TARGET_POWER, EXT_POWER, USB_HUB_BRIDGE, TARGET_IO. `POWER_5V` sheet reference is healthy; titleblock fields remain blank (no `sch titleblock --data` use). Remaining risks: compensation/RSENSE/UVLO EVT tuning, VSON MOSFET thermal vias/reflow, L40 mechanical/thermal fit on 180×120mm, 5V-only input current/power budget.
+
 ## Unreleased — input power pages and sheet-reference repair (2026-12-31)
 
 - Added three schematic pages replacing the original single `POWER_INPUT` scope, and updated S0 to 14 pages:

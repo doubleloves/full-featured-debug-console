@@ -4,15 +4,16 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 
 ## 当前状态
 
-- 工程：`UDB-1`，含 A4 原理图 14 页 + PCB1；PCB 已建立 180×120mm 板框、6 层叠层（Inner1/2/4=PLANE、Inner3=SIGNAL）和 4×M3 定位孔（310mil ≈ 7.87mm，由 8mm 目标取整）。
+- 工程：`UDB-1`，含 A4 原理图 15 页 + PCB1；PCB 已建立 180×120mm 板框、6 层叠层（Inner1/2/4=PLANE、Inner3=SIGNAL）和 4×M3 定位孔（310mil ≈ 7.87mm，由 8mm 目标取整）。
 - S0 方案书：[.easyeda/s0-UDB-1.json](../.easyeda/s0-UDB-1.json)（`easyeda spec validate` 0 error）。
-- 原理图页（逐页开发中；UI、三张串口页、USB_ISOLATION、INPUT_TELEMETRY、INPUT_GPIO_ISO、POWER_INPUT、POWER_ORING、INPUT_PRIORITY 共 10 页已完成并通过检查，其余页待开发；LM5176 5V/8A 预留新增 `POWER_5V` 页）：
+- 原理图页（逐页开发中；UI、三张串口页、USB_ISOLATION、INPUT_TELEMETRY、INPUT_GPIO_ISO、POWER_INPUT、POWER_ORING、INPUT_PRIORITY、POWER_5V 共 11 页已完成并通过检查，其余页待开发）：
 
 | 页 | 功能 | 主要器件/模块 |
 |---|---|---|
 | POWER_INPUT（已完成 v0.1） | 双 USB-C PD 受电与输入保护 | J1/J2、U40/U44 CH224A×2、TVS40/41 SMBJ18A、R153/R155、C202–C207 |
 | POWER_ORING（已完成 v0.1） | LTC4359 理想二极管 ORing 与 PD 路径负载开关 | U41/U45、Q40/Q41/Q42 AO4406、D40、F1 4A/30V PTC、R154/R156–R159、C208–C212/C221 |
 | INPUT_PRIORITY（已完成 v0.1） | LM339 源阈值比较、迟滞与 PD 路径使能 | U42 LM339DR、U43 SN74LVC1G09、R160–R179、C213–C220 |
+| POWER_5V（已完成 v0.1） | LM5176 4 开关同步升降压，VIN 5–15V → +5V/8A | U46 LM5176PWPT、Q43–Q46 CSD18540Q5B、L40 4.7µH/25.4A、R180 8mΩ/3W、C222–C245 |
 | TARGET_POWER | 30W 隔离、3A eFuse、3A 选压、目标测量 | 30W 模块、TPS25947、TPS22975×3、LM66100、INA226 |
 | EXT_POWER | 0–30V/5A 外供、自动量程、分流/保险/香蕉 | 高边开关、INA228×2、1Ω/10mΩ、BT1–BT5 |
 | USB_ISOLATION（已完成 v0.1） | USB 2.0 HS 隔离、主机/目标电源边界 | U34 ISOUSB211 + C180–C191 |
@@ -99,17 +100,25 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 - U43 SN74LVC1G09 开漏双输入 AND：A=`INPUT_C1`、B=`INPUT_C2`、Y=`PD_SHDN`，VCC=+3V3_HOST；U43 在 VCC=0 时具 Ioff/高阻，冷启动期间 R159 将 PD_SHDN 拉高，使 U45 的 PD 路先建立；开漏 AND 替代基线 74LVC1G08，避免冷启动锁死。
 - 所有 U42 引脚均使用，无 NC。C219 为 U42 +5V 去耦；C220 为 U43 去耦。页面采用 20 单位短桩 + 网络标签。
 
+### POWER_5V（2026-12-31，v0.1）
+- 45 个器件、26 个网络、140 个连接；逐引脚网表核对 0 mismatch；`sch check` 仅 `missing-titleblock`（0 电气/几何 finding）；非严格 `sch gate` PASS；分区规划 `fits=true`、0 冲突；`doc reload` 后 140 根连线与网表一致。
+- 拓扑：U46 LM5176PWPT 四开关同步升降压（HTSSOP-28，EPAD→GND_HOST），`VIN_SYS` 5–15V → `+5V`/8A。Q43/Q44 为输入侧半桥（QH1/QL1），Q45/Q46 为输出侧半桥（QH2/QL2），全部 CSD18540Q5B（60V/205A/2.6mΩ，VSON 5×6）；L40 4.7µH/25.4A 一体成型电感跨接 `SW1`–`SW2`；R180 8mΩ/3W 2512 采样电阻位于 Q44/Q46 源极（`ISENSE`）与 GND_HOST 之间。
+- 控制/保护：Fsw 300kHz（R187 27.4k）；MODE R188 93.1k（CCM + hiccup，128 周期后打嗝）；DITH 直接接地；SLOPE 220pF；SS 0.1µF（约 16ms）；COMP 由 R189 3.32kΩ + C233 82nF 串联、C234 2.2nF 并联（按数据手册公式针对 5V/8A、约 600µF 有效输出电容计算的初值，**EVT 需实测环路调整**）；UVLO R181 100k/R182 43.2k（开启约 4.25V、迟滞约 0.3V，允许 5V-only 输入启动）；VIN 引脚经 D43 BAT54WS + R184 10Ω + C227 0.1µF；VISNS 经 R183 2kΩ 接 VIN_SYS；FB 105k/20k → 5.0V；VOSNS 接 +5V；ISNS+/ISNS− 短接至 GND_HOST 禁用平均电流环，仅使用逐周期 PWM 限流（8mΩ → boost 峰值约 15A、buck 谷值约 10A）；PGOOD 未用，标 NC。
+- 驱动/去耦：VCC 由内部 LDO 产生（典型 7.35V），C228 0.1µF + C229 1µF 去耦；D41/D42 BAT54WS 从 VCC 给 BOOT1/BOOT2 自举二极管，C236/C237 0.1µF 自举电容；BIAS 接 +5V，C230 0.1µF（5V 低于 8V 切换阈值，VCC 仍取电 VIN）；CS/CSG 经 R190/R191 100Ω 到 R180 两端（Kelvin），C235 47pF 差分滤波。
+- 输入/输出电容：输入 C222–C225 4×10µF/35V 1206 + C226 100µF/25V 聚合物 + C227 0.1µF；输出 C238–C241 4×100µF/10V 1210 MLCC + C242/C243 2×220µF/6.3V 聚合物 + C244/C245 2×100nF（标称约 840µF）。
+- 工程边界：5V-only 输入下 LM5176 可在 VIN≈VOUT 的 buck-boost 过渡区工作，UVLO 约 4.25V 可启动；8A/40W 满载按 PD 15V/3A 设计，5V-only 按输入能力由固件降载。MOSFET 为 VSON 5×6 底部散热焊盘封装，需回流/热风与散热过孔，不适合普通烙铁直接焊；L40 约 11.9×11mm，布局/热设计需重点复核。补偿、RSENSE 与 UVLO 阈值均需 EVT 实测微调。
+
 ### 串口页自检记录
 - 三页均通过 `sch check`（0 finding）、`sch bridge-check`（0 bridge）与 `sch gate`（非严格 PASS），`sch clusters` 为 0 重叠/0 出图纸/0 过近。
-- 工程级 `sch drc` 目前共 **28 条 WARN，全部是 `SHOWDANDLING` 跨页单端网络**：UI 页 12 条 + SERIAL_RS232 8 条 + SERIAL_RS485 2 条 + INPUT_GPIO_ISO 4 条 + USB_ISOLATION 2 条；全部待在 USB_HUB_BRIDGE（FT4232H、GL852G、RP2040）完成连接后消除。POWER_INPUT/POWER_ORING 已接上 USB_UP_DP/DM 与 INPUT_C1–C4，较上次减少 6 条；当前 `sch gate --strict` 仍会因这些跨页告警和空白图签失败，不能宣称严格 gate 已通过。
+- 工程级 `sch drc` 目前共 **28 条 WARN，全部是 `SHOWDANDLING` 跨页单端网络**：UI 页 12 条 + SERIAL_RS232 8 条 + SERIAL_RS485 2 条 + INPUT_GPIO_ISO 4 条 + USB_ISOLATION 2 条；全部待在 USB_HUB_BRIDGE（FT4232H、GL852G、RP2040）完成连接后消除。POWER_5V 已完成并补齐 `+5V` 与 `VIN_SYS`：导出的工程网表核对 `+5V` 共 24 脚（含 POWER_5V 的 U46.12/U46.24/Q45.5–8/R185.1/C230.1/C238–C245.1，以及 USB_ISOLATION U34.1/U34.5、INPUT_TELEMETRY U37.3、INPUT_PRIORITY U42.3 等），`VIN_SYS` 共 15 脚（含 POWER_5V 的 Q43.5–8/D43.2/R181.1/R183.1/C222–C226.1，以及 INPUT_TELEMETRY R148.2/U33.8/U33.9）。当前 `sch gate --strict` 仍会因这些跨页告警和空白图签失败，不能宣称严格 gate 已通过。
 - 串口页连接清单：[serial-rs232-connect.json](../.easyeda/serial-rs232-connect.json)、[serial-rs485-connect.json](../.easyeda/serial-rs485-connect.json)、[serial-bus-connect.json](../.easyeda/serial-bus-connect.json)。
-- 新页连接清单：[usb-isolation-connect.json](../.easyeda/usb-isolation-connect.json)、[input-telemetry-connect.json](../.easyeda/input-telemetry-connect.json)、[input-gpio-iso-connect.json](../.easyeda/input-gpio-iso-connect.json)、[power-input-connect.json](../.easyeda/power-input-connect.json)、[power-oring-connect.json](../.easyeda/power-oring-connect.json)、[input-priority-connect.json](../.easyeda/input-priority-connect.json)。
+- 新页连接清单：[usb-isolation-connect.json](../.easyeda/usb-isolation-connect.json)、[input-telemetry-connect.json](../.easyeda/input-telemetry-connect.json)、[input-gpio-iso-connect.json](../.easyeda/input-gpio-iso-connect.json)、[power-input-connect.json](../.easyeda/power-input-connect.json)、[power-oring-connect.json](../.easyeda/power-oring-connect.json)、[input-priority-connect.json](../.easyeda/input-priority-connect.json)、[power-5v-connect.json](../.easyeda/power-5v-connect.json)。
 - **保存、图签与 sheet 元数据修复（2026-12-31）**：
   - 起初 `sch save` 返回 `saved:false`，并伴随 `SQLITE_CANTOPEN`（`branches//thumbs`）；本地 `.eprj3` 未注册进 `~/Documents/LCEDA-Pro/database/web.db` 的 projects/branches 表。但真正的保存阻塞来自另一处：CLI `sch titleblock --data` 写图签损坏了 8 页的 `Drawing-Symbol_A4` sheet 引用（component/symbol 只剩 `{"uuid":"Drawing-Symbol_A4"}`，缺 libraryUuid/device 引用），界面日志持续报 `$10I1/$13I1/$14I1` “器件/符号 属性有误”“保存失败”，09:48 之后的修改只留在内存。
-  - 已逐页用 `sch prim-delete --allow-sheet` 删除损坏 sheet，并在 (0,0) 重放 `Drawing-Symbol_A4`（lib `0819f05c4eef4c71ace90d822a990e87` / device `bc676184ec9748d7b372ad543982403a`）修复 8 页。全工程 14 页 sheet 引用现均健康（逐页回读 comp/sym 均含 libraryUuid/name）；保存恢复：`POWER_INPUT` 重建后 `sch save` 返回 `saved:true`，`doc reload` 后 66 根连线与网表一致。
+  - 已逐页用 `sch prim-delete --allow-sheet` 删除损坏 sheet，并在 (0,0) 重放 `Drawing-Symbol_A4`（lib `0819f05c4eef4c71ace90d822a990e87` / device `bc676184ec9748d7b372ad543982403a`）修复 8 页。全工程 15 页 sheet 引用现均健康（逐页回读 comp/sym 均含 libraryUuid/name）；保存恢复：`POWER_INPUT` 重建与 `POWER_5V` 新建后 `sch save` 均返回 `saved:true`，`doc reload` 后网表与连线一致。
   - `branches//thumbs` 的 `SQLITE_CANTOPEN` 仍可能出现，但不再阻塞本地 `.esch2` 写入（文件时间/内容已核对）。
-  - **图签字段**：13 页 `Name/Drawed/Description` 现为空，仅 SERIAL_RS485 保留旧值；`sch check` 报 `missing-titleblock`（非阻塞），`sch gate` 非严格 PASS（`check` 1 warn、`bridge-check` 66/62/75 orphan-stub、`drc` 28 warn），严格 gate 待图签补全与剩余页完成。工具文档明确 `sch titleblock --data` 当前会破坏 sheet 引用，**不要再次使用**；若需图签，应在平台修复后或通过 GUI 填写，并验证 sheet 完整性与重载。
-  - 新页使用 20 单位短桩 + 原生 net label；`bridge-check` 未把 net label 识别为终止符，因此把每个标签短桩计为 `orphan-stub`（已知工具告警，不阻塞）；`sch check` 电气 finding 为 0。
+  - **图签字段**：14 页 `Name/Drawed/Description` 现为空，仅 SERIAL_RS485 保留旧值；`sch check` 报 `missing-titleblock`（非阻塞），`sch gate` 非严格 PASS（`check` 1 warn、`bridge-check` 66/62/75/140 orphan-stub、`drc` 28 warn），严格 gate 待图签补全与剩余页完成。工具文档明确 `sch titleblock --data` 当前会破坏 sheet 引用，**不要再次使用**；若需图签，应在平台修复后或通过 GUI 填写，并验证 sheet 完整性与重载。
+  - 新页使用 20 单位短桩 + 原生 net label；`bridge-check` 未把 net label 识别为终止符，因此把每个标签短桩计为 `orphan-stub`（POWER_INPUT 66、POWER_ORING 62、INPUT_PRIORITY 75、POWER_5V 140 条；已知工具告警，不阻塞）；`sch check` 电气 finding 为 0。
 
 ## PCB 机械基础
 

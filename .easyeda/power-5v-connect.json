@@ -1,0 +1,704 @@
+{
+  "connections": [
+    {
+      "pin": "U46:1",
+      "kind": "netport",
+      "net": "EN_UVLO"
+    },
+    {
+      "pin": "U46:2",
+      "kind": "netport",
+      "net": "VIN_IC"
+    },
+    {
+      "pin": "U46:3",
+      "kind": "netport",
+      "net": "VISNS"
+    },
+    {
+      "pin": "U46:4",
+      "kind": "netport",
+      "net": "MODE"
+    },
+    {
+      "pin": "U46:5",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U46:6",
+      "kind": "netport",
+      "net": "RT"
+    },
+    {
+      "pin": "U46:7",
+      "kind": "netport",
+      "net": "SLOPE"
+    },
+    {
+      "pin": "U46:8",
+      "kind": "netport",
+      "net": "SS"
+    },
+    {
+      "pin": "U46:9",
+      "kind": "netport",
+      "net": "COMP"
+    },
+    {
+      "pin": "U46:10",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U46:11",
+      "kind": "netport",
+      "net": "FB"
+    },
+    {
+      "pin": "U46:12",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "U46:13",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U46:14",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U46:15",
+      "kind": "netport",
+      "net": "CSG_F"
+    },
+    {
+      "pin": "U46:16",
+      "kind": "netport",
+      "net": "CS_F"
+    },
+    {
+      "pin": "U46:18",
+      "kind": "netport",
+      "net": "SW2"
+    },
+    {
+      "pin": "U46:19",
+      "kind": "netport",
+      "net": "HDRV2"
+    },
+    {
+      "pin": "U46:20",
+      "kind": "netport",
+      "net": "BOOT2"
+    },
+    {
+      "pin": "U46:21",
+      "kind": "netport",
+      "net": "LDRV2"
+    },
+    {
+      "pin": "U46:22",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U46:23",
+      "kind": "netport",
+      "net": "VCC"
+    },
+    {
+      "pin": "U46:24",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "U46:25",
+      "kind": "netport",
+      "net": "LDRV1"
+    },
+    {
+      "pin": "U46:26",
+      "kind": "netport",
+      "net": "BOOT1"
+    },
+    {
+      "pin": "U46:27",
+      "kind": "netport",
+      "net": "HDRV1"
+    },
+    {
+      "pin": "U46:28",
+      "kind": "netport",
+      "net": "SW1"
+    },
+    {
+      "pin": "U46:29",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "Q43:1",
+      "kind": "netport",
+      "net": "SW1"
+    },
+    {
+      "pin": "Q43:2",
+      "kind": "netport",
+      "net": "SW1"
+    },
+    {
+      "pin": "Q43:3",
+      "kind": "netport",
+      "net": "SW1"
+    },
+    {
+      "pin": "Q43:4",
+      "kind": "netport",
+      "net": "HDRV1"
+    },
+    {
+      "pin": "Q43:5",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "Q43:6",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "Q43:7",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "Q43:8",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "Q44:1",
+      "kind": "netport",
+      "net": "ISENSE"
+    },
+    {
+      "pin": "Q44:2",
+      "kind": "netport",
+      "net": "ISENSE"
+    },
+    {
+      "pin": "Q44:3",
+      "kind": "netport",
+      "net": "ISENSE"
+    },
+    {
+      "pin": "Q44:4",
+      "kind": "netport",
+      "net": "LDRV1"
+    },
+    {
+      "pin": "Q44:5",
+      "kind": "netport",
+      "net": "SW1"
+    },
+    {
+      "pin": "Q44:6",
+      "kind": "netport",
+      "net": "SW1"
+    },
+    {
+      "pin": "Q44:7",
+      "kind": "netport",
+      "net": "SW1"
+    },
+    {
+      "pin": "Q44:8",
+      "kind": "netport",
+      "net": "SW1"
+    },
+    {
+      "pin": "Q45:1",
+      "kind": "netport",
+      "net": "SW2"
+    },
+    {
+      "pin": "Q45:2",
+      "kind": "netport",
+      "net": "SW2"
+    },
+    {
+      "pin": "Q45:3",
+      "kind": "netport",
+      "net": "SW2"
+    },
+    {
+      "pin": "Q45:4",
+      "kind": "netport",
+      "net": "HDRV2"
+    },
+    {
+      "pin": "Q45:5",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "Q45:6",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "Q45:7",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "Q45:8",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "Q46:1",
+      "kind": "netport",
+      "net": "ISENSE"
+    },
+    {
+      "pin": "Q46:2",
+      "kind": "netport",
+      "net": "ISENSE"
+    },
+    {
+      "pin": "Q46:3",
+      "kind": "netport",
+      "net": "ISENSE"
+    },
+    {
+      "pin": "Q46:4",
+      "kind": "netport",
+      "net": "LDRV2"
+    },
+    {
+      "pin": "Q46:5",
+      "kind": "netport",
+      "net": "SW2"
+    },
+    {
+      "pin": "Q46:6",
+      "kind": "netport",
+      "net": "SW2"
+    },
+    {
+      "pin": "Q46:7",
+      "kind": "netport",
+      "net": "SW2"
+    },
+    {
+      "pin": "Q46:8",
+      "kind": "netport",
+      "net": "SW2"
+    },
+    {
+      "pin": "L40:1",
+      "kind": "netport",
+      "net": "SW1"
+    },
+    {
+      "pin": "L40:2",
+      "kind": "netport",
+      "net": "SW2"
+    },
+    {
+      "pin": "R180:1",
+      "kind": "netport",
+      "net": "ISENSE"
+    },
+    {
+      "pin": "R180:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "D41:1",
+      "kind": "netport",
+      "net": "BOOT1"
+    },
+    {
+      "pin": "D41:2",
+      "kind": "netport",
+      "net": "VCC"
+    },
+    {
+      "pin": "D42:1",
+      "kind": "netport",
+      "net": "BOOT2"
+    },
+    {
+      "pin": "D42:2",
+      "kind": "netport",
+      "net": "VCC"
+    },
+    {
+      "pin": "D43:1",
+      "kind": "netport",
+      "net": "VIN_IC_D"
+    },
+    {
+      "pin": "D43:2",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "R181:1",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "R181:2",
+      "kind": "netport",
+      "net": "EN_UVLO"
+    },
+    {
+      "pin": "R182:1",
+      "kind": "netport",
+      "net": "EN_UVLO"
+    },
+    {
+      "pin": "R182:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "R183:1",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "R183:2",
+      "kind": "netport",
+      "net": "VISNS"
+    },
+    {
+      "pin": "R184:1",
+      "kind": "netport",
+      "net": "VIN_IC_D"
+    },
+    {
+      "pin": "R184:2",
+      "kind": "netport",
+      "net": "VIN_IC"
+    },
+    {
+      "pin": "R185:1",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "R185:2",
+      "kind": "netport",
+      "net": "FB"
+    },
+    {
+      "pin": "R186:1",
+      "kind": "netport",
+      "net": "FB"
+    },
+    {
+      "pin": "R186:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "R187:1",
+      "kind": "netport",
+      "net": "RT"
+    },
+    {
+      "pin": "R187:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "R188:1",
+      "kind": "netport",
+      "net": "MODE"
+    },
+    {
+      "pin": "R188:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "R189:1",
+      "kind": "netport",
+      "net": "COMP"
+    },
+    {
+      "pin": "R189:2",
+      "kind": "netport",
+      "net": "COMP_RC"
+    },
+    {
+      "pin": "R190:1",
+      "kind": "netport",
+      "net": "CS_F"
+    },
+    {
+      "pin": "R190:2",
+      "kind": "netport",
+      "net": "ISENSE"
+    },
+    {
+      "pin": "R191:1",
+      "kind": "netport",
+      "net": "CSG_F"
+    },
+    {
+      "pin": "R191:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C222:1",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "C222:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C223:1",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "C223:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C224:1",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "C224:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C225:1",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "C225:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C226:1",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "C226:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C227:1",
+      "kind": "netport",
+      "net": "VIN_IC"
+    },
+    {
+      "pin": "C227:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C228:1",
+      "kind": "netport",
+      "net": "VCC"
+    },
+    {
+      "pin": "C228:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C229:1",
+      "kind": "netport",
+      "net": "VCC"
+    },
+    {
+      "pin": "C229:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C230:1",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "C230:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C231:1",
+      "kind": "netport",
+      "net": "SS"
+    },
+    {
+      "pin": "C231:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C232:1",
+      "kind": "netport",
+      "net": "SLOPE"
+    },
+    {
+      "pin": "C232:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C233:1",
+      "kind": "netport",
+      "net": "COMP_RC"
+    },
+    {
+      "pin": "C233:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C234:1",
+      "kind": "netport",
+      "net": "COMP"
+    },
+    {
+      "pin": "C234:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C235:1",
+      "kind": "netport",
+      "net": "CS_F"
+    },
+    {
+      "pin": "C235:2",
+      "kind": "netport",
+      "net": "CSG_F"
+    },
+    {
+      "pin": "C236:1",
+      "kind": "netport",
+      "net": "BOOT1"
+    },
+    {
+      "pin": "C236:2",
+      "kind": "netport",
+      "net": "SW1"
+    },
+    {
+      "pin": "C237:1",
+      "kind": "netport",
+      "net": "BOOT2"
+    },
+    {
+      "pin": "C237:2",
+      "kind": "netport",
+      "net": "SW2"
+    },
+    {
+      "pin": "C238:1",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "C238:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C239:1",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "C239:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C240:1",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "C240:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C241:1",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "C241:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C242:1",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "C242:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C243:1",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "C243:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C244:1",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "C244:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C245:1",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "C245:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    }
+  ]
+}
