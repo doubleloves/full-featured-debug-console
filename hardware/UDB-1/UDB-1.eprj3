@@ -31,8 +31,8 @@
         "name": "Schematic1",
         "board": "0f2643fd524267e4",
         "source": "",
-        "version": "1798683988020",
-        "updateTime": 1798683988020
+        "version": "1798686096118",
+        "updateTime": 1798686096118
       }
     },
     "sheets": {
@@ -114,8 +114,8 @@
         "schematic_uuid": "b1e12d1ba69d8648",
         "zIndex": 5,
         "source": "",
-        "version": "1798650145245",
-        "updateTime": 1798650145245
+        "version": "1798686096118",
+        "updateTime": 1798686096118
       },
       "e031a94015756a27": {
         "uuid": "e031a94015756a27",
@@ -170,6 +170,15 @@
         "source": "",
         "version": "1798683988020",
         "updateTime": 1798683988020
+      },
+      "00c7e5771e234493": {
+        "uuid": "00c7e5771e234493",
+        "title": "USB_BRIDGE",
+        "schematic_uuid": "b1e12d1ba69d8648",
+        "zIndex": 16,
+        "source": "",
+        "version": "1798685244170",
+        "updateTime": 1798685244170
       }
     },
     "pcbs": {

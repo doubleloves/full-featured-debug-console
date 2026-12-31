@@ -25,6 +25,7 @@
 | 串口页连接清单 | [serial-rs232-connect.json](.easyeda/serial-rs232-connect.json) · [serial-rs485-connect.json](.easyeda/serial-rs485-connect.json) · [serial-bus-connect.json](.easyeda/serial-bus-connect.json) |
 | USB/输入隔离连接清单 | [usb-isolation-connect.json](.easyeda/usb-isolation-connect.json) · [input-telemetry-connect.json](.easyeda/input-telemetry-connect.json) · [input-gpio-iso-connect.json](.easyeda/input-gpio-iso-connect.json) |
 | 输入受电/ORing/优先级/5V 电源连接清单 | [power-input-connect.json](.easyeda/power-input-connect.json) · [power-oring-connect.json](.easyeda/power-oring-connect.json) · [input-priority-connect.json](.easyeda/input-priority-connect.json) · [power-5v-connect.json](.easyeda/power-5v-connect.json) |
+| USB Hub/DFP 与 FT4232H 桥连接清单 | [usb-hub-bridge-connect.json](.easyeda/usb-hub-bridge-connect.json) · [usb-bridge-connect.json](.easyeda/usb-bridge-connect.json) |
 | RP2040 固件与宿主测试 | [firmware/](firmware/) · [README](firmware/README.md) |
 | 主机 CLI / 模拟器 | [software/udbctl/](software/udbctl/) · [README](software/udbctl/README.md) |
 | v0.9 报告源 | [docs/report_v0.9.html](docs/report_v0.9.html) |

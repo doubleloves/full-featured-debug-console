@@ -1,0 +1,549 @@
+{
+  "connections": [
+    {
+      "pin": "U48:1",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U48:2",
+      "kind": "netport",
+      "net": "FT_XI"
+    },
+    {
+      "pin": "U48:3",
+      "kind": "netport",
+      "net": "FT_XO"
+    },
+    {
+      "pin": "U48:4",
+      "kind": "netport",
+      "net": "FT_VPHY"
+    },
+    {
+      "pin": "U48:5",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U48:6",
+      "kind": "netport",
+      "net": "FT_REF"
+    },
+    {
+      "pin": "U48:7",
+      "kind": "netport",
+      "net": "FT_USB_DM"
+    },
+    {
+      "pin": "U48:8",
+      "kind": "netport",
+      "net": "FT_USB_DP"
+    },
+    {
+      "pin": "U48:9",
+      "kind": "netport",
+      "net": "FT_VPLL"
+    },
+    {
+      "pin": "U48:10",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U48:11",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U48:12",
+      "kind": "netport",
+      "net": "FT_VCORE"
+    },
+    {
+      "pin": "U48:13",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U48:14",
+      "kind": "netport",
+      "net": "FT_RESET_N"
+    },
+    {
+      "pin": "U48:15",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U48:16",
+      "kind": "netport",
+      "net": "JTAG_TCK"
+    },
+    {
+      "pin": "U48:17",
+      "kind": "netport",
+      "net": "JTAG_TDI"
+    },
+    {
+      "pin": "U48:18",
+      "kind": "netport",
+      "net": "JTAG_TDO"
+    },
+    {
+      "pin": "U48:19",
+      "kind": "netport",
+      "net": "JTAG_TMS"
+    },
+    {
+      "pin": "U48:20",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U48:21",
+      "kind": "netport",
+      "net": "JTAG_nTRST"
+    },
+    {
+      "pin": "U48:22",
+      "kind": "netport",
+      "net": "JTAG_nSRST"
+    },
+    {
+      "pin": "U48:25",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U48:26",
+      "kind": "netport",
+      "net": "CHB_TXD"
+    },
+    {
+      "pin": "U48:27",
+      "kind": "netport",
+      "net": "CHB_RXD"
+    },
+    {
+      "pin": "U48:31",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U48:35",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U48:37",
+      "kind": "netport",
+      "net": "FT_VCORE"
+    },
+    {
+      "pin": "U48:38",
+      "kind": "netport",
+      "net": "CHC_TXD"
+    },
+    {
+      "pin": "U48:39",
+      "kind": "netport",
+      "net": "CHC_RXD"
+    },
+    {
+      "pin": "U48:40",
+      "kind": "netport",
+      "net": "CHC_RTS"
+    },
+    {
+      "pin": "U48:41",
+      "kind": "netport",
+      "net": "CHC_CTS"
+    },
+    {
+      "pin": "U48:42",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U48:43",
+      "kind": "netport",
+      "net": "CHC_DTR"
+    },
+    {
+      "pin": "U48:44",
+      "kind": "netport",
+      "net": "CHC_DSR"
+    },
+    {
+      "pin": "U48:45",
+      "kind": "netport",
+      "net": "CHC_DCD"
+    },
+    {
+      "pin": "U48:46",
+      "kind": "netport",
+      "net": "CHC_RI"
+    },
+    {
+      "pin": "U48:47",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U48:48",
+      "kind": "netport",
+      "net": "CHD_TXD"
+    },
+    {
+      "pin": "U48:49",
+      "kind": "netport",
+      "net": "FT_VCORE"
+    },
+    {
+      "pin": "U48:50",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U48:51",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U48:52",
+      "kind": "netport",
+      "net": "CHD_RXD"
+    },
+    {
+      "pin": "U48:53",
+      "kind": "netport",
+      "net": "CHD_RTS"
+    },
+    {
+      "pin": "U48:56",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U48:61",
+      "kind": "netport",
+      "net": "FT_EEDATA"
+    },
+    {
+      "pin": "U48:62",
+      "kind": "netport",
+      "net": "FT_EECLK"
+    },
+    {
+      "pin": "U48:63",
+      "kind": "netport",
+      "net": "FT_EECS"
+    },
+    {
+      "pin": "U48:64",
+      "kind": "netport",
+      "net": "FT_VCORE"
+    },
+    {
+      "pin": "U50:1",
+      "kind": "netport",
+      "net": "FT_EECS"
+    },
+    {
+      "pin": "U50:2",
+      "kind": "netport",
+      "net": "FT_EECLK"
+    },
+    {
+      "pin": "U50:3",
+      "kind": "netport",
+      "net": "FT_EEDATA"
+    },
+    {
+      "pin": "U50:4",
+      "kind": "netport",
+      "net": "FT_EEDO"
+    },
+    {
+      "pin": "U50:5",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U50:8",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "Y2:1",
+      "kind": "netport",
+      "net": "FT_XI"
+    },
+    {
+      "pin": "Y2:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "Y2:3",
+      "kind": "netport",
+      "net": "FT_XO"
+    },
+    {
+      "pin": "Y2:4",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "L41:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "L41:2",
+      "kind": "netport",
+      "net": "FT_VPHY"
+    },
+    {
+      "pin": "L42:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "L42:2",
+      "kind": "netport",
+      "net": "FT_VPLL"
+    },
+    {
+      "pin": "R210:1",
+      "kind": "netport",
+      "net": "FT_REF"
+    },
+    {
+      "pin": "R210:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R211:1",
+      "kind": "netport",
+      "net": "FT_EEDO"
+    },
+    {
+      "pin": "R211:2",
+      "kind": "netport",
+      "net": "FT_EEDATA"
+    },
+    {
+      "pin": "R212:1",
+      "kind": "netport",
+      "net": "FT_EEDO"
+    },
+    {
+      "pin": "R212:2",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R213:1",
+      "kind": "netport",
+      "net": "FT_EECS"
+    },
+    {
+      "pin": "R213:2",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R214:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R214:2",
+      "kind": "netport",
+      "net": "FT_RESET_N"
+    },
+    {
+      "pin": "C267:1",
+      "kind": "netport",
+      "net": "FT_XI"
+    },
+    {
+      "pin": "C267:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C268:1",
+      "kind": "netport",
+      "net": "FT_XO"
+    },
+    {
+      "pin": "C268:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C269:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C269:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C270:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C270:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C271:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C271:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C272:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C272:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C273:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C273:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C274:1",
+      "kind": "netport",
+      "net": "FT_VPHY"
+    },
+    {
+      "pin": "C274:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C275:1",
+      "kind": "netport",
+      "net": "FT_VPHY"
+    },
+    {
+      "pin": "C275:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C276:1",
+      "kind": "netport",
+      "net": "FT_VPLL"
+    },
+    {
+      "pin": "C276:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C277:1",
+      "kind": "netport",
+      "net": "FT_VPLL"
+    },
+    {
+      "pin": "C277:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C278:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C278:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C279:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C279:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C280:1",
+      "kind": "netport",
+      "net": "FT_VCORE"
+    },
+    {
+      "pin": "C280:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C281:1",
+      "kind": "netport",
+      "net": "FT_VCORE"
+    },
+    {
+      "pin": "C281:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C282:1",
+      "kind": "netport",
+      "net": "FT_VCORE"
+    },
+    {
+      "pin": "C282:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C283:1",
+      "kind": "netport",
+      "net": "FT_RESET_N"
+    },
+    {
+      "pin": "C283:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C284:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C284:2",
+      "kind": "netport",
+      "net": "GND"
+    }
+  ]
+}

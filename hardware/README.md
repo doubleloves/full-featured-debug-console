@@ -4,9 +4,9 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 
 ## 当前状态
 
-- 工程：`UDB-1`，含 A4 原理图 15 页 + PCB1；PCB 已建立 180×120mm 板框、6 层叠层（Inner1/2/4=PLANE、Inner3=SIGNAL）和 4×M3 定位孔（310mil ≈ 7.87mm，由 8mm 目标取整）。
+- 工程：`UDB-1`，含 A4 原理图 16 页 + PCB1；PCB 已建立 180×120mm 板框、6 层叠层（Inner1/2/4=PLANE、Inner3=SIGNAL）和 4×M3 定位孔（310mil ≈ 7.87mm，由 8mm 目标取整）。
 - S0 方案书：[.easyeda/s0-UDB-1.json](../.easyeda/s0-UDB-1.json)（`easyeda spec validate` 0 error）。
-- 原理图页（逐页开发中；UI、三张串口页、USB_ISOLATION、INPUT_TELEMETRY、INPUT_GPIO_ISO、POWER_INPUT、POWER_ORING、INPUT_PRIORITY、POWER_5V 共 11 页已完成并通过检查，其余页待开发）：
+- 原理图页（逐页开发中；UI、三张串口页、USB_ISOLATION、INPUT_TELEMETRY、INPUT_GPIO_ISO、POWER_INPUT、POWER_ORING、INPUT_PRIORITY、POWER_5V、USB_HUB_BRIDGE、USB_BRIDGE 共 13 页已完成并通过检查，其余页待开发）：
 
 | 页 | 功能 | 主要器件/模块 |
 |---|---|---|
@@ -19,12 +19,15 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 | USB_ISOLATION（已完成 v0.1） | USB 2.0 HS 隔离、主机/目标电源边界 | U34 ISOUSB211 + C180–C191 |
 | INPUT_TELEMETRY（已完成 v0.1） | 输入 V/I/P 监测、隔离 I²C、主机 3.3V LDO | U33 INA226、R148 10mΩ、U35 ISO1540、R149–R152、U37 AMS1117-3.3、C194/C196/C197/C200/C201 |
 | INPUT_GPIO_ISO（已完成 v0.1） | C1–C4 输入源比较器四路隔离 | U36 ISO7740（4 正向通道）、C198/C199 |
-| USB_HUB_BRIDGE | GL852G、FT4232H、J3/J4、RP2040 Stamp | GL852G、FT4232H、RP2040、93LC56B |
+| USB_HUB_BRIDGE（已完成 v0.1） | GL852G 四口 USB Hub + 2×隔离 USB-C DFP + TPS2553 电源开关 | U47 GL852G、U49 24C02、U51/U52 TPS2553、U53/U54 USBLC6、J3/J4、Y1、R192–R204/R206–R209、C246–C263 |
+| USB_BRIDGE（已完成 v0.1） | FT4232HL 四通道 USB-UART/MPSSE 桥与配置 EEPROM | U48 FT4232HL、U50 93LC56BT、Y2、L41/L42、R210–R214、C267–C284 |
 | SERIAL_RS232（已完成 v0.1） | RS232 全 9 线 DTE、CH C | U30 TRSF3243E、J10 DB9、C170–C175、R133/R134 |
 | SERIAL_RS485（已完成 v0.1） | CH D 双收发器、半/全双工硬件模式选择 | U31 THVD1426、U32 ADM3491、JP10–JP15、R126–R128/R135、C176–C178 |
 | SERIAL_BUS（已完成 v0.1） | RS485/RS422 5-pin 端子、保护/端接/偏置 | J11 5-pin 5.08 端子、TVS1/2 SM712、R120–R125/R129–R132、JP16/JP17 |
 | TARGET_IO | JTAG/SWD/TTL/目标控制/扩展、1.2V 电平 | TXU、TCA39306、连接器 J5–J9/J12/J14/J15 |
 | UI（已完成 v0.1） | 2.0″ TFT、5 键、蜂鸣器 | J16 1×8 显示座、SW1–SW5（MCP23017 内部上拉）、BZ1、Q21/D21、R146/R147、C160/C161 |
+
+> 说明：原 `USB_HUB_BRIDGE` 页因 80+ 器件超出单页容量，拆为 `USB_HUB_BRIDGE`（Hub + DFP 电源/接口）与 `USB_BRIDGE`（FT4232H）两页。RP2040 + W25Q16JV + MCP23017 计划作为第 17 页 `MCU`；库内没有 v0.8 指定的 Solder Party RP2040 Stamp，改用裸 RP2040 的选型、引脚与固件改动见 [MCU_PLAN.md](MCU_PLAN.md)（尚未落图）。
 
 ## 已完成页面
 
@@ -108,17 +111,41 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 - 输入/输出电容：输入 C222–C225 4×10µF/35V 1206 + C226 100µF/25V 聚合物 + C227 0.1µF；输出 C238–C241 4×100µF/10V 1210 MLCC + C242/C243 2×220µF/6.3V 聚合物 + C244/C245 2×100nF（标称约 840µF）。
 - 工程边界：5V-only 输入下 LM5176 可在 VIN≈VOUT 的 buck-boost 过渡区工作，UVLO 约 4.25V 可启动；8A/40W 满载按 PD 15V/3A 设计，5V-only 按输入能力由固件降载。MOSFET 为 VSON 5×6 底部散热焊盘封装，需回流/热风与散热过孔，不适合普通烙铁直接焊；L40 约 11.9×11mm，布局/热设计需重点复核。补偿、RSENSE 与 UVLO 阈值均需 EVT 实测微调。
 
+### USB_BRIDGE（2026-12-31，v0.1）
+- 28 个器件、34 个网络（含 NC 网络）、109 个连接；逐引脚网表核对 **0 mismatch**；`sch check` 仅 `missing-titleblock`；非严格 `sch gate` **PASS**；分区规划 `fits=true`、0 冲突；`doc reload` 后 28 器件 / 109 连线 / 0 mismatch（17 个 NC 标识引脚计入 floating 统计，check 为 0 floating）。连接清单：[usb-bridge-connect.json](../.easyeda/usb-bridge-connect.json)。
+- 主器件与选型：U48 **FT4232HL** LQFP-64（C3230836，Tray 装，与 v0.8 的 LQFP-64 封装/引脚一致）。注意库内 C56742（FT4232HL-Reel，uuid `ff7e6df8522a41aa871499ee9d9587ec`）符号只有 23 个引脚、缺电源与 D 通道，不能用于完整原理图；改用同封装同型号的 C3230836（64 引脚完整符号）。U50 为 **93LC56BT/SN**（C2061207，标准 SOIC-8 引脚：1 CS / 2 CLK / 3 DI / 4 DO / 5 VSS / 6 ORG / 7 NC / 8 VCC）；库内 C1350786 符号把 VCC/CS/CLK 等脚号错位，已否决。
+- USB 与时钟：GL852G P1（`FT_USB_DP/DM`）直连 U48 DP(8)/DM(7)，按 FTDI 参考设计不串 27Ω、不加外部 1.5kΩ 上拉（USB 2.0 HS 90Ω 差分布线）；Y2 为 12MHz NX3225GA（8pF），C267/C268 取 12pF（按 8pF 负载电容选值；FT4232H 数据手册 27pF 是通用晶体示例，不能直接套用 8pF 晶体）；OSCI(2)/OSCO(3)；REF(6) 经 R210 12kΩ 1% 到 GND；TEST(13) 接地；RESET#(14) 经 R214 10kΩ 上拉 + C283 0.1µF 到 GND。
+- 通道映射：
+  - CH A（MPSSE JTAG）：ADBUS0–5 = `JTAG_TCK`(16) / `JTAG_TDI`(17) / `JTAG_TDO`(18) / `JTAG_TMS`(19) / `JTAG_nTRST`(21) / `JTAG_nSRST`(22)；ADBUS6/7(23/24) NC。预留接 `TARGET_IO` 电平转换/保护后的 J5。
+  - CH B（SWO/辅助 UART VCP）：BDBUS0/1 = `CHB_TXD`(26) / `CHB_RXD`(27)；BDBUS2–7(28–30/32–34) NC。预留接 `TARGET_IO`；SWO 从目标侧经电平转换进入 `CHB_RXD`。
+  - CH C（RS232 全 9 线）：CDBUS0–7 = `CHC_TXD`(38) / `CHC_RXD`(39) / `CHC_RTS`(40) / `CHC_CTS`(41) / `CHC_DTR`(43) / `CHC_DSR`(44) / `CHC_DCD`(45) / `CHC_RI`(46)，与 SERIAL_RS232 页 U30 对接。
+  - CH D（RS485/RS422）：DDBUS0/1/2 = `CHD_TXD`(48) / `CHD_RXD`(52) / `CHD_RTS`(53)，与 SERIAL_RS485/JP10–JP11/U32 对接；DDBUS3–7(54/55/57–59) NC。RS485 方向由 RTS 控制；FT4232H 的 pin 59 RI#/TXDEN 仅在 EEPROM 配置为 TXDEN 时可用，本轮未使用。
+- EEPROM：EECS(63)→U50 CS(1)（R213 10kΩ 上拉到 +3V3）、EECLK(62)→CLK(2)、EEDATA(61)→DI(3) 且经 R211 2.2kΩ 到 DO(4)、DO(4) 经 R212 10kΩ 上拉；U50 VCC=+3V3 + C284 0.1µF，ORG/NC(6/7) 悬空。**FT4232H 出厂默认是四路 UART**；CH A 的 MPSSE JTAG 必须通过预烧录 EEPROM（或 FT_PROG 在线烧录）配置，空白 EEPROM 会回退到默认 VID/PID 0403:6011、无序列号的四串口模式。ATE/首板必须增加 EEPROM 烧录与 CH A MPSSE 验证步骤。
+- 电源/去耦：VCCIO(20/31/42/56) 与 VREGIN(50) 接 `+3V3`（C269–C272 0.1µF、C273/C278 4.7µF、C279 0.1µF）；VREGOUT(49) 输出 `+1.8V` 到 `FT_VCORE`，连接 VCORE(12/37/64)，C280 3.3µF + C281/C282 0.1µF；VPHY(4) 经 600Ω 磁珠 L41、VPLL(9) 经 L42 从 +3V3 滤波，C274/C276 4.7µF + C275/C277 0.1µF；GND(1/5/11/15/25/35/47/51) 与 AGND(10) 接 GND；PWREN#(60)/SUSPEND#(36) 未用 NC。未用输入脚按 NC 处理（共 17 个 NC 引脚，check 0 floating），EVT 可评估是否按需加弱上拉/下拉。
+- 工程边界：CH A/B 的 8 个信号、以及后续 RP2040 的 RP_USB/DFP 控制信号目前是单端网，需 `TARGET_IO` 与 `MCU` 页闭合；当前工程 DRC 26 条即包含这些预期项。LQFP-64 与 0.5mm 间距符号在 20 单位短桩下标签较密（电气/网表正确，check 0 geom-net mismatch），若需更易读可在后续把左侧短桩加长到 30–35 单位再出图。
+
+### USB_HUB_BRIDGE（2026-12-31，v0.1）
+- 44 个器件、33 个网络、163 个连接；逐引脚网表核对 **0 mismatch**；`sch check` 仅 `missing-titleblock`；非严格 `sch gate` **PASS**；分区规划 `fits=true`、0 冲突；`doc reload` 后 44 器件 / 163 连线 / 0 mismatch（5 个 NC 标识引脚）。连接清单：[usb-hub-bridge-connect.json](../.easyeda/usb-hub-bridge-connect.json)。
+- 主器件：U47 **GL852G-HHY60**（SSOP-28，C7501405）、U49 **24C02**（SOP-8，C2984961）、U51/U52 **TPS2553DBVR**（SOT-23-6，C55266）、U53/U54 **USBLC6-2SC6**（SOT-23-6，C2687116）、J3/J4 **TYPE-C-16PIN**（C9900062935）、Y1 12MHz NX3225GA（8pF，C481407）+ C254/C255 12pF。
+- 端口分配：上游 DP0(26)/DM0(25) ← `USB_ISO_DP/DM`（U34 ISOUSB211）；P1 = FT4232H：DP1(28)/DM1(27) → `FT_USB_DP/DM`；P2 = RP2040：DP2(3)/DM2(2) → `RP_USB_DP/DM`（待 MCU 页）；P3 = J3：DP3(9)/DM3(8) → `J3_DP/DM`；P4 = J4：DP4(12)/DM4(11) → `J4_DP/DM`。
+- Hub 配置/电源：RREF(4) 经 R192 680Ω 1% 到 GND；V5(23)=`+5V_ISO`（C247 10µF + C248 0.1µF）；V33(24) 为内部 5V→3.3V LDO 输出 `GL_V33`（C249 4.7µF + 4×0.1µF），供 AVDD(1/5/10)、DVDD(16)、24C02 VCC、SDA/SCL 上拉（R196/R197 2.2kΩ）及 PSELF/PGANG/OVCUR2# 上拉；RESET#(13) 经 R195 10kΩ 到 +5V_ISO 并 C246 1µF 到 GND；Y1 X1/X2(6/7)；PSELF(17) 经 R193 10kΩ 拉高（self-powered）；PGANG(18) 经 R194 100kΩ 拉高（**仅 gang 模式**，SSOP-28 不支持 individual 模式）；OVCUR2#(19) 经 R198 10kΩ 拉高（使能 P2）。
+- EEPROM 与引脚复用：U49 24C02 的 SDA/SCL 接 GL852G 的 pin22（PWREN1#/SDA）与 pin14（TEST/SCL），A0–A2/WP 接地，VCC=`GL_V33` + C256 0.1µF。**使用 EEPROM 后 PWREN1# 输出不可用**（与 SDA 共用），PWREN2#(20) 未用 NC；因此两路 DFP VBUS 的使能由 RP2040 `DFP_PWR_EN` 控制（R204 100kΩ 上拉到 +5V_ISO，上电默认使能；RP2040 可拉低关断）。**24C02 必须在 PCBA/ATE 阶段预烧录**：将 P1（FT4232H）与 P2（RP2040）配置为非可移除，P3/P4 为可移除，并按需设置 VID/PID/端口使能；空白 EEPROM 的行为需在首板验证，不能假定等价于引脚 strap 默认值。
+- 故障/保护：U51/U52 的 `/FAULT` 为开漏低有效，两路线与到 `DFP_FAULT_N`（R199 10kΩ 上拉到 +3V3）并接 GL852G `OVCUR1#`(21)，同时作为 MCU 的故障输入；`DFP_FAULT_N` 置低时 RP2040 可拉低 `DFP_PWR_EN` 锁存关断。ILIM 各经 49.9kΩ 1% 到 GND（R200/R202），TPS2553 典型限流 **520mA**（475–565mA @ −40~125°C），满足 USB-C DFP 5V/500mA。每路输入 C257/C261 0.1µF + 共用于 C258 10µF/35V；输出 C259/C262 100µF/10V + C260/C263 0.1µF + R201/R203 1kΩ 泄放。
+- DFP 接口：J3/J4 CC1/CC2 各经 56kΩ Rp 到 `+3V3`（R206–R209，仅默认 USB 电流广播）；D+/D− 来自 P3/P4，同时经 U53/U54 USBLC6-2SC6 做 D+/D−/VBUS ESD 保护；VBUS 接 U51/U52 OUT 和四组 VBUS 引脚（2/7/10/15）；GND(1/8/9/16) 与 EH(17) 接 GND；SBU1/2(6/14) NC。
+- 跨页闭合验证：工程网表确认 `USB_ISO_DP/DM` 度为 2（U34.21/22 + U47.26/25）、`FT_USB_DP/DM` 度为 2（U47.28/27 + U48.8/7）、`CHC_*` 8 条与 `CHD_TXD/RXD/RTS` 均与 U48 接通；`+5V_ISO` 共 14 脚（U34.24/28、C186/C191、U47.23、U51/U52.1、R195、R204、C247/C248、C257/C258、C261 等）；`+3V3` 已接 4 颗 CC Rp、R199 及原有串口/电平转换负载。
+- 工程边界：`+5V_ISO` 与 `+3V3` 均由后续 `TARGET_POWER` 页产生/隔离，本页尚未闭环电源来源；`+3V3` 未建立前 DFP 的 CC Rp 与 FAULT 上拉不成立。TPS2553 的 100µF 输出在热插拔时有浪涌，需 EVT 检查 5V_ISO 跌落与故障重试；`DFP_PWR_EN` 默认上拉使能，RP2040 固件复位期间应避免误拉低，故障锁存策略需与固件联调。SSOP-28 仅 gang 模式，四口共享 OVCUR1#；PWREN1# 不可用，ports 的独立电源控制无法由 GL852G 完成。
+
 ### 串口页自检记录
 - 三页均通过 `sch check`（0 finding）、`sch bridge-check`（0 bridge）与 `sch gate`（非严格 PASS），`sch clusters` 为 0 重叠/0 出图纸/0 过近。
-- 工程级 `sch drc` 目前共 **28 条 WARN，全部是 `SHOWDANDLING` 跨页单端网络**：UI 页 12 条 + SERIAL_RS232 8 条 + SERIAL_RS485 2 条 + INPUT_GPIO_ISO 4 条 + USB_ISOLATION 2 条；全部待在 USB_HUB_BRIDGE（FT4232H、GL852G、RP2040）完成连接后消除。POWER_5V 已完成并补齐 `+5V` 与 `VIN_SYS`：导出的工程网表核对 `+5V` 共 24 脚（含 POWER_5V 的 U46.12/U46.24/Q45.5–8/R185.1/C230.1/C238–C245.1，以及 USB_ISOLATION U34.1/U34.5、INPUT_TELEMETRY U37.3、INPUT_PRIORITY U42.3 等），`VIN_SYS` 共 15 脚（含 POWER_5V 的 Q43.5–8/D43.2/R181.1/R183.1/C222–C226.1，以及 INPUT_TELEMETRY R148.2/U33.8/U33.9）。当前 `sch gate --strict` 仍会因这些跨页告警和空白图签失败，不能宣称严格 gate 已通过。
+- 工程级 `sch drc` 目前共 **26 条 WARN，全部是 `SHOWDANDLING` 跨页单端网络**：UI 12 条（KEY×5、LCD×6、BUZZER_CTRL）+ INPUT_GPIO_ISO 4 条（IN_C1–C4）+ USB_BRIDGE 8 条（JTAG_TCK/TDI/TDO/TMS/nTRST/nSRST、CHB_TXD/RXD）+ USB_HUB_BRIDGE 2 条（RP_USB_DP/DM）。原先 UI/RS232/RS485/GPIO 隔离/USB 隔离的 12 条已由新两页闭合，新增 12 条为等待 MCU 与 TARGET_IO 的预期单端网。当前 `sch gate --strict` 仍会因这些告警和空白图签失败，不能宣称严格 gate 已通过。POWER_5V 的跨页供电已在工程网表中复核：`+5V` 共 24 脚（含 U46、Q45、R185、C230、C238–C245 及 U34/U37/U42 等），`VIN_SYS` 共 15 脚（含 Q43–Q46、D43、R181/R183、C222–C226 及 R148/U33 等）。
 - 串口页连接清单：[serial-rs232-connect.json](../.easyeda/serial-rs232-connect.json)、[serial-rs485-connect.json](../.easyeda/serial-rs485-connect.json)、[serial-bus-connect.json](../.easyeda/serial-bus-connect.json)。
 - 新页连接清单：[usb-isolation-connect.json](../.easyeda/usb-isolation-connect.json)、[input-telemetry-connect.json](../.easyeda/input-telemetry-connect.json)、[input-gpio-iso-connect.json](../.easyeda/input-gpio-iso-connect.json)、[power-input-connect.json](../.easyeda/power-input-connect.json)、[power-oring-connect.json](../.easyeda/power-oring-connect.json)、[input-priority-connect.json](../.easyeda/input-priority-connect.json)、[power-5v-connect.json](../.easyeda/power-5v-connect.json)。
 - **保存、图签与 sheet 元数据修复（2026-12-31）**：
   - 起初 `sch save` 返回 `saved:false`，并伴随 `SQLITE_CANTOPEN`（`branches//thumbs`）；本地 `.eprj3` 未注册进 `~/Documents/LCEDA-Pro/database/web.db` 的 projects/branches 表。但真正的保存阻塞来自另一处：CLI `sch titleblock --data` 写图签损坏了 8 页的 `Drawing-Symbol_A4` sheet 引用（component/symbol 只剩 `{"uuid":"Drawing-Symbol_A4"}`，缺 libraryUuid/device 引用），界面日志持续报 `$10I1/$13I1/$14I1` “器件/符号 属性有误”“保存失败”，09:48 之后的修改只留在内存。
-  - 已逐页用 `sch prim-delete --allow-sheet` 删除损坏 sheet，并在 (0,0) 重放 `Drawing-Symbol_A4`（lib `0819f05c4eef4c71ace90d822a990e87` / device `bc676184ec9748d7b372ad543982403a`）修复 8 页。全工程 15 页 sheet 引用现均健康（逐页回读 comp/sym 均含 libraryUuid/name）；保存恢复：`POWER_INPUT` 重建与 `POWER_5V` 新建后 `sch save` 均返回 `saved:true`，`doc reload` 后网表与连线一致。
+  - 已逐页用 `sch prim-delete --allow-sheet` 删除损坏 sheet，并在 (0,0) 重放 `Drawing-Symbol_A4`（lib `0819f05c4eef4c71ace90d822a990e87` / device `bc676184ec9748d7b372ad543982403a`）修复 8 页。全工程 16 页 sheet 引用现均健康（逐页回读 comp/sym 均含 libraryUuid/name）；保存恢复：`POWER_INPUT` 重建、`POWER_5V`/`USB_BRIDGE`/`USB_HUB_BRIDGE` 新建后 `sch save` 均返回 `saved:true`，`doc reload` 后网表与连线一致。
   - `branches//thumbs` 的 `SQLITE_CANTOPEN` 仍可能出现，但不再阻塞本地 `.esch2` 写入（文件时间/内容已核对）。
-  - **图签字段**：14 页 `Name/Drawed/Description` 现为空，仅 SERIAL_RS485 保留旧值；`sch check` 报 `missing-titleblock`（非阻塞），`sch gate` 非严格 PASS（`check` 1 warn、`bridge-check` 66/62/75/140 orphan-stub、`drc` 28 warn），严格 gate 待图签补全与剩余页完成。工具文档明确 `sch titleblock --data` 当前会破坏 sheet 引用，**不要再次使用**；若需图签，应在平台修复后或通过 GUI 填写，并验证 sheet 完整性与重载。
-  - 新页使用 20 单位短桩 + 原生 net label；`bridge-check` 未把 net label 识别为终止符，因此把每个标签短桩计为 `orphan-stub`（POWER_INPUT 66、POWER_ORING 62、INPUT_PRIORITY 75、POWER_5V 140 条；已知工具告警，不阻塞）；`sch check` 电气 finding 为 0。
+  - **图签字段**：15 页 `Name/Drawed/Description` 现为空，仅 SERIAL_RS485 保留旧值；`sch check` 报 `missing-titleblock`（非阻塞），`sch gate` 非严格 PASS（`check` 1 warn、`bridge-check` 各页 60–163 orphan-stub、`drc` 26 warn），严格 gate 待图签补全与剩余页完成。工具文档明确 `sch titleblock --data` 当前会破坏 sheet 引用，**不要再次使用**；若需图签，应在平台修复后或通过 GUI 填写，并验证 sheet 完整性与重载。
+  - 新页使用 20 单位短桩 + 原生 net label；`bridge-check` 未把 net label 识别为终止符，因此把每个标签短桩计为 `orphan-stub`（POWER_INPUT 66、POWER_ORING 62、INPUT_PRIORITY 75、POWER_5V 140、USB_BRIDGE 109、USB_HUB_BRIDGE 163 条；已知工具告警，不阻塞）；`sch check` 电气 finding 为 0。
 
 ## PCB 机械基础
 
@@ -130,7 +157,7 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 ## 设计/流程约定
 
 - S0 决策见根 [README](../README.md) 的“已确认决策”；层数 6、手焊、单面布局、整板主机-目标隔离。
-- 页序/电路说明/区框按 easyeda-agent 流程；每页过 `sch gate --doc <页>`（非严格）后再提交，并记录 `--strict` 剩余告警；跨页单端网络待 USB_HUB_BRIDGE 等页连接后消除。
+- 页序/电路说明/区框按 easyeda-agent 流程；每页过 `sch gate --doc <页>`（非严格）后再提交，并记录 `--strict` 剩余告警；跨页单端网络待 MCU/TARGET_IO 等页连接后消除。
 - 开发中未完成页面不应当作已冻结交付；每次里程碑更新根 README / `CHANGELOG.md`。
 - 原理图与 PCB 源文件是可读 JSON/文本；提交前运行 `easyeda sch save`，并用 `git status` 核对。
 

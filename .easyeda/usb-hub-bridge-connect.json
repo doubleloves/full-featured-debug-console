@@ -1,0 +1,819 @@
+{
+  "connections": [
+    {
+      "pin": "U47:1",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "U47:2",
+      "kind": "netport",
+      "net": "RP_USB_DM"
+    },
+    {
+      "pin": "U47:3",
+      "kind": "netport",
+      "net": "RP_USB_DP"
+    },
+    {
+      "pin": "U47:4",
+      "kind": "netport",
+      "net": "GL_RREF"
+    },
+    {
+      "pin": "U47:5",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "U47:6",
+      "kind": "netport",
+      "net": "GL_XI"
+    },
+    {
+      "pin": "U47:7",
+      "kind": "netport",
+      "net": "GL_XO"
+    },
+    {
+      "pin": "U47:8",
+      "kind": "netport",
+      "net": "J3_DM"
+    },
+    {
+      "pin": "U47:9",
+      "kind": "netport",
+      "net": "J3_DP"
+    },
+    {
+      "pin": "U47:10",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "U47:11",
+      "kind": "netport",
+      "net": "J4_DM"
+    },
+    {
+      "pin": "U47:12",
+      "kind": "netport",
+      "net": "J4_DP"
+    },
+    {
+      "pin": "U47:13",
+      "kind": "netport",
+      "net": "GL_RESET_N"
+    },
+    {
+      "pin": "U47:14",
+      "kind": "netport",
+      "net": "GL_SCL"
+    },
+    {
+      "pin": "U47:15",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U47:16",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "U47:17",
+      "kind": "netport",
+      "net": "GL_PSELF"
+    },
+    {
+      "pin": "U47:18",
+      "kind": "netport",
+      "net": "GL_PGANG"
+    },
+    {
+      "pin": "U47:19",
+      "kind": "netport",
+      "net": "GL_OVCUR2"
+    },
+    {
+      "pin": "U47:21",
+      "kind": "netport",
+      "net": "DFP_FAULT_N"
+    },
+    {
+      "pin": "U47:22",
+      "kind": "netport",
+      "net": "GL_SDA"
+    },
+    {
+      "pin": "U47:23",
+      "kind": "netport",
+      "net": "+5V_ISO"
+    },
+    {
+      "pin": "U47:24",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "U47:25",
+      "kind": "netport",
+      "net": "USB_ISO_DM"
+    },
+    {
+      "pin": "U47:26",
+      "kind": "netport",
+      "net": "USB_ISO_DP"
+    },
+    {
+      "pin": "U47:27",
+      "kind": "netport",
+      "net": "FT_USB_DM"
+    },
+    {
+      "pin": "U47:28",
+      "kind": "netport",
+      "net": "FT_USB_DP"
+    },
+    {
+      "pin": "U49:1",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U49:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U49:3",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U49:4",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U49:5",
+      "kind": "netport",
+      "net": "GL_SDA"
+    },
+    {
+      "pin": "U49:6",
+      "kind": "netport",
+      "net": "GL_SCL"
+    },
+    {
+      "pin": "U49:7",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U49:8",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "U51:1",
+      "kind": "netport",
+      "net": "+5V_ISO"
+    },
+    {
+      "pin": "U51:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U51:3",
+      "kind": "netport",
+      "net": "DFP_PWR_EN"
+    },
+    {
+      "pin": "U51:4",
+      "kind": "netport",
+      "net": "DFP_FAULT_N"
+    },
+    {
+      "pin": "U51:5",
+      "kind": "netport",
+      "net": "J3_ILIM"
+    },
+    {
+      "pin": "U51:6",
+      "kind": "netport",
+      "net": "J3_VBUS"
+    },
+    {
+      "pin": "U52:1",
+      "kind": "netport",
+      "net": "+5V_ISO"
+    },
+    {
+      "pin": "U52:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U52:3",
+      "kind": "netport",
+      "net": "DFP_PWR_EN"
+    },
+    {
+      "pin": "U52:4",
+      "kind": "netport",
+      "net": "DFP_FAULT_N"
+    },
+    {
+      "pin": "U52:5",
+      "kind": "netport",
+      "net": "J4_ILIM"
+    },
+    {
+      "pin": "U52:6",
+      "kind": "netport",
+      "net": "J4_VBUS"
+    },
+    {
+      "pin": "U53:1",
+      "kind": "netport",
+      "net": "J3_DP"
+    },
+    {
+      "pin": "U53:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U53:3",
+      "kind": "netport",
+      "net": "J3_DM"
+    },
+    {
+      "pin": "U53:4",
+      "kind": "netport",
+      "net": "J3_DM"
+    },
+    {
+      "pin": "U53:5",
+      "kind": "netport",
+      "net": "J3_VBUS"
+    },
+    {
+      "pin": "U53:6",
+      "kind": "netport",
+      "net": "J3_DP"
+    },
+    {
+      "pin": "U54:1",
+      "kind": "netport",
+      "net": "J4_DP"
+    },
+    {
+      "pin": "U54:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U54:3",
+      "kind": "netport",
+      "net": "J4_DM"
+    },
+    {
+      "pin": "U54:4",
+      "kind": "netport",
+      "net": "J4_DM"
+    },
+    {
+      "pin": "U54:5",
+      "kind": "netport",
+      "net": "J4_VBUS"
+    },
+    {
+      "pin": "U54:6",
+      "kind": "netport",
+      "net": "J4_DP"
+    },
+    {
+      "pin": "J3:1",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J3:2",
+      "kind": "netport",
+      "net": "J3_VBUS"
+    },
+    {
+      "pin": "J3:3",
+      "kind": "netport",
+      "net": "J3_CC1"
+    },
+    {
+      "pin": "J3:4",
+      "kind": "netport",
+      "net": "J3_DP"
+    },
+    {
+      "pin": "J3:5",
+      "kind": "netport",
+      "net": "J3_DM"
+    },
+    {
+      "pin": "J3:7",
+      "kind": "netport",
+      "net": "J3_VBUS"
+    },
+    {
+      "pin": "J3:8",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J3:9",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J3:10",
+      "kind": "netport",
+      "net": "J3_VBUS"
+    },
+    {
+      "pin": "J3:11",
+      "kind": "netport",
+      "net": "J3_CC2"
+    },
+    {
+      "pin": "J3:12",
+      "kind": "netport",
+      "net": "J3_DP"
+    },
+    {
+      "pin": "J3:13",
+      "kind": "netport",
+      "net": "J3_DM"
+    },
+    {
+      "pin": "J3:15",
+      "kind": "netport",
+      "net": "J3_VBUS"
+    },
+    {
+      "pin": "J3:16",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J3:17",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J4:1",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J4:2",
+      "kind": "netport",
+      "net": "J4_VBUS"
+    },
+    {
+      "pin": "J4:3",
+      "kind": "netport",
+      "net": "J4_CC1"
+    },
+    {
+      "pin": "J4:4",
+      "kind": "netport",
+      "net": "J4_DP"
+    },
+    {
+      "pin": "J4:5",
+      "kind": "netport",
+      "net": "J4_DM"
+    },
+    {
+      "pin": "J4:7",
+      "kind": "netport",
+      "net": "J4_VBUS"
+    },
+    {
+      "pin": "J4:8",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J4:9",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J4:10",
+      "kind": "netport",
+      "net": "J4_VBUS"
+    },
+    {
+      "pin": "J4:11",
+      "kind": "netport",
+      "net": "J4_CC2"
+    },
+    {
+      "pin": "J4:12",
+      "kind": "netport",
+      "net": "J4_DP"
+    },
+    {
+      "pin": "J4:13",
+      "kind": "netport",
+      "net": "J4_DM"
+    },
+    {
+      "pin": "J4:15",
+      "kind": "netport",
+      "net": "J4_VBUS"
+    },
+    {
+      "pin": "J4:16",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J4:17",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "Y1:1",
+      "kind": "netport",
+      "net": "GL_XI"
+    },
+    {
+      "pin": "Y1:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "Y1:3",
+      "kind": "netport",
+      "net": "GL_XO"
+    },
+    {
+      "pin": "Y1:4",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R192:1",
+      "kind": "netport",
+      "net": "GL_RREF"
+    },
+    {
+      "pin": "R192:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R193:1",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "R193:2",
+      "kind": "netport",
+      "net": "GL_PSELF"
+    },
+    {
+      "pin": "R194:1",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "R194:2",
+      "kind": "netport",
+      "net": "GL_PGANG"
+    },
+    {
+      "pin": "R195:1",
+      "kind": "netport",
+      "net": "+5V_ISO"
+    },
+    {
+      "pin": "R195:2",
+      "kind": "netport",
+      "net": "GL_RESET_N"
+    },
+    {
+      "pin": "R196:1",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "R196:2",
+      "kind": "netport",
+      "net": "GL_SDA"
+    },
+    {
+      "pin": "R197:1",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "R197:2",
+      "kind": "netport",
+      "net": "GL_SCL"
+    },
+    {
+      "pin": "R198:1",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "R198:2",
+      "kind": "netport",
+      "net": "GL_OVCUR2"
+    },
+    {
+      "pin": "R199:1",
+      "kind": "netport",
+      "net": "DFP_FAULT_N"
+    },
+    {
+      "pin": "R199:2",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R200:1",
+      "kind": "netport",
+      "net": "J3_ILIM"
+    },
+    {
+      "pin": "R200:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R201:1",
+      "kind": "netport",
+      "net": "J3_VBUS"
+    },
+    {
+      "pin": "R201:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R202:1",
+      "kind": "netport",
+      "net": "J4_ILIM"
+    },
+    {
+      "pin": "R202:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R203:1",
+      "kind": "netport",
+      "net": "J4_VBUS"
+    },
+    {
+      "pin": "R203:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R204:1",
+      "kind": "netport",
+      "net": "+5V_ISO"
+    },
+    {
+      "pin": "R204:2",
+      "kind": "netport",
+      "net": "DFP_PWR_EN"
+    },
+    {
+      "pin": "C246:1",
+      "kind": "netport",
+      "net": "GL_RESET_N"
+    },
+    {
+      "pin": "C246:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C247:1",
+      "kind": "netport",
+      "net": "+5V_ISO"
+    },
+    {
+      "pin": "C247:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C248:1",
+      "kind": "netport",
+      "net": "+5V_ISO"
+    },
+    {
+      "pin": "C248:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C249:1",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "C249:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C250:1",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "C250:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C251:1",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "C251:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C252:1",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "C252:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C253:1",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "C253:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C254:1",
+      "kind": "netport",
+      "net": "GL_XI"
+    },
+    {
+      "pin": "C254:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C255:1",
+      "kind": "netport",
+      "net": "GL_XO"
+    },
+    {
+      "pin": "C255:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C256:1",
+      "kind": "netport",
+      "net": "GL_V33"
+    },
+    {
+      "pin": "C256:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C257:1",
+      "kind": "netport",
+      "net": "+5V_ISO"
+    },
+    {
+      "pin": "C257:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C258:1",
+      "kind": "netport",
+      "net": "+5V_ISO"
+    },
+    {
+      "pin": "C258:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C259:1",
+      "kind": "netport",
+      "net": "J3_VBUS"
+    },
+    {
+      "pin": "C259:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C260:1",
+      "kind": "netport",
+      "net": "J3_VBUS"
+    },
+    {
+      "pin": "C260:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C261:1",
+      "kind": "netport",
+      "net": "+5V_ISO"
+    },
+    {
+      "pin": "C261:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C262:1",
+      "kind": "netport",
+      "net": "J4_VBUS"
+    },
+    {
+      "pin": "C262:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C263:1",
+      "kind": "netport",
+      "net": "J4_VBUS"
+    },
+    {
+      "pin": "C263:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R206:1",
+      "kind": "netport",
+      "net": "J3_CC1"
+    },
+    {
+      "pin": "R206:2",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R207:1",
+      "kind": "netport",
+      "net": "J3_CC2"
+    },
+    {
+      "pin": "R207:2",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R208:1",
+      "kind": "netport",
+      "net": "J4_CC1"
+    },
+    {
+      "pin": "R208:2",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R209:1",
+      "kind": "netport",
+      "net": "J4_CC2"
+    },
+    {
+      "pin": "R209:2",
+      "kind": "netport",
+      "net": "+3V3"
+    }
+  ]
+}
