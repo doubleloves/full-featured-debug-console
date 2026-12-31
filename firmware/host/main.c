@@ -13,9 +13,11 @@
  *   @extmv <mv>               set external supply voltage (mV)
  *   @pdmv <mv>                set PD input voltage (mV)
  *   @pin ctrl|exp <ch> 0|1    set the input-pin level for GPIO ch 0..3
+ *   @keys <mask>              set MCP23017 key mask (bits 0..4, 1 = pressed)
+ *   @inc <mask>               set IN_C1..4 raw levels (bits 0..3)
  *   @fail <op> 0|1            inject a HAL failure; op is target_set, target_on,
  *                             target_off, ext_on, ext_off, ext_range_set,
- *                             measure or gpio
+ *                             measure, gpio, boot, reset, buzzer or ui
  *   @advance <ms>             advance the virtual clock 1 ms at a time,
  *                             ticking the core (drives telemetry deterministically)
  *
@@ -133,6 +135,18 @@ static bool handle_control(char *line) {
             return false;
         }
         g_mock.gpio_in[port][channel] = (value != 0);
+    } else if (strcmp(cmd, "keys") == 0) {
+        long mask = 0;
+        if (sscanf(line, "@keys %ld", &mask) != 1 || mask < 0 || mask > 0x1F) {
+            return false;
+        }
+        g_mock.keys_pressed = (uint8_t)mask;
+    } else if (strcmp(cmd, "inc") == 0) {
+        long mask = 0;
+        if (sscanf(line, "@inc %ld", &mask) != 1 || mask < 0 || mask > 0x0F) {
+            return false;
+        }
+        g_mock.in_c = (uint8_t)mask;
     } else if (strcmp(cmd, "fail") == 0) {
         char op[32];
         long value = 0;

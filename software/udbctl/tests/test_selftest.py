@@ -33,6 +33,12 @@ class SimulatorSelftestTests(unittest.TestCase):
                 "items": [
                     {"name": "mcp23017", "ok": True},
                     {"name": "gpio_exp", "ok": True},
+                    {
+                        "name": "keys",
+                        "ok": True,
+                        "pressed_mask": 0,
+                        "in_c_mask": 0,
+                    },
                 ],
             },
         )
@@ -48,6 +54,7 @@ class SimulatorSelftestTests(unittest.TestCase):
             [
                 "mcp23017",
                 "gpio_exp",
+                "keys",
                 "ina_pd",
                 "ina_target",
                 "ina_ext_high",
@@ -118,6 +125,7 @@ class CliSelftestTests(unittest.TestCase):
         self.assertIn("selftest quick: PASS", result.stdout)
         self.assertIn("ok mcp23017", result.stdout)
         self.assertIn("ok gpio_exp", result.stdout)
+        self.assertIn("ok keys | pressed_mask=0 in_c_mask=0", result.stdout)
 
         result = run_cli("selftest", "--scope", "full", "--sim-fresh")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -155,13 +163,13 @@ class FirmwareSelftestInteropTests(unittest.TestCase):
         self.assertTrue(quick["ok"])
         self.assertEqual(
             [item["name"] for item in quick["items"]],
-            ["mcp23017", "gpio_exp"],
+            ["mcp23017", "gpio_exp", "keys"],
         )
 
         full = self.client.request("selftest", {"scope": "full"})
         self.assertEqual(full["scope"], "full")
         self.assertTrue(full["ok"])
-        self.assertEqual(len(full["items"]), 7)
+        self.assertEqual(len(full["items"]), 8)
         items = {item["name"]: item for item in full["items"]}
         self.assertEqual(
             {k: items["ina_pd"][k] for k in ("mv", "ma", "mw")},
@@ -176,6 +184,20 @@ class FirmwareSelftestInteropTests(unittest.TestCase):
             "measure.read", {"channel": "pd", "duration_ms": 10, "interval_ms": 10}
         )
         self.assertEqual(result["start_ms"], 20)
+
+        self.client.send_raw_line("@keys 21")
+        self.client.send_raw_line("@inc 10")
+        quick = self.client.request("selftest")
+        keys = next(item for item in quick["items"] if item["name"] == "keys")
+        self.assertEqual(
+            keys,
+            {
+                "name": "keys",
+                "ok": True,
+                "pressed_mask": 21,
+                "in_c_mask": 10,
+            },
+        )
 
     def test_scope_errors(self) -> None:
         from udbctl.client import UdbError

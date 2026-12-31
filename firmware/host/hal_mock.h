@@ -42,6 +42,7 @@ typedef enum {
     UDB_MOCK_FAIL_BOOT,
     UDB_MOCK_FAIL_RESET,
     UDB_MOCK_FAIL_BUZZER,
+    UDB_MOCK_FAIL_UI,
     UDB_MOCK_FAIL_COUNT
 } udb_mock_fail_t;
 
@@ -69,6 +70,8 @@ typedef struct {
     bool reset_asserted;
     bool buzzer_on;
     uint32_t buzzer_hz;
+    uint8_t keys_pressed; /* bit0..4 = PWR/RST/MENU/BOOT/AUTO, 1 = pressed */
+    uint8_t in_c;         /* bit0..3 = IN_C1..4 raw levels */
 
     /* [port][channel]; true dir means output. */
     bool gpio_dir[2][4];

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — key/IN_C scans in selftest (2026-12-31)
+
+- Added `ui_inputs` to `udb_hal_t` and implemented it for the RP2040: U57 port A GPA0–4 are read as the five local keys (`pressed_mask`, bit 1 = pressed, active-low with internal pull-ups); IN_C1 is GPA5 and IN_C2–4 are GPB4–6, returned as raw levels in `in_c_mask`. A failed expander read returns non-zero.
+- Extended `selftest`: the `quick` (and therefore `full`) scope now reports a `keys` item with `pressed_mask` and `in_c_mask`; a failed `ui_inputs` call marks the item and overall `ok` false. The host mock/HAL gained `keys_pressed`/`in_c` state, an independent `ui` failure injection, and harness controls `@keys <mask>`/`@inc <mask>`; firmware selftest emits `keys` failures via `@fail ui`.
+- Firmware tests: added the key/IN_C mask case in `firmware/tests/test_selftest.py` → **161 tests OK** (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 83 driver/board + 2 sanity); C driver/board suite unchanged at 83. Pico SDK 2.3.1 + Arm GNU Toolchain 15.3.Rel2 rebuilt `hal_pico.c`/`udb_core.c` and linked `firmware.elf` without warnings. New sizes: ELF 853,720 bytes / 834 KB (text 67572, data 0, bss 11808), UF2 124,928 bytes / 122 KB / 244 blocks.
+- `udbctl`: simulator `selftest` now includes the `keys` item (zero masks); CLI renderer shows `pressed_mask`/`in_c_mask`; interop tests drive `@keys`/`@inc` against the firmware harness. Test count unchanged at **234 tests OK** (218 host-only + 16 firmware interop) because assertions were extended in existing tests.
+- Full repository `make test` passed: 161 firmware tests, 234 `udbctl` tests, S0 spec validation 0 error / 0 warn / 2 informational empty-module notices. Docs updated: root README, firmware README, udbctl README, hardware README/UI page, MCU_PLAN and FILES.
+- EasyEDA remains offline because the macOS session is still locked and the connector has no registered window. No schematic changes this round; the TARGET_CTRL/19-page final verification, 7th-DRC identification, and TARGET_POWER/EXT_POWER pages remain first items once the session is unlocked.
+
 ## Unreleased — partial selftest command (2026-12-31)
 
 - Implemented the v0.5 `selftest` core command with an explicitly partial scope. `scope` defaults to `"quick"` and accepts `"quick"`/`"full"`; result shape is `{scope, ok, source, vtref, items[]}`. Quick reads all four `ctrl` GPIOs through U57 (`mcp23017` item) and all four J14 `exp` GPIOs (`gpio_exp`). Full additionally samples all four INA paths (`ina_pd`, `ina_target`, `ina_ext_high`, `ina_ext_low`, each with `mv/ma/mw`) and plays a 20 ms 2700 Hz buzzer chirp (`buzzer`). Any failed GPIO read, measurement or buzzer start/stop marks that item and overall `ok` false; target/ext output state is not changed and the buzzer is left off. `selftest` is advertised in `capabilities`.

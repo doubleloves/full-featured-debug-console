@@ -216,6 +216,11 @@ def render_selftest(result: Mapping[str, Any]) -> str:
                     ma=_cell(item.get("ma")),
                     mw=_cell(item.get("mw")),
                 )
+            if "pressed_mask" in item or "in_c_mask" in item:
+                text += " | pressed_mask={p} in_c_mask={c}".format(
+                    p=_cell(item.get("pressed_mask")),
+                    c=_cell(item.get("in_c_mask")),
+                )
             lines.append(text)
     return "\n".join(lines)
 

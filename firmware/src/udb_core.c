@@ -789,11 +789,29 @@ static bool selftest_append_measure(char *items, size_t cap, size_t *used,
     return selftest_append_item(items, cap, used, item);
 }
 
+static bool selftest_append_keys(char *items, size_t cap, size_t *used, bool ok,
+                                 uint8_t keys_pressed, uint8_t in_c) {
+    char item[128];
+    int n;
+    if (ok) {
+        n = snprintf(item, sizeof(item),
+                     "{\"name\":\"keys\",\"ok\":true,\"pressed_mask\":%u,"
+                     "\"in_c_mask\":%u}",
+                     (unsigned)keys_pressed, (unsigned)in_c);
+    } else {
+        n = snprintf(item, sizeof(item), "{\"name\":\"keys\",\"ok\":false}");
+    }
+    if (n < 0 || (size_t)n >= sizeof(item)) {
+        return false;
+    }
+    return selftest_append_item(items, cap, used, item);
+}
+
 /*
  * Partial self-test covering the paths that are wired in this milestone.
- * Quick: expander/GPIO readback. Full additionally samples all INA channels
- * and briefly chirps the buzzer. SPI/I2C loopback, eFuse/voltage-select and
- * SWO loopback tests from v0.5 are not implemented yet.
+ * Quick: expander/GPIO readback plus keys/IN_C inputs. Full additionally
+ * samples all INA channels and briefly chirps the buzzer. SPI/I2C loopback,
+ * eFuse/voltage-select and SWO loopback tests from v0.5 are not implemented.
  */
 static bool cmd_selftest(udb_core_t *core, int args, udb_emit_fn emit, void *ctx,
                          udb_error_t *err) {
@@ -835,6 +853,16 @@ static bool cmd_selftest(udb_core_t *core, int args, udb_emit_fn emit, void *ctx
         }
         all_ok = all_ok && port_ok;
     }
+
+    uint8_t keys_pressed = 0u;
+    uint8_t in_c = 0u;
+    bool keys_ok = core->hal->ui_inputs != NULL &&
+                   core->hal->ui_inputs(core->hal->ctx, &keys_pressed, &in_c) == 0;
+    if (!selftest_append_keys(items, sizeof(items), &used, keys_ok, keys_pressed,
+                              in_c)) {
+        return fail(err, "E_HW", "selftest result too large");
+    }
+    all_ok = all_ok && keys_ok;
 
     if (full) {
         static const struct {

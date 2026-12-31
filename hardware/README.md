@@ -42,6 +42,7 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 - 5 键采用 MCP23017 内部上拉，按键对地（低有效）；本页未放外部 10k 上拉，未放 SPI 串阻（EVT 按信号完整性再定）。
 - PAGE 设计编号：R140–R147、C160–C161、Q21、D21；其他页可使用独立编号段。
 - 固件实现（2026-12-31）：`buzzer.beep` 在 GPIO16/PWM0A 输出 2–4kHz、50% 占空比方波，经 R146 驱动 Q21 低边开关使 BZ1 发声；D21 为续流二极管，R147 为栅极下拉。命令非阻塞，由核心定时关闭并恢复 GPIO16 低电平；`info.buzzer` 报告 `{active,hz,remaining_ms}`。默认 2700Hz、无静音设置、无硬件实测（音调/声压/驱动电流未验证）。
+- 固件输入（2026-12-31）：`selftest` 通过 U57 GPA0–4 读取 5 键（低有效，结果位 1=按下）以及 GPA5/GPB4–6 的 `IN_C1–4` 原始电平，在 `keys` 项中以 `pressed_mask`/`in_c_mask` 返回；尚未接入显示 UI/按键事件，未上板验证。
 
 ### SERIAL_RS232（2026-12-31，v0.1）
 - 10 个器件、55 个连接、26 个网络；`sch check` 0 finding，`sch bridge-check` 0 bridge；`sch gate` PASS。
@@ -188,7 +189,7 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 - 跨页/DRC：TARGET_CTRL 使 MCU 页 U57 GPB7/GPA6/GPA7 从 NC 变为 `CTRL_PWR_EN/CTRL_BOOT0/CTRL_BOOT1`（MCU 连接数 153→156、网络 64→67、NC 5→2；保存成功、`sch check` 通过，最终 reload/网表复核待 EasyEDA 会话恢复）。工程 DRC 由 14 降至 **7 条**：本页闭合 `CTRL_GPIO0–3` 4 条与 `EXP_GPIO0–3` 4 条；预期剩余 6 条为 `TARGET_EN/EXT_EN/EXT_RANGE_LOW` 3 与 `VTREF_SENSE/SOURCE_INT/SOURCE_EXT` 3，另 1 条待连接器恢复后定位（可能为 U57 高密度标签区归属或新增预留网）。
 - 范围偏离：**J12 PWR_GOOD 未实现（pin7 NC）；J14 SPI/I²C 未实现（pin1/3/5/7/9/11/13 NC）；J15 TRIG 未落图；J12/J14 GPIO 仅输出、不支持输入；J12 BOOT0/BOOT1/PWR_EN 经 MCP23017 I²C 输出而非 RP2040 直驱（自动下载时序需 EVT 实测）；J12/VIO 无板载 1.2/1.8/2.5/3.3/5V 选择，全部由目标参考供电**。这些是与 30/30 GPIO 冻结和单颗 MCP23017 方案对应的部分实现，完整 J14/J12 需增加 GPIO 或第二颗 MCP/前端重排。
 - 固件实现与偏差：`boot.set` 已通过 U57 GPA6/GPA7→U68 驱动 `J12_BOOT0/BOOT1`（读改写锁存）；`reset.pulse` 已通过 GPIO7 驱动 Q52/Q53 共用开漏 nRESET。**本页没有 VTREF_CTRL 检测**，协议要求的 VTREF 缺失 `E_STATE` 门控无法实现（U68/Q52/Q53 掉电隔离，仍可安全驱动）；BOOT0/BOOT1 上电默认低电平而非高阻（U68 OE 接 +3V3）；**J12 与 SWD 的 nRESET 共用 `RP_nRESET`，脉冲会同时复位两路**；J12 PWR_EN 仅上电拉低，尚无协议命令；PWR_GOOD 未连接、GPIO 仅输出。无板级验证。
-- 验证边界：本页保存后 EasyEDA 窗口连接器因 macOS 会话锁定离线，工程级最终网表、19 页 sheet 健康检查、`TARGET_CTRL` 二次 reload 与第 7 条 DRC 定位未完成；下一轮恢复后第一项补验。固件随后已在 `hal_pico.c` 接入 MCP23017 U57 的 I2C0 后端与 ctrl GPIO0–3 读写，并按 INPUT_TELEMETRY 页接入 U33 INA226（0x41、10mΩ）的 `PD` 测量；target（U11 INA226 0x40）与外供（U12/U13 INA228 0x44/0x45）测量也已按临时基线接入，待 TARGET_POWER/EXT_POWER 落图后对齐；`boot.set`/`reset.pulse`、UI 蜂鸣器 `buzzer.beep` 与部分 `selftest` 已实现（160 测试通过、Pico SDK 构建成功；见 firmware README）；PWR_EN 控制命令、PWR_GOOD 读取与 GPIO 输入路径仍未实现，且无上板验证。
+- 验证边界：本页保存后 EasyEDA 窗口连接器因 macOS 会话锁定离线，工程级最终网表、19 页 sheet 健康检查、`TARGET_CTRL` 二次 reload 与第 7 条 DRC 定位未完成；下一轮恢复后第一项补验。固件随后已在 `hal_pico.c` 接入 MCP23017 U57 的 I2C0 后端与 ctrl GPIO0–3 读写，并按 INPUT_TELEMETRY 页接入 U33 INA226（0x41、10mΩ）的 `PD` 测量；target（U11 INA226 0x40）与外供（U12/U13 INA228 0x44/0x45）测量也已按临时基线接入，待 TARGET_POWER/EXT_POWER 落图后对齐；`boot.set`/`reset.pulse`、UI 蜂鸣器 `buzzer.beep` 与部分 `selftest`（含按键/IN_C 读取）已实现（161 测试通过、Pico SDK 构建成功；见 firmware README）；PWR_EN 控制命令、PWR_GOOD 读取与 GPIO 输入路径仍未实现，且无上板验证。
 
 ### 串口页自检记录
 - 三页均通过 `sch check`（0 finding）、`sch bridge-check`（0 bridge）与 `sch gate`（非严格 PASS），`sch clusters` 为 0 重叠/0 出图纸/0 过近。

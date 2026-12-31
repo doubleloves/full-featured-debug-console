@@ -19,6 +19,12 @@ class SelfTestTests(UdbTestCase):
                 "items": [
                     {"name": "mcp23017", "ok": True},
                     {"name": "gpio_exp", "ok": True},
+                    {
+                        "name": "keys",
+                        "ok": True,
+                        "pressed_mask": 0,
+                        "in_c_mask": 0,
+                    },
                 ],
             },
         )
@@ -42,6 +48,7 @@ class SelfTestTests(UdbTestCase):
             [
                 "mcp23017",
                 "gpio_exp",
+                "keys",
                 "ina_pd",
                 "ina_target",
                 "ina_ext_high",
@@ -84,6 +91,22 @@ class SelfTestTests(UdbTestCase):
         self.assertIs(result["vtref"], True)
         self.assertEqual(result["items"][0], {"name": "mcp23017", "ok": True})
 
+    def test_key_and_in_c_masks(self):
+        self.ok(self.c.control("@keys 21"))
+        self.ok(self.c.control("@inc 10"))
+        result = self.ok(self.c.request("selftest"))
+        items = {item["name"]: item for item in result["items"]}
+        self.assertEqual(
+            items["keys"],
+            {
+                "name": "keys",
+                "ok": True,
+                "pressed_mask": 21,
+                "in_c_mask": 10,
+            },
+        )
+        self.assertTrue(result["ok"])
+
     def test_scope_validation(self):
         for args in (
             {"scope": "bogus"},
@@ -109,10 +132,20 @@ class SelfTestTests(UdbTestCase):
             [
                 {"name": "mcp23017", "ok": False},
                 {"name": "gpio_exp", "ok": False},
+                {"name": "keys", "ok": True, "pressed_mask": 0, "in_c_mask": 0},
             ],
         )
         self.ok(self.c.control("@fail gpio 0"))
         self.assertTrue(self.ok(self.c.request("selftest"))["ok"])
+
+        self.ok(self.c.control("@fail ui 1"))
+        result = self.ok(self.c.request("selftest"))
+        self.assertFalse(result["ok"])
+        items = {item["name"]: item for item in result["items"]}
+        self.assertEqual(items["keys"], {"name": "keys", "ok": False})
+        self.assertTrue(items["mcp23017"]["ok"])
+        self.assertTrue(items["gpio_exp"]["ok"])
+        self.ok(self.c.control("@fail ui 0"))
 
         self.ok(self.c.control("@fail measure 1"))
         result = self.ok(self.c.request("selftest", {"scope": "full"}))

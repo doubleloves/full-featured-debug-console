@@ -10,8 +10,8 @@
  * Contract for implementations:
  *   - All functions are non-blocking except delay_ms().
  *   - target_set()/target_on()/target_off()/ext_on()/ext_off()/
- *     ext_range_set()/gpio_*()/boot_set()/reset_*()/buzzer_*() return 0 on
- *     success, non-zero on hardware failure (surfaced as E_HW).
+ *     ext_range_set()/gpio_*()/boot_set()/reset_*()/buzzer_*()/ui_inputs()
+ *     return 0 on success, non-zero on hardware failure (surfaced as E_HW).
  *   - measure() returns 0 and fills *out on success, non-zero if the channel
  *     is unavailable (measure.read -> E_HW, telemetry -> null).
  *   - The implementation must power up with target and ext outputs OFF and
@@ -108,6 +108,11 @@ typedef struct udb_hal {
      * leaves the switch off. The core times the non-blocking beep. */
     int (*buzzer_start)(void *ctx, uint32_t hz);
     int (*buzzer_stop)(void *ctx);
+
+    /* Local UI inputs from U57: keys_pressed bit0..4 = PWR/RST/MENU/BOOT/AUTO
+     * (1 = pressed, active-low keys with pull-ups); in_c bit0..3 = IN_C1..4 raw
+     * comparator levels. Used by selftest and the future local UI. */
+    int (*ui_inputs)(void *ctx, uint8_t *keys_pressed, uint8_t *in_c);
 
     /* J12 "ctrl" (MCP23017) / J14 "exp" (RP2040) GPIO0-3. */
     int (*gpio_config)(void *ctx, udb_port_t port, uint8_t channel, udb_dir_t dir);

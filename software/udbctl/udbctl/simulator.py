@@ -1042,6 +1042,7 @@ class Simulator:
         items: list[dict[str, Any]] = [
             {"name": "mcp23017", "ok": True},
             {"name": "gpio_exp", "ok": True},
+            {"name": "keys", "ok": True, "pressed_mask": 0, "in_c_mask": 0},
         ]
         if scope == "full":
             items.append({"name": "ina_pd", "ok": True, **self._sample_pd()})

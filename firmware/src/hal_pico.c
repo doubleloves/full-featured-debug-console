@@ -499,6 +499,24 @@ static int pico_boot_set(void *ctx, bool boot0, bool boot1) {
     return 0;
 }
 
+static int pico_ui_inputs(void *ctx, uint8_t *keys_pressed, uint8_t *in_c) {
+    (void)ctx;
+    if (keys_pressed == NULL || in_c == NULL || !pico_mcp_ensure_ready()) {
+        return -1;
+    }
+    uint8_t port_a = 0u;
+    uint8_t port_b = 0u;
+    if (udb_mcp23017_read_gpio(&s.mcp, UDB_MCP23017_PORT_A, &port_a) != UDB_MCP23017_OK ||
+        udb_mcp23017_read_gpio(&s.mcp, UDB_MCP23017_PORT_B, &port_b) != UDB_MCP23017_OK) {
+        return -1;
+    }
+    /* Keys are active-low (switch to GND with internal pull-ups). IN_C1 is
+     * GPA5; IN_C2..4 are GPB4..6 (raw comparator outputs). */
+    *keys_pressed = (uint8_t)((~port_a) & 0x1Fu);
+    *in_c = (uint8_t)(((port_a >> 5) & 0x01u) | (((port_b >> 4) & 0x07u) << 1));
+    return 0;
+}
+
 /* RP2040 GPIO7 drives the gates of Q52 (SWD) and Q53 (J12); both drains are
  * open-drain outputs with target-side pull-ups, so high = nRESET asserted. */
 static int pico_reset_assert(void *ctx) {
@@ -628,6 +646,7 @@ void hal_pico_init(udb_hal_t *hal) {
     hal->boot_set = pico_boot_set;
     hal->reset_assert = pico_reset_assert;
     hal->reset_release = pico_reset_release;
+    hal->ui_inputs = pico_ui_inputs;
     hal->buzzer_start = pico_buzzer_start;
     hal->buzzer_stop = pico_buzzer_stop;
 }

@@ -295,7 +295,7 @@ Units: mV, mA, mW, ms. Integers only. Limits from firmware/v0.9.
 | `boot.set` | `{boot0:0|1, boot1:0|1}` | Both fields required. Stores and returns `{boot0,boot1}`; both start at 0. No SOURCE/VTREF_CTRL gate (firmware TARGET_CTRL has no VTREF_CTRL sense); outputs are power-off isolated. |
 | `reset.pulse` | `{ms:1..5000}` | Blocking open-drain nRESET pulse: assert for `ms`, then release; telemetry pumps during the window. Returns `{ms}`. No VTREF_CTRL gate; the firmware pulse is shared by J12 and SWD nRESET. |
 | `buzzer.beep` | `{ms:1..5000, hz?:2000..4000}` | Non-blocking local UI beep; default tone **2700 Hz**. Returns `{ms,hz}` and expires after `ms`; a new beep restarts the timer/tone. |
-| `selftest` | `{scope?:"quick"\|"full"}` | Default **quick**. Returns `{scope,ok,source,vtref,items[]}`. Quick items: `mcp23017`, `gpio_exp`. Full adds `ina_pd`, `ina_target`, `ina_ext_high`, `ina_ext_low` (with `mv/ma/mw`) and `buzzer` (20 ms chirp). Simulator always reports all items ok; full advances the fake/real clock by 20 ms. |
+| `selftest` | `{scope?:"quick"\|"full"}` | Default **quick**. Returns `{scope,ok,source,vtref,items[]}`. Quick items: `mcp23017`, `gpio_exp`, `keys` (`pressed_mask`, `in_c_mask`). Full adds `ina_pd`, `ina_target`, `ina_ext_high`, `ina_ext_low` (with `mv/ma/mw`) and `buzzer` (20 ms chirp). Simulator always reports all items ok and zeros for the key masks; full advances the fake/real clock by 20 ms. |
 | `sim.set` | simulator-only | See below. Firmware returns `E_UNKNOWN`. |
 | `fault.clear` | simulator-only extension | Clears latched faults once conditions are gone; firmware returns `E_UNKNOWN`. |
 
@@ -751,7 +751,7 @@ Coverage:
   output, and firmware-harness virtual-time expiry.
 - `test_selftest.py` — quick/full simulator shapes and measurements,
   source/vtref/scope validation, CLI human/JSON output, firmware-harness full
-  scope and post-full virtual clock.
+  scope, key/IN_C masks via `@keys`/`@inc`, and post-full virtual clock.
 
 Firmware interop specifically:
 
@@ -865,11 +865,11 @@ error envelopes to `UdbError(code, message, request_id, response)`.
   absent.
 - `buzzer.beep` is non-blocking with no mute setting; the simulator models the
   timer but does not persist an active beep across process restarts.
-- `selftest` is partial: SPI/I²C loopback, eFuse/voltage-select, SWO loopback,
-  key scanning and macro checks are not implemented. The simulator cannot
-  inject selftest item failures; firmware full scope fails its INA items until
-  TARGET_POWER/EXT_POWER monitors exist and their rails are powered;
-  `ina_ext_low` uses the 50 mA range.
+- `selftest` is partial: SPI/I²C loopback, eFuse/voltage-select, SWO loopback
+  and macro checks are not implemented. The simulator cannot inject selftest
+  item failures and always reports zero key/IN_C masks; firmware full scope
+  fails its INA items until TARGET_POWER/EXT_POWER monitors exist and their
+  rails are powered; `ina_ext_low` uses the 50 mA range.
 - `measure --csv` is aggregate-only; for raw time series use `telemetry --csv`.
 - Simulator is not an electrical/safety model: constant loads, ideal supplies,
   simple overcurrent latch, no noise/transients/thermal behavior; HAL failures

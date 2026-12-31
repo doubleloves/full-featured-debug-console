@@ -203,6 +203,16 @@ static int mock_buzzer_stop(void *ctx) {
     return 0;
 }
 
+static int mock_ui_inputs(void *ctx, uint8_t *keys_pressed, uint8_t *in_c) {
+    udb_mock_t *mock = (udb_mock_t *)ctx;
+    if (failing(mock, UDB_MOCK_FAIL_UI) || keys_pressed == NULL || in_c == NULL) {
+        return -1;
+    }
+    *keys_pressed = mock->keys_pressed;
+    *in_c = mock->in_c;
+    return 0;
+}
+
 void udb_mock_init(udb_mock_t *mock) {
     memset(mock, 0, sizeof(*mock));
     mock->now_ms = 0;
@@ -224,6 +234,8 @@ void udb_mock_init(udb_mock_t *mock) {
     mock->reset_asserted = false;
     mock->buzzer_on = false;
     mock->buzzer_hz = 0u;
+    mock->keys_pressed = 0u;
+    mock->in_c = 0u;
     for (int port = 0; port < 2; port++) {
         for (int ch = 0; ch < 4; ch++) {
             mock->gpio_dir[port][ch] = false;
@@ -256,6 +268,7 @@ void udb_mock_hal_init(udb_mock_t *mock, udb_hal_t *hal) {
     hal->reset_release = mock_reset_release;
     hal->buzzer_start = mock_buzzer_start;
     hal->buzzer_stop = mock_buzzer_stop;
+    hal->ui_inputs = mock_ui_inputs;
 }
 
 bool udb_mock_set_fail(udb_mock_t *mock, const char *name, bool enabled) {
@@ -274,6 +287,7 @@ bool udb_mock_set_fail(udb_mock_t *mock, const char *name, bool enabled) {
         {"boot", UDB_MOCK_FAIL_BOOT},
         {"reset", UDB_MOCK_FAIL_RESET},
         {"buzzer", UDB_MOCK_FAIL_BUZZER},
+        {"ui", UDB_MOCK_FAIL_UI},
     };
     for (size_t i = 0; i < sizeof(table) / sizeof(table[0]); i++) {
         if (strcmp(table[i].name, name) == 0) {
