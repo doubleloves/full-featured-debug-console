@@ -1,0 +1,594 @@
+{
+  "connections": [
+    {
+      "pin": "J12:1",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J12:2",
+      "kind": "netport",
+      "net": "VTREF_CTRL"
+    },
+    {
+      "pin": "J12:3",
+      "kind": "netport",
+      "net": "J12_nRESET"
+    },
+    {
+      "pin": "J12:4",
+      "kind": "netport",
+      "net": "J12_BOOT0"
+    },
+    {
+      "pin": "J12:5",
+      "kind": "netport",
+      "net": "J12_BOOT1"
+    },
+    {
+      "pin": "J12:6",
+      "kind": "netport",
+      "net": "J12_PWR_EN"
+    },
+    {
+      "pin": "J12:8",
+      "kind": "netport",
+      "net": "J12_GPIO0"
+    },
+    {
+      "pin": "J12:9",
+      "kind": "netport",
+      "net": "J12_GPIO1"
+    },
+    {
+      "pin": "J12:10",
+      "kind": "netport",
+      "net": "J12_GPIO2"
+    },
+    {
+      "pin": "J12:11",
+      "kind": "netport",
+      "net": "J12_GPIO3"
+    },
+    {
+      "pin": "J12:12",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J14:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J14:4",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J14:6",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J14:8",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J14:10",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J14:12",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J14:14",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J14:20",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J14:15",
+      "kind": "netport",
+      "net": "J14_GPIO0"
+    },
+    {
+      "pin": "J14:16",
+      "kind": "netport",
+      "net": "J14_GPIO1"
+    },
+    {
+      "pin": "J14:17",
+      "kind": "netport",
+      "net": "J14_GPIO2"
+    },
+    {
+      "pin": "J14:18",
+      "kind": "netport",
+      "net": "J14_GPIO3"
+    },
+    {
+      "pin": "J14:19",
+      "kind": "netport",
+      "net": "VIO_EXP"
+    },
+    {
+      "pin": "U68:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U68:2",
+      "kind": "netport",
+      "net": "CTRL_BOOT0"
+    },
+    {
+      "pin": "U68:3",
+      "kind": "netport",
+      "net": "CTRL_BOOT1"
+    },
+    {
+      "pin": "U68:4",
+      "kind": "netport",
+      "net": "CTRL_PWR_EN"
+    },
+    {
+      "pin": "U68:7",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U68:8",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U68:10",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U68:11",
+      "kind": "netport",
+      "net": "CTRL_PWR_EN_TGT"
+    },
+    {
+      "pin": "U68:12",
+      "kind": "netport",
+      "net": "CTRL_BOOT1_TGT"
+    },
+    {
+      "pin": "U68:13",
+      "kind": "netport",
+      "net": "CTRL_BOOT0_TGT"
+    },
+    {
+      "pin": "U68:14",
+      "kind": "netport",
+      "net": "VTREF_CTRL"
+    },
+    {
+      "pin": "U69:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U69:2",
+      "kind": "netport",
+      "net": "CTRL_GPIO0"
+    },
+    {
+      "pin": "U69:3",
+      "kind": "netport",
+      "net": "CTRL_GPIO1"
+    },
+    {
+      "pin": "U69:4",
+      "kind": "netport",
+      "net": "CTRL_GPIO2"
+    },
+    {
+      "pin": "U69:5",
+      "kind": "netport",
+      "net": "CTRL_GPIO3"
+    },
+    {
+      "pin": "U69:7",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U69:8",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U69:10",
+      "kind": "netport",
+      "net": "CTRL_GPIO3_TGT"
+    },
+    {
+      "pin": "U69:11",
+      "kind": "netport",
+      "net": "CTRL_GPIO2_TGT"
+    },
+    {
+      "pin": "U69:12",
+      "kind": "netport",
+      "net": "CTRL_GPIO1_TGT"
+    },
+    {
+      "pin": "U69:13",
+      "kind": "netport",
+      "net": "CTRL_GPIO0_TGT"
+    },
+    {
+      "pin": "U69:14",
+      "kind": "netport",
+      "net": "VTREF_CTRL"
+    },
+    {
+      "pin": "U70:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U70:2",
+      "kind": "netport",
+      "net": "EXP_GPIO0"
+    },
+    {
+      "pin": "U70:3",
+      "kind": "netport",
+      "net": "EXP_GPIO1"
+    },
+    {
+      "pin": "U70:4",
+      "kind": "netport",
+      "net": "EXP_GPIO2"
+    },
+    {
+      "pin": "U70:5",
+      "kind": "netport",
+      "net": "EXP_GPIO3"
+    },
+    {
+      "pin": "U70:7",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U70:8",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U70:10",
+      "kind": "netport",
+      "net": "EXP_GPIO3_TGT"
+    },
+    {
+      "pin": "U70:11",
+      "kind": "netport",
+      "net": "EXP_GPIO2_TGT"
+    },
+    {
+      "pin": "U70:12",
+      "kind": "netport",
+      "net": "EXP_GPIO1_TGT"
+    },
+    {
+      "pin": "U70:13",
+      "kind": "netport",
+      "net": "EXP_GPIO0_TGT"
+    },
+    {
+      "pin": "U70:14",
+      "kind": "netport",
+      "net": "VIO_EXP"
+    },
+    {
+      "pin": "Q53:1",
+      "kind": "netport",
+      "net": "RP_nRESET"
+    },
+    {
+      "pin": "Q53:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "Q53:3",
+      "kind": "netport",
+      "net": "J12_nRESET_DRV"
+    },
+    {
+      "pin": "U71:1",
+      "kind": "netport",
+      "net": "J12_nRESET"
+    },
+    {
+      "pin": "U71:6",
+      "kind": "netport",
+      "net": "J12_BOOT0"
+    },
+    {
+      "pin": "U71:3",
+      "kind": "netport",
+      "net": "J12_BOOT1"
+    },
+    {
+      "pin": "U71:4",
+      "kind": "netport",
+      "net": "J12_PWR_EN"
+    },
+    {
+      "pin": "U71:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U71:5",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U72:1",
+      "kind": "netport",
+      "net": "J12_GPIO0"
+    },
+    {
+      "pin": "U72:6",
+      "kind": "netport",
+      "net": "J12_GPIO1"
+    },
+    {
+      "pin": "U72:3",
+      "kind": "netport",
+      "net": "J12_GPIO2"
+    },
+    {
+      "pin": "U72:4",
+      "kind": "netport",
+      "net": "J12_GPIO3"
+    },
+    {
+      "pin": "U72:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U72:5",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U73:1",
+      "kind": "netport",
+      "net": "J14_GPIO0"
+    },
+    {
+      "pin": "U73:6",
+      "kind": "netport",
+      "net": "J14_GPIO1"
+    },
+    {
+      "pin": "U73:3",
+      "kind": "netport",
+      "net": "J14_GPIO2"
+    },
+    {
+      "pin": "U73:4",
+      "kind": "netport",
+      "net": "J14_GPIO3"
+    },
+    {
+      "pin": "U73:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U73:5",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R248:1",
+      "kind": "netport",
+      "net": "J12_nRESET_DRV"
+    },
+    {
+      "pin": "R248:2",
+      "kind": "netport",
+      "net": "J12_nRESET"
+    },
+    {
+      "pin": "R249:1",
+      "kind": "netport",
+      "net": "CTRL_BOOT0_TGT"
+    },
+    {
+      "pin": "R249:2",
+      "kind": "netport",
+      "net": "J12_BOOT0"
+    },
+    {
+      "pin": "R250:1",
+      "kind": "netport",
+      "net": "CTRL_BOOT1_TGT"
+    },
+    {
+      "pin": "R250:2",
+      "kind": "netport",
+      "net": "J12_BOOT1"
+    },
+    {
+      "pin": "R251:1",
+      "kind": "netport",
+      "net": "CTRL_PWR_EN_TGT"
+    },
+    {
+      "pin": "R251:2",
+      "kind": "netport",
+      "net": "J12_PWR_EN"
+    },
+    {
+      "pin": "R252:1",
+      "kind": "netport",
+      "net": "CTRL_GPIO0_TGT"
+    },
+    {
+      "pin": "R252:2",
+      "kind": "netport",
+      "net": "J12_GPIO0"
+    },
+    {
+      "pin": "R253:1",
+      "kind": "netport",
+      "net": "CTRL_GPIO1_TGT"
+    },
+    {
+      "pin": "R253:2",
+      "kind": "netport",
+      "net": "J12_GPIO1"
+    },
+    {
+      "pin": "R254:1",
+      "kind": "netport",
+      "net": "CTRL_GPIO2_TGT"
+    },
+    {
+      "pin": "R254:2",
+      "kind": "netport",
+      "net": "J12_GPIO2"
+    },
+    {
+      "pin": "R255:1",
+      "kind": "netport",
+      "net": "CTRL_GPIO3_TGT"
+    },
+    {
+      "pin": "R255:2",
+      "kind": "netport",
+      "net": "J12_GPIO3"
+    },
+    {
+      "pin": "R256:1",
+      "kind": "netport",
+      "net": "EXP_GPIO0_TGT"
+    },
+    {
+      "pin": "R256:2",
+      "kind": "netport",
+      "net": "J14_GPIO0"
+    },
+    {
+      "pin": "R257:1",
+      "kind": "netport",
+      "net": "EXP_GPIO1_TGT"
+    },
+    {
+      "pin": "R257:2",
+      "kind": "netport",
+      "net": "J14_GPIO1"
+    },
+    {
+      "pin": "R258:1",
+      "kind": "netport",
+      "net": "EXP_GPIO2_TGT"
+    },
+    {
+      "pin": "R258:2",
+      "kind": "netport",
+      "net": "J14_GPIO2"
+    },
+    {
+      "pin": "R259:1",
+      "kind": "netport",
+      "net": "EXP_GPIO3_TGT"
+    },
+    {
+      "pin": "R259:2",
+      "kind": "netport",
+      "net": "J14_GPIO3"
+    },
+    {
+      "pin": "R260:1",
+      "kind": "netport",
+      "net": "J12_nRESET"
+    },
+    {
+      "pin": "R260:2",
+      "kind": "netport",
+      "net": "VTREF_CTRL"
+    },
+    {
+      "pin": "C315:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C315:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C316:1",
+      "kind": "netport",
+      "net": "VTREF_CTRL"
+    },
+    {
+      "pin": "C316:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C317:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C317:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C318:1",
+      "kind": "netport",
+      "net": "VTREF_CTRL"
+    },
+    {
+      "pin": "C318:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C319:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C319:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C320:1",
+      "kind": "netport",
+      "net": "VIO_EXP"
+    },
+    {
+      "pin": "C320:2",
+      "kind": "netport",
+      "net": "GND"
+    }
+  ]
+}

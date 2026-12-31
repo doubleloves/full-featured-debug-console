@@ -6,7 +6,7 @@
 >
 > [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **状态：硬件开发进行中。** 功能/UI 基线 [v0.9](out/UDB-1_升级基线_v0.9.pdf) 与机械接口 [v0.9.2](out/UDB-1_机械接口_v0.9.2.pdf) 已冻结；EasyEDA Pro 工程已建立，UI、三张串口页、USB 隔离/输入遥测/比较器隔离、输入受电/ORing/优先级控制、5V/8A 升降压电源、GL852G Hub/2×USB-C DFP、FT4232HL 桥、RP2040 MCU、TARGET_IO 的 JTAG/SWD 以及 2×TTL UART 共十六页完成并通过自检，其余原理图页与 PCB 布线仍在开发。RP2040 固件骨架与主机 `udbctl` 模拟器已完成首个可测试里程碑（宿主机测试通过，**尚未上板验证**）。
+> **状态：硬件开发进行中。** 功能/UI 基线 [v0.9](out/UDB-1_升级基线_v0.9.pdf) 与机械接口 [v0.9.2](out/UDB-1_机械接口_v0.9.2.pdf) 已冻结；EasyEDA Pro 工程已建立，UI、三张串口页、USB 隔离/输入遥测/比较器隔离、输入受电/ORing/优先级控制、5V/8A 升降压电源、GL852G Hub/2×USB-C DFP、FT4232HL 桥、RP2040 MCU、TARGET_IO 的 JTAG/SWD、2×TTL UART 以及 TARGET_CTRL 的 J12/J14（部分）共十七页完成并通过自检，其余原理图页与 PCB 布线仍在开发。RP2040 固件骨架与主机 `udbctl` 模拟器已完成首个可测试里程碑（宿主机测试通过，**尚未上板验证**）。
 
 ![UDB-1 2.0″ TFT 仪表盘 UI 概念](out/figures/fig9a_ui_dashboard.png)
 
@@ -53,12 +53,12 @@
 ## 硬件开发进展
 
 - **EasyEDA Pro 工程**：`hardware/UDB-1/UDB-1.eprj3`（`hardware/` 目录，git 友好的 eprj3 格式）。
-- **S0 方案书**：`.easyeda/s0-UDB-1.json`（`easyeda spec validate` 通过）；18 个 A4 原理图页已建立，按模块分页，开始逐页开发。
-- 页面：POWER_INPUT / POWER_ORING / INPUT_PRIORITY / POWER_5V / TARGET_POWER / EXT_POWER / USB_ISOLATION / INPUT_TELEMETRY / INPUT_GPIO_ISO / USB_HUB_BRIDGE / USB_BRIDGE / MCU / SERIAL_RS232 / SERIAL_RS485 / SERIAL_BUS / TARGET_IO / TARGET_UART / UI。
-- **已完成页面**：UI（13 器件/33 网络）；SERIAL_RS232（10/55）；SERIAL_RS485（15/54）；SERIAL_BUS（15/35）；USB_ISOLATION（ISOUSB211，13/50）；INPUT_TELEMETRY（INA226+ISO1540+LDO，13/41）；INPUT_GPIO_ISO（ISO7740，3/19）；POWER_INPUT（双 USB-C PD 受电 + CH224A 15V，14 器件/66 连接）；POWER_ORING（LTC4359 理想二极管 ORing + PD 背靠背开关，18/62）；INPUT_PRIORITY（LM339 阈值/迟滞 + 开漏 AND，30/75）；POWER_5V（LM5176 四开关升降压，VIN 5–15V → +5V/8A，45 器件/140 连接）；USB_HUB_BRIDGE（GL852G 四口 Hub + 2×USB-C DFP + TPS2553 + 24C02，44 器件/163 连接）；USB_BRIDGE（FT4232HL 四通道 MPSSE/UART + 93LC56BT，28 器件/109 连接）；MCU（RP2040 + W25Q16JV + MCP23017，12MHz 晶体，34 器件/153 连接）；TARGET_IO（JTAG/SWD/AUX 子集：TXU0304/TXU0101 1.2–5.5V 电平转换、开漏复位、J5/J6/J7、39 器件/138 连接）；TARGET_UART（2×TTL UART TX/RX：TXU0304PW、VIO_EXT 参考、33Ω + TPD4E1U06、J8/J9，14 器件/52 连接）。十六页电气/几何自检 0 finding、非严格 `sch gate` PASS。
-- **分页与选型说明**：原 `USB_HUB_BRIDGE` 页因 80+ 器件拆为 `USB_HUB_BRIDGE`（Hub/DFP）与 `USB_BRIDGE`（FT4232H）；RP2040 + W25Q16JV + MCP23017 已作为第 17 页 `MCU` 落图。库内没有 v0.8 的 Solder Party RP2040 Stamp，改用裸 RP2040；30/30 GPIO 映射与固件改动见 [hardware/MCU_PLAN.md](hardware/MCU_PLAN.md)。`TARGET_IO` 页落 JTAG/SWD/AUX；TTL UART 作为第 18 页 `TARGET_UART` 落图（2 线 TX/RX，VIO 由目标 VIO_EXT 提供；板载 1.2/1.8/2.5/3.3/5V VIO 选择与 RTS/CTS/DTR/DSR 握手暂缓）；目标控制、扩展口与 TRIG 计划拆为 `TARGET_CTRL` 页（落图后 S0 将增至 19 页）。FT4232HL 采用同封装 tray 料号 C3230836（C56742 库符号缺引脚）；GL852G 的 24C02 EEPROM 与 FT4232H 的 93LC56BT 均需在 ATE 预烧录（分别用于 P1/P2 非可移除端口配置、CH A MPSSE 模式）。
-- **工程级 DRC**：14 条 `SHOWDANDLING` 跨页单端网络告警（`TARGET_EN/EXT_EN/EXT_RANGE_LOW` 3、`VTREF_SENSE/SOURCE_INT/SOURCE_EXT` 3、`EXP_GPIO0–3` 4、`CTRL_GPIO0–3` 4）。TARGET_UART 页闭合了 `RP_UART0/1_TX/RX` 4 条；剩余均等待 TARGET_CTRL/TARGET_POWER。当前 `sch gate --strict` 仍需等这些页和图签完成。
-- **EasyEDA 保存管线修复**：此前 CLI 写图签损坏了 8 页的 `Drawing-Symbol_A4` sheet 引用并导致 “保存失败”；已逐页删除损坏 sheet 并重放标准 A4 图框，18 页 sheet 引用现均健康，本地 `.esch2` 保存恢复（`saved:true`）。修复后 17 页图签字段为空（仅 SERIAL_RS485 保留旧值），`sch check` 的 `missing-titleblock` 为非阻塞告警；详情与操作禁忌见 [hardware/README.md](hardware/README.md)。
+- **S0 方案书**：`.easyeda/s0-UDB-1.json`（`easyeda spec validate` 通过）；19 个 A4 原理图页已建立，按模块分页，开始逐页开发。
+- 页面：POWER_INPUT / POWER_ORING / INPUT_PRIORITY / POWER_5V / TARGET_POWER / EXT_POWER / USB_ISOLATION / INPUT_TELEMETRY / INPUT_GPIO_ISO / USB_HUB_BRIDGE / USB_BRIDGE / MCU / SERIAL_RS232 / SERIAL_RS485 / SERIAL_BUS / TARGET_IO / TARGET_UART / TARGET_CTRL / UI。
+- **已完成页面**：UI（13 器件/33 网络）；SERIAL_RS232（10/55）；SERIAL_RS485（15/54）；SERIAL_BUS（15/35）；USB_ISOLATION（ISOUSB211，13/50）；INPUT_TELEMETRY（INA226+ISO1540+LDO，13/41）；INPUT_GPIO_ISO（ISO7740，3/19）；POWER_INPUT（双 USB-C PD 受电 + CH224A 15V，14 器件/66 连接）；POWER_ORING（LTC4359 理想二极管 ORing + PD 背靠背开关，18/62）；INPUT_PRIORITY（LM339 阈值/迟滞 + 开漏 AND，30/75）；POWER_5V（LM5176 四开关升降压，VIN 5–15V → +5V/8A，45 器件/140 连接）；USB_HUB_BRIDGE（GL852G 四口 Hub + 2×USB-C DFP + TPS2553 + 24C02，44 器件/163 连接）；USB_BRIDGE（FT4232HL 四通道 MPSSE/UART + 93LC56BT，28 器件/109 连接）；MCU（RP2040 + W25Q16JV + MCP23017，12MHz 晶体，34 器件/153 连接，TARGET_CTRL 后连接数增至 156）；TARGET_IO（JTAG/SWD/AUX 子集：TXU0304/TXU0101 1.2–5.5V 电平转换、开漏复位、J5/J6/J7、39 器件/138 连接）；TARGET_UART（2×TTL UART TX/RX：TXU0304PW、VIO_EXT 参考、33Ω + TPD4E1U06、J8/J9，14 器件/52 连接）；TARGET_CTRL（J12 nRESET/BOOT/PWR_EN/GPIO0–3 + J14 GPIO0–3 输出；TXU0304/TXU0104、BSS138、TPD4E1U06，28 器件/118 连接）。十七页电气/几何自检 0 finding、非严格 `sch gate` PASS。
+- **分页与选型说明**：原 `USB_HUB_BRIDGE` 页因 80+ 器件拆为 `USB_HUB_BRIDGE`（Hub/DFP）与 `USB_BRIDGE`（FT4232H）；RP2040 + W25Q16JV + MCP23017 已作为第 17 页 `MCU` 落图。库内没有 v0.8 的 Solder Party RP2040 Stamp，改用裸 RP2040；30/30 GPIO 映射与固件改动见 [hardware/MCU_PLAN.md](hardware/MCU_PLAN.md)。`TARGET_IO` 页落 JTAG/SWD/AUX；TTL UART 作为第 18 页 `TARGET_UART` 落图（2 线 TX/RX，VIO 由目标 VIO_EXT 提供）；`TARGET_CTRL` 作为第 19 页落图：J12 用 MCP23017 备用输出（GPA6/GPA7/GPB7 = BOOT0/BOOT1/PWR_EN）+ TXU0304/TXU0104 输出 + nRESET 开漏，J14 仅 GPIO0–3 输出；J12 PWR_GOOD、J14 SPI/I²C、J15 TRIG、GPIO 双向与板载 VIO 选择未实现。剩余仅 `TARGET_POWER`、`EXT_POWER`。FT4232HL 采用同封装 tray 料号 C3230836（C56742 库符号缺引脚）；GL852G 的 24C02 EEPROM 与 FT4232H 的 93LC56BT 均需在 ATE 预烧录（分别用于 P1/P2 非可移除端口配置、CH A MPSSE 模式）。
+- **工程级 DRC**：由 14 条降至 **7 条**：TARGET_CTRL 闭合了 `CTRL_GPIO0–3` 4 条与 `EXP_GPIO0–3` 4 条，并用 MCP23017 备用脚新增/闭合 `CTRL_BOOT0/BOOT1/CTRL_PWR_EN` 3 条；预期剩余 6 条为 `TARGET_EN/EXT_EN/EXT_RANGE_LOW` 3 与 `VTREF_SENSE/SOURCE_INT/SOURCE_EXT` 3，另 1 条疑为 U57 高密度标签区的网归属/新增预留网，因 EasyEDA 会话锁定无法导出最终工程网表定位，留待下一轮恢复后复核。当前 `sch gate --strict` 仍需等这些网和图签完成。
+- **EasyEDA 保存与验证状态**：此前 CLI 写图签损坏了 8 页的 `Drawing-Symbol_A4` sheet 引用并导致 “保存失败”；已修复，18 页在会话掉线前通过 sheet 健康检查。TARGET_CTRL 新建后 `sch gate` PASS、`saved:true`、页面 `doc reload` 0 mismatch；随后 EasyEDA 窗口连接器因 macOS 会话锁定而离线，19 页最终 sheet/工程网表复核与 `TARGET_CTRL` 二次 reload 未能执行，已列为下一轮首项。修复后 18 页图签字段为空（仅 SERIAL_RS485 保留旧值），`missing-titleblock` 为非阻塞告警；详情与操作禁忌见 [hardware/README.md](hardware/README.md)。
 - **PCB 机械/叠层基础**：180×120mm 板框、6 层（Inner1/2/4=PLANE、Inner3=SIGNAL）、4×M3（310mil≈7.87mm，8mm 目标取整）；尚未铺铜/导入原理图网络。
 - 硬件说明见 [hardware/README.md](hardware/README.md)。当前原理图仍在开发中，未冻结；每完成一页运行 `sch gate`（非严格）并记录 `--strict` 剩余告警，同时更新 CHANGELOG。
 
@@ -67,7 +67,7 @@
 - **RP2040 固件骨架**：[firmware/README.md](firmware/README.md)。Pico SDK 2.3.1 工程可构建 `firmware.elf` / `firmware.uf2`；与主机测试共用同一份 UDB-CTL JSONL 核心（`udb_core.c`），并有 63 项协议测试 + 83 项 C 驱动/板级用例（Python 合计 148 项）。已实现 `info`、目标/外供电源控制、`measure.read`、GPIO 与遥测的核心状态机和安全互锁；新增宿主可测的 **INA226、INA228 与 MCP23017 I²C 驱动**及**调用方配置的板级组合层**（假总线 83 项用例、ASan/UBSan 通过），但**尚未接入 RP2040 HAL**——真实电源级、按键/显示与 CMSIS-DAP 仍未实现。
 - **主机 `udbctl`**：[software/udbctl/README.md](software/udbctl/README.md)。Python 包 + CLI、JSONL 客户端/串口/外部进程传输、内置设备模拟器、CSV 遥测记录和 YAML 配方运行器；215 项 `unittest` 通过（含 12 项直接驱动固件宿主核心的互操作测试）。当前为宿主机/模拟器验证，未在 UDB-1 硬件上运行。
 - **协议对齐**：主机 CLI/模拟器已按固件 `udb_core.c` 校准：`measure.read` 采样数、`pd` 遥测通道、cycle 默认时间、错误帧 `id`、未知参数忽略等；可通过 `udbctl --device process --process-cmd firmware/build-host/udb_host` 直接驱动固件宿主核心。`sim.set`、`fault.clear`、输入源模型等为模拟器扩展；串口硬件链路仍未验证。
-- **MCU/TARGET_IO/TARGET_UART 落图后的固件对齐**：`firmware/src/udb_pins.h` 已按 MCU 页更新（`TARGET_EN` 17、`EXT_EN` 18、`EXT_RANGE_LOW` 19、`VTREF_SENSE` 20、`SOURCE_INT` 21、`SOURCE_EXT` 22、`GPIO_EXP_BASE` 23、`SWDIO_OE_FWD` 6、`SWDIO_OE_REV` 29，以及 UART/SWD/I2C/UI/MCP_INT 宏）；MCP23017 U57 为 0x20、J12 ctrl 走 `PORT_B`（GPB0–3），固件 README 已同步。`make -C firmware test` 148 项通过，Pico SDK 固件重建成功；UART 引脚已在映射中，但真实 UART 后端尚未实现；仍无上板验证。
+- **MCU/TARGET_IO/TARGET_UART/TARGET_CTRL 落图后的固件对齐**：`firmware/src/udb_pins.h` 已按 MCU 页更新（`TARGET_EN` 17、`EXT_EN` 18、`EXT_RANGE_LOW` 19、`VTREF_SENSE` 20、`SOURCE_INT` 21、`SOURCE_EXT` 22、`GPIO_EXP_BASE` 23、`SWDIO_OE_FWD` 6、`SWDIO_OE_REV` 29，以及 UART/SWD/I2C/UI/MCP_INT 宏）；MCP23017 U57 为 0x20、J12 ctrl 走 `PORT_B`（GPB0–3），GPA6/GPA7/GPB7 现分配为 `CTRL_BOOT0/CTRL_BOOT1/CTRL_PWR_EN`，固件 README 已同步。`make -C firmware test` 148 项通过，Pico SDK 固件重建成功；UART 引脚已在映射中，但真实 UART 后端尚未实现；仍无上板验证。
 
 ## 仓库结构
 
@@ -77,7 +77,7 @@
 ├── CHANGELOG.md            # v0.1 → v0.9.2 版本记录
 ├── FILES.md                # 完整文件索引（当前/历史/源码/图）
 ├── NOTICE.md               # 第三方资料、商标与使用边界
-├── hardware/               # EasyEDA Pro 工程 UDB-1（18 页原理图 + PCB1）
+├── hardware/               # EasyEDA Pro 工程 UDB-1（19 页原理图 + PCB1）
 ├── firmware/               # RP2040 固件（Pico SDK）+ 宿主测试核心 / mock HAL
 ├── software/udbctl/        # 主机 CLI、串口/JSONL 客户端、模拟器、YAML 配方
 ├── docs/                   # 报告源 HTML、BOM/图生成脚本、构建说明
@@ -142,7 +142,7 @@ make check     # 再跑一遍 git diff --check
 
 0. **已完成**：工程与机械基础、UI 页、SERIAL_RS232 / SERIAL_RS485 / SERIAL_BUS 三张串口页、USB_ISOLATION / INPUT_TELEMETRY / INPUT_GPIO_ISO 三页、输入受电/ORing/优先级/5V 电源四页、USB_HUB_BRIDGE / USB_BRIDGE / MCU / TARGET_IO(JTAG/SWD) 四页、固件/主机首个可测试里程碑与协议对齐。
 1. **器件冻结**：2.0″ TFT（带 4 安装孔）/ 30W 模块 / 5V/8A / TPS22975 / ADM3491 / TXU + TCA39306 / 内部模式开关。
-2. **原理图与网表**：继续完成 TARGET_POWER、EXT_POWER，并新增 TARGET_CTRL（J12/J14/J15、TCA39306/TXU）；逐页自检并消除剩余 14 条跨页告警，随后进行 PCB 网表导入/布局/铺铜。
+2. **原理图与网表**：先恢复 EasyEDA 会话并复核 TARGET_CTRL/19 页 sheet 与工程网表、定位第 7 条 DRC；然后完成 TARGET_POWER、EXT_POWER，消除剩余跨页告警，进入 PCB 网表导入/布局/铺铜。
 3. **PCB / 结构**：按 v0.9.2 机械接口布线/装配；验证 RP2040 引脚预算、屏下器件 ≤8mm、顶面 <32mm。
 4. **固件/主机联调**：接入已实现的 INA226/INA228/MCP23017 驱动，补电源级/显示按键等真实 HAL 驱动与 CMSIS-DAP；串口/I²C 总线地址和引脚需以冻结原理图为准。
 5. **EVT**：30W/5V/8A 热、目标 2A 连续/3A 限流、5A 外供、1.2V TXU 时序、全双工/半双工、显示/UI、4×M3 外壳装配。

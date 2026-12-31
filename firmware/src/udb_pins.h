@@ -37,7 +37,8 @@
  *   GPIO29   SWDIO_OE_REV
  *
  * MCP23017 U57 (0x20): keys GPA0-4, IN_C1 GPA5, IN_C2-4 GPB4-6, J12 ctrl
- * GPIO0-3 GPB0-3. The firmware board config must use ctrl_port = PORT_B.
+ * GPIO0-3 GPB0-3, J12 BOOT0/BOOT1/PWR_EN outputs on GPA6/GPA7/GPB7. The
+ * firmware board config must use ctrl_port = PORT_B.
  * Own SWD uses package pins SWCLK/SWDIO (U55 pins 24/25) and J17; it is not a
  * GPIO function. USB D+/D- (U55 pins 47/46) go through 27R to GL852G P2.
  *

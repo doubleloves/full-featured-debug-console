@@ -764,6 +764,21 @@
       "pin": "U55:41",
       "kind": "netport",
       "net": "SWDIO_OE_REV"
+    },
+    {
+      "pin": "U57:8",
+      "kind": "netport",
+      "net": "CTRL_PWR_EN"
+    },
+    {
+      "pin": "U57:27",
+      "kind": "netport",
+      "net": "CTRL_BOOT0"
+    },
+    {
+      "pin": "U57:28",
+      "kind": "netport",
+      "net": "CTRL_BOOT1"
     }
   ]
 }

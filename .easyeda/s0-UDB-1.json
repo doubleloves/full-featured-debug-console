@@ -470,6 +470,42 @@
       "zone": "bottom"
     },
     {
+      "name": "TARGET_CTRL",
+      "kind": "IO",
+      "parts": [
+        "J12",
+        "J14",
+        "U68",
+        "U69",
+        "U70",
+        "Q53",
+        "U71",
+        "U72",
+        "U73",
+        "R248",
+        "R249",
+        "R250",
+        "R251",
+        "R252",
+        "R253",
+        "R254",
+        "R255",
+        "R256",
+        "R257",
+        "R258",
+        "R259",
+        "R260",
+        "C315",
+        "C316",
+        "C317",
+        "C318",
+        "C319",
+        "C320"
+      ],
+      "page": "TARGET_CTRL",
+      "zone": "bottom"
+    },
+    {
       "name": "UI",
       "kind": "IO",
       "parts": [
@@ -615,6 +651,13 @@
       "sheet": "A4",
       "modules": [
         "TARGET_UART"
+      ]
+    },
+    {
+      "name": "TARGET_CTRL",
+      "sheet": "A4",
+      "modules": [
+        "TARGET_CTRL"
       ]
     },
     {

@@ -29,6 +29,7 @@
 | MCU 连接清单（RP2040/QSPI/MCP23017） | [mcu-connect.json](.easyeda/mcu-connect.json) |
 | TARGET_IO 连接清单（JTAG/SWD/AUX） | [target-io-connect.json](.easyeda/target-io-connect.json) |
 | TARGET_UART 连接清单（TTL UART0/1） | [target-uart-connect.json](.easyeda/target-uart-connect.json) |
+| TARGET_CTRL 连接清单（J12/J14 部分） | [target-ctrl-connect.json](.easyeda/target-ctrl-connect.json) |
 | MCU 选型、引脚与固件对齐说明 | [hardware/MCU_PLAN.md](hardware/MCU_PLAN.md) |
 | RP2040 固件与宿主测试 | [firmware/](firmware/) · [README](firmware/README.md) |
 | 主机 CLI / 模拟器 | [software/udbctl/](software/udbctl/) · [README](software/udbctl/README.md) |

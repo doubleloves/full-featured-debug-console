@@ -225,11 +225,16 @@ firmware has not been run on hardware.**
 | 29 | SWDIO_OE_REV | SWDIO reverse output-enable (TXU0101 U61; active high, 10k pulldown) |
 
 MCP23017 mapping: GPA0–4 = `KEY_PWR/RST/MENU/BOOT/AUTO`, GPA5 = `IN_C1`,
-GPB0–3 = `CTRL_GPIO0–3` (J12), GPB4–6 = `IN_C2–4`. Own SWD uses U55 pins
-25/24 → J17; U55 USB pins 47/46 → 27 Ω → `RP_USB_DP/DM` → GL852G P2. U55
-GPIO6/GPIO29 are `SWDIO_OE_FWD/REV`; all 30 GPIOs are allocated. Target SWO
-goes to FT4232H CH B RXD through the TARGET_IO SWD level translator and is not
-an RP2040 input. U57 GPB7/GPA6/GPA7 and U57 NC pins are marked NC.
+GPA6 = `CTRL_BOOT0`, GPA7 = `CTRL_BOOT1` (both output-only pins), GPB0–3 =
+`CTRL_GPIO0–3` (J12), GPB4–6 = `IN_C2–4`, GPB7 = `CTRL_PWR_EN` (output-only).
+U57 NC11/NC14 remain NC. Own SWD uses U55 pins 25/24 → J17; U55 USB pins
+47/46 → 27 Ω → `RP_USB_DP/DM` → GL852G P2. U55 GPIO6/GPIO29 are
+`SWDIO_OE_FWD/REV`; all 30 GPIOs are allocated. Target SWO goes to FT4232H
+CH B RXD through the TARGET_IO SWD level translator and is not an RP2040
+input. The TARGET_CTRL page uses the three MCP23017 spare outputs (via
+TXU0304PW U68) for J12 BOOT0/BOOT1/PWR_EN and GPB0–3 (via TXU0104 U69) for
+J12 GPIO0–3; J12 GPIO inputs, PWR_GOOD, J14 SPI/I²C and J15 TRIG are not
+implemented in this revision.
 
 Still **not wired** in firmware: RP2040 I2C backend, target SWD/UART/control
 interfaces (the TARGET_IO JTAG/SWD and TARGET_UART TX/RX level shifters are
@@ -713,7 +718,7 @@ The design baseline and current schematic (2026-12-31) are:
 |---|---|---|
 | INA226 U33 | total input monitor at LTC4359 common output, I²C behind ISO1540 (**placed**, INPUT_TELEMETRY) | 0x41, 10 mΩ |
 | INA226 U11 / INA228 U12/U13 | target output / external high-range / low-range monitors (**not placed yet**; TARGET_POWER/EXT_POWER) | 0x40 / 0x44 / 0x45, 10 mΩ / 10 mΩ / 1 Ω — provisional |
-| MCP23017 U57 | keys, IN_C1–4, and J12 `ctrl` GPIO0–3 (**placed**, MCU page) | 0x20, `ctrl_port = PORT_B` (GPB0–3) |
+| MCP23017 U57 | keys, IN_C1–4, J12 `ctrl` GPIO0–3 and BOOT0/BOOT1/PWR_EN outputs (**placed**, MCU + TARGET_CTRL pages) | 0x20, `ctrl_port = PORT_B` (GPB0–3); GPA6/GPA7/GPB7 = BOOT0/BOOT1/PWR_EN |
 
 The MCU page fixes the control bus pins (I2C0 GPIO4/5), MCP23017 U57 address
 0x20 and `ctrl_port = PORT_B`, and puts IN_C1–4 on GPA5/GPB4–6. The INA226
