@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — final delivery audit snapshot (2026-12-31)
+
+- Updated `docs/DESIGN_REVIEW.md` to v1.1: added the final delivery audit (clean worktree, remote match, git-ignored build directories, no `.easyeda/artifacts`), recorded the `make sanitize` ASan/UBSan result, and noted the `92fe41a` tooling/documentation changes while keeping the functional/test baseline at `df0ffe7`.
+- Final verification: `make test` → 188 firmware tests + 235 `udbctl` tests + S0 0 error / 0 warn / 2 info; `make sanitize` → 188 tests OK with no ASan/UBSan diagnostics; Pico rebuild without warnings at ELF 984,012 bytes / 961 KB and UF2 157,696 bytes / 154 KB / 308 blocks. No code changes in this audit.
+- EasyEDA remains offline at the final check (`windows: []`, `NO_CONNECTOR`). The 19-page project still lacks `TARGET_POWER`/`EXT_POWER`, the 7th DRC, final sheet/netlist/strict-gate checks and PCB layout; there is no board validation. The repository is left at a reviewable intermediate milestone.
+
 ## Unreleased — sanitizer audit and stale-document corrections (2026-12-31)
 
 - Added `make sanitize` (root and `firmware/Makefile`): builds the host JSONL harness, driver tests and UI tests into `firmware/build-host-sanitize/` with `-fsanitize=address,undefined` and runs the full 188-test suite against those binaries via `UDB_HOST_BIN`/`UDB_DRIVER_TEST_BIN`/`UDB_UI_TEST_BIN`. `detect_leaks=0` is used because leak detection is unsupported on macOS; the sanitizer directory is git-ignored and removed by `clean`.

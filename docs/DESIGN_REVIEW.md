@@ -1,6 +1,6 @@
 # UDB-1 设计评审与需求追溯
 
-**状态快照**：2026-12-31（代码/测试基于 `df0ffe7`；本文件随后单独提交）
+**状态快照**：2026-12-31（功能/测试基线 `df0ffe7`；`make sanitize` 与文档一致性修正 `92fe41a`；最终交付审计随本文件提交）
 **对照基线**：功能/UI [v0.9](../out/UDB-1_升级基线_v0.9.pdf)、机械接口 [v0.9.2](../out/UDB-1_机械接口_v0.9.2.pdf)、关键 BOM [v0.9.2](../out/UDB-1_关键BOM_v0.9.2.xlsx)
 **评审对象**：19 页原理图 + PCB 基础、RP2040 固件与本地 UI、主机 `udbctl`
 **配套文档**：[根 README](../README.md) · [硬件说明](../hardware/README.md) · [固件说明](../firmware/README.md) · [udbctl 说明](../software/udbctl/README.md) · [CHANGELOG](../CHANGELOG.md)
@@ -83,6 +83,13 @@ make -C firmware firmware \
 - EasyEDA 页面读取/保存/网表导出、工程级 DRC、19 页 sheet 健康检查、`sch gate --strict`。
 - 上板测试：电源/保护/测量/温升、ST7789 面板时序、5 键与蜂鸣器、目标 SWD/UART、USB/FT4232 数据通路。
 - 仓库当前**没有 CI workflow**；以上结果均在本机执行，复现命令见第 10 节。
+
+### 2.4 最终交付审计（2026-12-31）
+
+- 本地/远端：`main` 工作区干净，远端 `main` 与本地一致；本机构建目录 `firmware/build`、`firmware/build-host`、`firmware/build-host-sanitize` 均被 git 忽略；无 `.easyeda/artifacts`。
+- 测试：`make test` → 188 固件 + 235 `udbctl` + S0 0 error / 0 warn / 2 info；`make sanitize` → 188 项通过、无 ASan/UBSan 诊断；Pico 重建无告警、尺寸不变。
+- EasyEDA 最终复核仍为 `windows: []` / `NO_CONNECTOR`。`TARGET_POWER`、`EXT_POWER`、第 7 条 DRC、19 页最终 sheet/网表/`TARGET_CTRL` 二次 reload、`sch gate --strict` 与 PCB 布局均未完成；固件侧未实现项见第 4.2 节。
+- **结论**：当前是一个可评审、可复现的中间里程碑，不是完整交付；整机目标仍被 EasyEDA 会话锁定及未完成的电源页/PCB 阻塞，且没有任何上板验证。
 
 ## 3. 硬件状态
 
@@ -288,4 +295,9 @@ git status --short --branch
 
 ---
 
-**修订记录**：v1（2026-12-31）— 首次整机状态/需求追溯/风险/首板 bring-up 评审快照，基于提交 `df0ffe7` 的代码与测试结果。下次更新触发条件：EasyEDA 恢复并完成剩余两页/工程级验证、PCB 冻结、或首板上电测试。
+**修订记录**
+
+- v1（2026-12-31）— 首次整机状态/需求追溯/风险/首板 bring-up 评审快照，基于提交 `df0ffe7` 的代码与测试结果。
+- v1.1（2026-12-31）— 增补 `make sanitize`（ASan/UBSan，188 项通过）证据与最终交付审计；记录文档一致性修正与构建/注释变更（`92fe41a`），功能/测试基线仍为 `df0ffe7`。
+
+下次更新触发条件：EasyEDA 恢复并完成剩余两页/工程级验证、PCB 冻结、或首板上电测试。
