@@ -85,4 +85,8 @@
 #define UDB_PIN_MCP_INT_B 28
 #define UDB_PIN_SWDIO_OE_REV 29
 
+/* Board-level I2C identities (MCU page: U57 MCP23017 on isolated I2C0). */
+#define UDB_BOARD_MCP23017_ADDR7 0x20u
+#define UDB_BOARD_I2C_BAUD_HZ 100000u
+
 #endif /* UDB_PINS_H */

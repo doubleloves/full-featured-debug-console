@@ -10,6 +10,9 @@
  *     driven low at boot
  *   - J14 "exp" GPIO0-3 on RP2040 GPIO23-26 (high-Z inputs at boot,
  *     configurable direction, write/read back)
+ *   - J12 "ctrl" GPIO0-3 through MCP23017 U57 at 0x20 on I2C0 (GPIO4/5,
+ *     100 kHz): port B GPB0-3 outputs, keys GPA0-4 pull-ups enabled,
+ *     IN_C2-4 inputs, GPA6/GPA7/GPB7 (BOOT0/BOOT1/PWR_EN) driven low at boot
  *   - serial number derived from the RP2040 unique board id
  *
  * What is a PLACEHOLDER / NOT YET REAL:
@@ -19,8 +22,6 @@
  *     measure() always fails. measure.read therefore returns E_HW on hardware,
  *     and telemetry channels are reported as null. The host-tested protocol
  *     and state machine are unaffected.
- *   - J12 "ctrl" GPIO0-3 via MCP23017: no I2C driver yet, so gpio commands on
- *     port ctrl return E_HW on hardware.
  *   - eFuse/PTC/over-current handling, fault latching, discharge timing,
  *     SOURCE=PD/5V-only power budgeting: not part of this milestone.
  *
@@ -32,8 +33,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "hardware/i2c.h"
 #include "pico/stdlib.h"
 #include "pico/unique_id.h"
+#include "udb_mcp23017.h"
 #include "udb_pins.h"
 
 typedef struct {
@@ -43,6 +46,11 @@ typedef struct {
     bool ext_on;
     udb_range_t ext_range;
     char serial[24];
+    udb_i2c_bus_t i2c_bus;
+    udb_mcp23017_t mcp;
+    bool mcp_ready;
+    uint8_t ctrl_iodir_b;
+    uint8_t ctrl_olat_b;
 } hal_pico_state_t;
 
 static hal_pico_state_t s;
@@ -121,12 +129,86 @@ static int pico_ext_range_set(void *ctx, udb_range_t range) {
 }
 
 /*
- * TODO(integration, not wired): host-tested INA226 driver = src/udb_ina226.c
- * over udb_i2c.h. Wire it here only after the board pin map and I2C bus/power
- * monitor addresses are frozen; see firmware/README.md "I2C driver integration
- * notes". UDB-1's external-supply monitors are INA228 (not covered by the
- * INA226 driver). Until then this stub reports every channel unavailable so
- * the core returns E_HW / null telemetry rather than fake readings.
+ * U57 MCP23017 is on the target-side I2C0 bus (GPIO4/5, 0x20) and is used for
+ * J12 ctrl GPIO0-3, key pull-ups, IN_C2-4 inputs and the BOOT0/BOOT1/PWR_EN
+ * safe-low outputs. We use short per-transaction timeouts so a missing target
+ * supply cannot wedge the firmware at boot; the device is retried lazily on
+ * the first J12 ctrl access.
+ */
+#define UDB_CTRL_GPIOS 4u
+#define UDB_I2C_TIMEOUT_US 5000u
+
+static int pico_i2c_write(void *ctx, uint8_t addr7, const uint8_t *data, size_t len) {
+    (void)ctx;
+    if (data == NULL || len == 0u) {
+        return UDB_I2C_ERR_ARG;
+    }
+    int rc = i2c_write_timeout_us(i2c0, addr7, data, len, false, UDB_I2C_TIMEOUT_US);
+    if (rc == (int)len) {
+        return UDB_I2C_OK;
+    }
+    if (rc == PICO_ERROR_TIMEOUT) {
+        return UDB_I2C_ERR_TIMEOUT;
+    }
+    if (rc == PICO_ERROR_GENERIC) {
+        return UDB_I2C_ERR_NACK;
+    }
+    return UDB_I2C_ERR_BUS;
+}
+
+static int pico_i2c_read(void *ctx, uint8_t addr7, uint8_t *data, size_t len) {
+    (void)ctx;
+    if (data == NULL || len == 0u) {
+        return UDB_I2C_ERR_ARG;
+    }
+    int rc = i2c_read_timeout_us(i2c0, addr7, data, len, false, UDB_I2C_TIMEOUT_US);
+    if (rc == (int)len) {
+        return UDB_I2C_OK;
+    }
+    if (rc == PICO_ERROR_TIMEOUT) {
+        return UDB_I2C_ERR_TIMEOUT;
+    }
+    if (rc == PICO_ERROR_GENERIC) {
+        return UDB_I2C_ERR_NACK;
+    }
+    return UDB_I2C_ERR_BUS;
+}
+
+static bool pico_mcp_try_init(void) {
+    if (udb_mcp23017_init(&s.mcp, &s.i2c_bus, UDB_BOARD_MCP23017_ADDR7) != UDB_MCP23017_OK) {
+        return false;
+    }
+    /* Port A: GPA0-5 inputs (keys + IN_C1); GPA6/GPA7 = BOOT0/BOOT1 outputs. */
+    if (udb_mcp23017_set_direction(&s.mcp, UDB_MCP23017_PORT_A, 0x3Fu) != UDB_MCP23017_OK ||
+        udb_mcp23017_set_pullups(&s.mcp, UDB_MCP23017_PORT_A, 0x1Fu) != UDB_MCP23017_OK ||
+        udb_mcp23017_write_latch(&s.mcp, UDB_MCP23017_PORT_A, 0x00u) != UDB_MCP23017_OK) {
+        return false;
+    }
+    /* Port B: GPB0-3 = ctrl outputs, GPB4-6 = IN_C2-4 inputs, GPB7 = PWR_EN output. */
+    if (udb_mcp23017_set_direction(&s.mcp, UDB_MCP23017_PORT_B, 0x70u) != UDB_MCP23017_OK ||
+        udb_mcp23017_write_latch(&s.mcp, UDB_MCP23017_PORT_B, 0x00u) != UDB_MCP23017_OK) {
+        return false;
+    }
+    s.ctrl_iodir_b = 0x70u;
+    s.ctrl_olat_b = 0x00u;
+    s.mcp_ready = true;
+    return true;
+}
+
+static bool pico_mcp_ensure_ready(void) {
+    if (s.mcp_ready) {
+        return true;
+    }
+    return pico_mcp_try_init();
+}
+
+/*
+ * TODO(integration, not wired): INA226/INA228 measurement routing. The I2C0
+ * backend above is now live for U57, but the target/ext power pages and U33
+ * INA226-board mapping still need to be frozen before pico_measure() can wire
+ * udb_ina226/udb_ina228/udb_board. Until then this stub reports every channel
+ * unavailable so the core returns E_HW / null telemetry rather than fake
+ * readings.
  */
 static int pico_measure(void *ctx, udb_channel_t channel, udb_range_t range,
                         udb_sample_t *out) {
@@ -139,11 +221,21 @@ static int pico_measure(void *ctx, udb_channel_t channel, udb_range_t range,
 
 static int pico_gpio_config(void *ctx, udb_port_t port, uint8_t channel, udb_dir_t dir) {
     (void)ctx;
+    if (port == UDB_PORT_CTRL) {
+        if (channel >= UDB_CTRL_GPIOS || !pico_mcp_ensure_ready()) {
+            return -1;
+        }
+        uint8_t bit = (uint8_t)(1u << channel);
+        uint8_t new_iodir = (dir == UDB_DIR_OUT)
+                                ? (uint8_t)(s.ctrl_iodir_b & ~bit)
+                                : (uint8_t)(s.ctrl_iodir_b | bit);
+        if (udb_mcp23017_set_direction(&s.mcp, UDB_MCP23017_PORT_B, new_iodir) != UDB_MCP23017_OK) {
+            return -1;
+        }
+        s.ctrl_iodir_b = new_iodir;
+        return 0;
+    }
     if (port != UDB_PORT_EXP || channel > 3) {
-        /* TODO(integration, not wired): J12 ctrl GPIO0-3 is an MCP23017; the
-         * host-tested driver is src/udb_mcp23017.c over udb_i2c.h. Enable it
-         * once the RP2040 I2C bus backend and board address are frozen; see
-         * firmware/README.md "I2C driver integration notes". */
         return -1;
     }
     uint pin = UDB_PIN_GPIO_EXP(channel);
@@ -158,6 +250,19 @@ static int pico_gpio_config(void *ctx, udb_port_t port, uint8_t channel, udb_dir
 
 static int pico_gpio_write(void *ctx, udb_port_t port, uint8_t channel, bool value) {
     (void)ctx;
+    if (port == UDB_PORT_CTRL) {
+        if (channel >= UDB_CTRL_GPIOS || !pico_mcp_ensure_ready()) {
+            return -1;
+        }
+        uint8_t bit = (uint8_t)(1u << channel);
+        uint8_t new_olat = value ? (uint8_t)(s.ctrl_olat_b | bit)
+                                 : (uint8_t)(s.ctrl_olat_b & ~bit);
+        if (udb_mcp23017_write_latch(&s.mcp, UDB_MCP23017_PORT_B, new_olat) != UDB_MCP23017_OK) {
+            return -1;
+        }
+        s.ctrl_olat_b = new_olat;
+        return 0;
+    }
     if (port != UDB_PORT_EXP || channel > 3) {
         return -1;
     }
@@ -167,6 +272,17 @@ static int pico_gpio_write(void *ctx, udb_port_t port, uint8_t channel, bool val
 
 static int pico_gpio_read(void *ctx, udb_port_t port, uint8_t channel, bool *value) {
     (void)ctx;
+    if (port == UDB_PORT_CTRL) {
+        if (channel >= UDB_CTRL_GPIOS || value == NULL || !pico_mcp_ensure_ready()) {
+            return -1;
+        }
+        uint8_t reg = 0u;
+        if (udb_mcp23017_read_gpio(&s.mcp, UDB_MCP23017_PORT_B, &reg) != UDB_MCP23017_OK) {
+            return -1;
+        }
+        *value = ((reg >> channel) & 1u) != 0u;
+        return 0;
+    }
     if (port != UDB_PORT_EXP || channel > 3 || value == NULL) {
         return -1;
     }
@@ -179,6 +295,17 @@ void hal_pico_init(udb_hal_t *hal) {
     s.target_mv = 3300;
     s.target_ilim_ma = 2000;
     s.ext_range = UDB_RANGE_HIGH;
+
+    /* I2C0 (GPIO4/5) to U57 MCP23017 on the target-side bus. The external
+     * 2.2k pull-ups are on INPUT_TELEMETRY/MCU; transactions use a 5 ms
+     * timeout and the device is retried lazily if the target rail is off. */
+    s.i2c_bus.ctx = NULL;
+    s.i2c_bus.write = pico_i2c_write;
+    s.i2c_bus.read = pico_i2c_read;
+    i2c_init(i2c0, (uint)UDB_BOARD_I2C_BAUD_HZ);
+    gpio_set_function(UDB_PIN_I2C0_SDA, GPIO_FUNC_I2C);
+    gpio_set_function(UDB_PIN_I2C0_SCL, GPIO_FUNC_I2C);
+    (void)pico_mcp_try_init();
 
     /* Outputs: latch the safe (off) level before enabling the driver. */
     gpio_init(UDB_PIN_TARGET_EN);

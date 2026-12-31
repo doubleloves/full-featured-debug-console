@@ -41,9 +41,9 @@ add_executable(firmware
     src/hal_pico.c
     src/udb_core.c
     src/udb_json.c
-    # I2C device drivers: compiled into the RP2040 image so they stay
-    # cross-compile clean, but NOT wired into hal_pico.c yet (no board pin or
-    # address assumptions; see firmware/README.md integration notes).
+    # I2C device drivers: compiled into the RP2040 image. MCP23017 is wired
+    # to U57 over I2C0 in hal_pico.c (J12 ctrl / keys / safe BOOT/PWR); the
+    # INA226/INA228 measurement path and udb_board remain unwired.
     src/udb_i2c.c
     src/udb_ina226.c
     src/udb_ina228.c
@@ -71,6 +71,7 @@ target_link_libraries(firmware PRIVATE
     pico_stdlib
     pico_unique_id
     hardware_gpio
+    hardware_i2c
 )
 
 # UDB-CTL runs over USB CDC only; no UART stdio banner/noise on stdout.

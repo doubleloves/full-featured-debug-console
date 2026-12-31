@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — RP2040 I2C0 backend and MCP23017 J12 ctrl wiring (2026-12-31)
+
+- Implemented the RP2040 I2C0 bus backend in `firmware/src/hal_pico.c`: `hardware_i2c` at 100 kHz on GPIO4/5, `i2c_write_timeout_us`/`i2c_read_timeout_us` with 5 ms per-transaction timeout and NACK/TIMEOUT/BUS classification. The bus is retried lazily if U57 is unreachable because the target rail is off.
+- Wired MCP23017 U57 (0x20, port B) to the firmware: `gpio.config/write/read` on port `ctrl` now use GPB0–3 through `udb_mcp23017` instead of returning `E_HW`, preserving the other IODIR/OLAT bits. Boot setup enables key pull-ups on GPA0–4, configures GPA5 (IN_C1) and GPB4–6 (IN_C2–4) as inputs, and drives GPA6/GPA7/GPB7 (J12 BOOT0/BOOT1/PWR_EN) low. Keys/IN_C are configured but not yet exposed by UDB-CTL; measurement routing remains unwired.
+- `firmware/CMakeLists.txt` now links `hardware_i2c`; `hal_pico.c` includes/references `udb_mcp23017.c`, while `udb_ina226.c`/`udb_ina228.c`/`udb_board.c` remain unreferenced. `firmware/README.md` updated to distinguish the now-live MCP23017 ctrl path from the still-unwired INA226/INA228 measurement path and `udb_board`, including integration notes and binary sizes.
+- Verified offline: `make -C firmware test` → **148 tests OK**; Pico SDK build with Arm GNU Toolchain 15.3.Rel2 rebuilt `hal_pico.c` and linked `hardware_i2c` + `firmware.elf` with no warnings. New sizes: ELF 765 KB (text 59572, data 0, bss 11656), UF2 107 KB / 213 blocks. No hardware run; the MCP23017 ctrl path has not been validated on a board.
+- Hardware/schematic status unchanged this round: EasyEDA remained offline because the macOS session is locked and the connector has no registered window. The pending TARGET_CTRL/19-page validation, 7th DRC identification, and TARGET_POWER/EXT_POWER pages remain first items when the session is unlocked.
+
 ## Unreleased — TARGET_CTRL (J12/J14 partial) page (2026-12-31)
 
 - Added `TARGET_CTRL` (28 parts / 118 connections / 40 nets): J12 2×6 target-control header, J14 2×10 expansion header, U68 TXU0304PW + U69/U70 TXU0104PWR, Q53 BSS138 open-drain nRESET, U71–U73 TPD4E1U06 ESD, R248–R259 33Ω, R260 10kΩ, C315–C320 0.1µF. Page-level verification: pin-by-pin netlist 0 mismatch, `sch check` 0 electrical/geometric findings, non-strict `sch gate` PASS, zone `fits=true`, save `saved:true`, `doc reload` 28 parts/118 connections/0 mismatch; 15 unused pins marked NC.
