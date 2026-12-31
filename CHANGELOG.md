@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — design review and traceability snapshot (2026-12-31)
+
+- Added `docs/DESIGN_REVIEW.md` (linked from the root README release table and FILES): a single review package covering the 19-page schematic matrix (17 pages placed, `TARGET_CTRL` partial, `TARGET_POWER`/`EXT_POWER` not started), PCB/mechanical status, firmware and host-tool capabilities, the verification evidence snapshot, v0.9/v0.9.2 must-test traceability, v0.5→v0.9 firmware feature traceability, known deviations, a risk register, a first-board bring-up/acceptance plan, open review decisions and a reproduction checklist.
+- The document states the review conclusion explicitly: the current state is suitable for reviewing the completed schematic pages, host-tested firmware and `udbctl`, but not for freezing the whole-product BOM/PCB or claiming board validation. It records the 7 DRCs (6 expected + 1 unidentified), the pending 19-page sheet/project-netlist/`TARGET_CTRL` reload checks, the 30/30-GPIO subset deviations, provisional target/ext INA addresses and shunts, the placeholder `target_set()` HAL, missing PWR_EN/PWR_GOOD/VTREF_CTRL handling, absent target/ext physical eFuse/PTC, unimplemented local macros/TRIG/SPI/I²C/SWD/CMSIS-DAP/UART backends, and the lack of CI.
+- No code, test or build changes. Full repository `make test` re-run: 188 firmware tests, 235 `udbctl` tests, S0 spec validation 0 error / 0 warn / 2 info; existing Pico build result remains ELF 984,012 bytes / 961 KB and UF2 157,696 bytes / 154 KB / 308 blocks. EasyEDA remains offline (macOS session locked, `windows: []`, `NO_CONNECTOR`); no schematic changes this round.
+
 ## Unreleased — two-press confirmation and UI result notices (2026-12-31)
 
 - Local UI safety/feedback: PWR and RST now require a confirming second press. The first press arms a yellow `CONFIRM: PRESS PWR/RST AGAIN ... (Ns)` line for 3 s; a matching second press within that window executes, a different gated key replaces the prompt, and MENU cancels it. AUTO and BOOT stay immediate and cancel any pending prompt. Turning the target on or off uses distinct prompt text.
