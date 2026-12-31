@@ -1,0 +1,694 @@
+{
+  "connections": [
+    {
+      "pin": "U58:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U58:2",
+      "kind": "netport",
+      "net": "JTAG_TCK"
+    },
+    {
+      "pin": "U58:3",
+      "kind": "netport",
+      "net": "JTAG_TMS"
+    },
+    {
+      "pin": "U58:4",
+      "kind": "netport",
+      "net": "JTAG_TDI"
+    },
+    {
+      "pin": "U58:5",
+      "kind": "netport",
+      "net": "JTAG_TDO"
+    },
+    {
+      "pin": "U58:7",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U58:8",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U58:10",
+      "kind": "netport",
+      "net": "JTAG_TDO_TGT"
+    },
+    {
+      "pin": "U58:11",
+      "kind": "netport",
+      "net": "JTAG_TDI_TGT"
+    },
+    {
+      "pin": "U58:12",
+      "kind": "netport",
+      "net": "JTAG_TMS_TGT"
+    },
+    {
+      "pin": "U58:13",
+      "kind": "netport",
+      "net": "JTAG_TCK_TGT"
+    },
+    {
+      "pin": "U58:14",
+      "kind": "netport",
+      "net": "VTREF_J"
+    },
+    {
+      "pin": "U59:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U59:2",
+      "kind": "netport",
+      "net": "RP_SWCLK"
+    },
+    {
+      "pin": "U59:3",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U59:4",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U59:5",
+      "kind": "netport",
+      "net": "CHB_RXD"
+    },
+    {
+      "pin": "U59:7",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U59:8",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U59:10",
+      "kind": "netport",
+      "net": "SWO_TGT"
+    },
+    {
+      "pin": "U59:13",
+      "kind": "netport",
+      "net": "SWCLK_TGT"
+    },
+    {
+      "pin": "U59:14",
+      "kind": "netport",
+      "net": "VTREF_S"
+    },
+    {
+      "pin": "U60:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U60:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U60:3",
+      "kind": "netport",
+      "net": "RP_SWDIO"
+    },
+    {
+      "pin": "U60:4",
+      "kind": "netport",
+      "net": "SWDIO_TGT"
+    },
+    {
+      "pin": "U60:5",
+      "kind": "netport",
+      "net": "SWDIO_OE_FWD"
+    },
+    {
+      "pin": "U60:6",
+      "kind": "netport",
+      "net": "VTREF_S"
+    },
+    {
+      "pin": "U61:1",
+      "kind": "netport",
+      "net": "VTREF_S"
+    },
+    {
+      "pin": "U61:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U61:3",
+      "kind": "netport",
+      "net": "SWDIO_TGT"
+    },
+    {
+      "pin": "U61:4",
+      "kind": "netport",
+      "net": "RP_SWDIO"
+    },
+    {
+      "pin": "U61:5",
+      "kind": "netport",
+      "net": "SWDIO_OE_REV"
+    },
+    {
+      "pin": "U61:6",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "Q50:1",
+      "kind": "netport",
+      "net": "JTAG_nTRST"
+    },
+    {
+      "pin": "Q50:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "Q50:3",
+      "kind": "netport",
+      "net": "JTAG_nTRST_DRV"
+    },
+    {
+      "pin": "Q51:1",
+      "kind": "netport",
+      "net": "JTAG_nSRST"
+    },
+    {
+      "pin": "Q51:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "Q51:3",
+      "kind": "netport",
+      "net": "JTAG_nSRST_DRV"
+    },
+    {
+      "pin": "Q52:1",
+      "kind": "netport",
+      "net": "RP_nRESET"
+    },
+    {
+      "pin": "Q52:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "Q52:3",
+      "kind": "netport",
+      "net": "SWD_nRESET_DRV"
+    },
+    {
+      "pin": "U62:1",
+      "kind": "netport",
+      "net": "J5_TCK"
+    },
+    {
+      "pin": "U62:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U62:3",
+      "kind": "netport",
+      "net": "J5_TDI"
+    },
+    {
+      "pin": "U62:4",
+      "kind": "netport",
+      "net": "J5_TDO"
+    },
+    {
+      "pin": "U62:5",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U62:6",
+      "kind": "netport",
+      "net": "J5_TMS"
+    },
+    {
+      "pin": "U63:1",
+      "kind": "netport",
+      "net": "J6_SWDIO"
+    },
+    {
+      "pin": "U63:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U63:3",
+      "kind": "netport",
+      "net": "J6_SWO"
+    },
+    {
+      "pin": "U63:4",
+      "kind": "netport",
+      "net": "J6_nRESET"
+    },
+    {
+      "pin": "U63:5",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U63:6",
+      "kind": "netport",
+      "net": "J6_SWCLK"
+    },
+    {
+      "pin": "J5:1",
+      "kind": "netport",
+      "net": "VTREF_J"
+    },
+    {
+      "pin": "J5:3",
+      "kind": "netport",
+      "net": "J5_nTRST"
+    },
+    {
+      "pin": "J5:4",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J5:5",
+      "kind": "netport",
+      "net": "J5_TDI"
+    },
+    {
+      "pin": "J5:6",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J5:7",
+      "kind": "netport",
+      "net": "J5_TMS"
+    },
+    {
+      "pin": "J5:8",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J5:9",
+      "kind": "netport",
+      "net": "J5_TCK"
+    },
+    {
+      "pin": "J5:10",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J5:12",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J5:13",
+      "kind": "netport",
+      "net": "J5_TDO"
+    },
+    {
+      "pin": "J5:14",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J5:15",
+      "kind": "netport",
+      "net": "J5_nSRST"
+    },
+    {
+      "pin": "J5:16",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J5:18",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J5:20",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J6:1",
+      "kind": "netport",
+      "net": "VTREF_S"
+    },
+    {
+      "pin": "J6:2",
+      "kind": "netport",
+      "net": "J6_SWDIO"
+    },
+    {
+      "pin": "J6:3",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J6:4",
+      "kind": "netport",
+      "net": "J6_SWCLK"
+    },
+    {
+      "pin": "J6:5",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J6:6",
+      "kind": "netport",
+      "net": "J6_SWO"
+    },
+    {
+      "pin": "J6:9",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J6:10",
+      "kind": "netport",
+      "net": "J6_nRESET"
+    },
+    {
+      "pin": "J7:1",
+      "kind": "netport",
+      "net": "VTREF_S"
+    },
+    {
+      "pin": "J7:2",
+      "kind": "netport",
+      "net": "J6_SWDIO"
+    },
+    {
+      "pin": "J7:3",
+      "kind": "netport",
+      "net": "J6_SWCLK"
+    },
+    {
+      "pin": "J7:4",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J18:1",
+      "kind": "netport",
+      "net": "CHB_TXD"
+    },
+    {
+      "pin": "J18:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J18:3",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R224:1",
+      "kind": "netport",
+      "net": "JTAG_TCK_TGT"
+    },
+    {
+      "pin": "R224:2",
+      "kind": "netport",
+      "net": "J5_TCK"
+    },
+    {
+      "pin": "R225:1",
+      "kind": "netport",
+      "net": "JTAG_TMS_TGT"
+    },
+    {
+      "pin": "R225:2",
+      "kind": "netport",
+      "net": "J5_TMS"
+    },
+    {
+      "pin": "R226:1",
+      "kind": "netport",
+      "net": "JTAG_TDI_TGT"
+    },
+    {
+      "pin": "R226:2",
+      "kind": "netport",
+      "net": "J5_TDI"
+    },
+    {
+      "pin": "R227:1",
+      "kind": "netport",
+      "net": "J5_TDO"
+    },
+    {
+      "pin": "R227:2",
+      "kind": "netport",
+      "net": "JTAG_TDO_TGT"
+    },
+    {
+      "pin": "R228:1",
+      "kind": "netport",
+      "net": "JTAG_nTRST_DRV"
+    },
+    {
+      "pin": "R228:2",
+      "kind": "netport",
+      "net": "J5_nTRST"
+    },
+    {
+      "pin": "R229:1",
+      "kind": "netport",
+      "net": "JTAG_nSRST_DRV"
+    },
+    {
+      "pin": "R229:2",
+      "kind": "netport",
+      "net": "J5_nSRST"
+    },
+    {
+      "pin": "R230:1",
+      "kind": "netport",
+      "net": "SWCLK_TGT"
+    },
+    {
+      "pin": "R230:2",
+      "kind": "netport",
+      "net": "J6_SWCLK"
+    },
+    {
+      "pin": "R231:1",
+      "kind": "netport",
+      "net": "SWDIO_TGT"
+    },
+    {
+      "pin": "R231:2",
+      "kind": "netport",
+      "net": "J6_SWDIO"
+    },
+    {
+      "pin": "R232:1",
+      "kind": "netport",
+      "net": "J6_SWO"
+    },
+    {
+      "pin": "R232:2",
+      "kind": "netport",
+      "net": "SWO_TGT"
+    },
+    {
+      "pin": "R233:1",
+      "kind": "netport",
+      "net": "SWD_nRESET_DRV"
+    },
+    {
+      "pin": "R233:2",
+      "kind": "netport",
+      "net": "J6_nRESET"
+    },
+    {
+      "pin": "R234:1",
+      "kind": "netport",
+      "net": "J5_nTRST"
+    },
+    {
+      "pin": "R234:2",
+      "kind": "netport",
+      "net": "VTREF_J"
+    },
+    {
+      "pin": "R235:1",
+      "kind": "netport",
+      "net": "J5_nSRST"
+    },
+    {
+      "pin": "R235:2",
+      "kind": "netport",
+      "net": "VTREF_J"
+    },
+    {
+      "pin": "R236:1",
+      "kind": "netport",
+      "net": "J6_nRESET"
+    },
+    {
+      "pin": "R236:2",
+      "kind": "netport",
+      "net": "VTREF_S"
+    },
+    {
+      "pin": "R239:1",
+      "kind": "netport",
+      "net": "SWDIO_OE_FWD"
+    },
+    {
+      "pin": "R239:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R240:1",
+      "kind": "netport",
+      "net": "SWDIO_OE_REV"
+    },
+    {
+      "pin": "R240:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R241:1",
+      "kind": "netport",
+      "net": "JTAG_nTRST"
+    },
+    {
+      "pin": "R241:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R242:1",
+      "kind": "netport",
+      "net": "JTAG_nSRST"
+    },
+    {
+      "pin": "R242:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R243:1",
+      "kind": "netport",
+      "net": "RP_nRESET"
+    },
+    {
+      "pin": "R243:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C303:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C303:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C304:1",
+      "kind": "netport",
+      "net": "VTREF_J"
+    },
+    {
+      "pin": "C304:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C305:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C305:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C306:1",
+      "kind": "netport",
+      "net": "VTREF_S"
+    },
+    {
+      "pin": "C306:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C307:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C307:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C308:1",
+      "kind": "netport",
+      "net": "VTREF_S"
+    },
+    {
+      "pin": "C308:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C309:1",
+      "kind": "netport",
+      "net": "VTREF_S"
+    },
+    {
+      "pin": "C309:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C310:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C310:2",
+      "kind": "netport",
+      "net": "GND"
+    }
+  ]
+}

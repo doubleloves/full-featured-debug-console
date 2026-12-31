@@ -101,6 +101,10 @@ and builds it inside `firmware/build/_deps/picotool` (needs network access once)
   `make -C firmware test` still passes 148 tests; the Pico SDK build rebuilt
   `hal_pico.c` and linked `firmware.elf` with no compiler warnings. This
   validates the macros/build only — there is still no hardware run.
+- After the `TARGET_IO` (JTAG/SWD) page forced `GPIO6/GPIO29` to
+  `SWDIO_OE_FWD/REV` (2026-12-31), the same checks were re-run:
+  **148 tests OK**, Pico SDK build rebuilt `hal_pico.c` and linked
+  `firmware.elf` without warnings. No hardware run.
 - `firmware.elf`: 713 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
   linked with debug info; `firmware.uf2`: 102 KB, 204 blocks, RP2040 family,
   flash address `0x10000000`. `arm-none-eabi-size`: text 57108, data 0,
@@ -209,7 +213,7 @@ firmware has not been run on hardware.**
 | 0/1 | RP_UART0_TX/RX | target UART0 via TARGET_IO |
 | 2/3 | RP_SWCLK/RP_SWDIO | CMSIS-DAP target SWD |
 | 4/5 | ISO_I2C_SDA/SCL | I2C0: U57 MCP23017 + isolated INA226 |
-| 6 | RP_SWO | target SWO input |
+| 6 | SWDIO_OE_FWD | SWDIO forward output-enable (TXU0101 U60; active high, 10k pulldown) |
 | 7 | RP_nRESET | target reset |
 | 8/9 | RP_UART1_TX/RX | second TTL UART |
 | 10–15 | LCD_SCK/MOSI/BL/CS/DC/RST | SPI1 + backlight PWM |
@@ -218,17 +222,20 @@ firmware has not been run on hardware.**
 | 20/21/22 | VTREF_SENSE/SOURCE_INT/SOURCE_EXT | sense inputs |
 | 23–26 | EXP_GPIO0–3 | J14 expansion |
 | 27/28 | MCP_INT_A/MCP_INT_B | U57 INTA/INTB, 10k pull-ups |
-| 29 | spare | reserved (ADC3) |
+| 29 | SWDIO_OE_REV | SWDIO reverse output-enable (TXU0101 U61; active high, 10k pulldown) |
 
 MCP23017 mapping: GPA0–4 = `KEY_PWR/RST/MENU/BOOT/AUTO`, GPA5 = `IN_C1`,
 GPB0–3 = `CTRL_GPIO0–3` (J12), GPB4–6 = `IN_C2–4`. Own SWD uses U55 pins
 25/24 → J17; U55 USB pins 47/46 → 27 Ω → `RP_USB_DP/DM` → GL852G P2. U55
-GPIO29, U57 GPB7/GPA6/GPA7 and U57 NC pins are marked NC on the schematic.
+GPIO6/GPIO29 are `SWDIO_OE_FWD/REV`; all 30 GPIOs are allocated. Target SWO
+goes to FT4232H CH B RXD through the TARGET_IO SWD level translator and is not
+an RP2040 input. U57 GPB7/GPA6/GPA7 and U57 NC pins are marked NC.
 
 Still **not wired** in firmware: RP2040 I2C backend, target SWD/UART/control
-interfaces (TARGET_IO not placed yet), UI SPI, keys/IN_C handlers, MCP23017
-interrupts, CMSIS-DAP and the power stage. The pin map is recorded so those
-backends can use the same macros.
+interfaces (the TARGET_IO JTAG/SWD level shifters are placed, but no target
+SWD backend is implemented; TTL UART and target-control pages are not placed
+yet), UI SPI, keys/IN_C handlers, MCP23017 interrupts, CMSIS-DAP and the power
+stage. The pin map is recorded so those backends can use the same macros.
 
 ---
 

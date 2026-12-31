@@ -38,7 +38,7 @@
     {
       "pin": "U55:8",
       "kind": "netport",
-      "net": "RP_SWO"
+      "net": "SWDIO_OE_FWD"
     },
     {
       "pin": "U55:9",
@@ -759,6 +759,11 @@
       "pin": "C302:2",
       "kind": "netport",
       "net": "GND"
+    },
+    {
+      "pin": "U55:41",
+      "kind": "netport",
+      "net": "SWDIO_OE_REV"
     }
   ]
 }

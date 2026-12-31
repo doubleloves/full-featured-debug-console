@@ -27,14 +27,14 @@
  *
  * MCU page allocation (RP2040 side):
  *   GPIO0/1  RP_UART0_TX/RX        GPIO2/3  target SWCLK/SWDIO
- *   GPIO4/5  ISO_I2C_SDA/SCL       GPIO6    RP_SWO
+ *   GPIO4/5  ISO_I2C_SDA/SCL       GPIO6    SWDIO_OE_FWD
  *   GPIO7    RP_nRESET             GPIO8/9  RP_UART1_TX/RX
  *   GPIO10-15 LCD_SCK/MOSI/BL/CS/DC/RST    GPIO16 BUZZER_CTRL
  *   GPIO17   TARGET_EN             GPIO18   EXT_EN
  *   GPIO19   EXT_RANGE_LOW         GPIO20   VTREF_SENSE
  *   GPIO21   SOURCE_INT            GPIO22   SOURCE_EXT
  *   GPIO23-26 EXP_GPIO0-3          GPIO27/28 MCP_INT_A/B
- *   GPIO29   spare
+ *   GPIO29   SWDIO_OE_REV
  *
  * MCP23017 U57 (0x20): keys GPA0-4, IN_C1 GPA5, IN_C2-4 GPB4-6, J12 ctrl
  * GPIO0-3 GPB0-3. The firmware board config must use ctrl_port = PORT_B.
@@ -61,7 +61,7 @@
 #define UDB_PIN_UART0_RX 1
 #define UDB_PIN_TGT_SWCLK 2
 #define UDB_PIN_TGT_SWDIO 3
-#define UDB_PIN_TGT_SWO 6
+#define UDB_PIN_SWDIO_OE_FWD 6
 #define UDB_PIN_TGT_NRESET 7
 #define UDB_PIN_UART1_TX 8
 #define UDB_PIN_UART1_RX 9
@@ -82,5 +82,6 @@
 /* MCP23017 interrupt inputs (INTA/INTB, 10k pull-ups on the MCU page) */
 #define UDB_PIN_MCP_INT_A 27
 #define UDB_PIN_MCP_INT_B 28
+#define UDB_PIN_SWDIO_OE_REV 29
 
 #endif /* UDB_PINS_H */

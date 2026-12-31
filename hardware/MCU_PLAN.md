@@ -1,6 +1,6 @@
 # UDB-1 MCU 页规划（RP2040 + W25Q16JV + MCP23017）
 
-状态：**已落图（2026-12-31，第 17 页 `MCU`）**。本文记录选型、引脚和固件改动；实现核对见文末“落图记录”。`TARGET_IO` 仍需落图以闭合 `MCU` 预留的跨页单端网。
+状态：**已落图（2026-12-31，第 17 页 `MCU`）**。本文记录选型、引脚和固件改动；实现核对见文末“落图记录”。`TARGET_IO` 的 JTAG/SWD/AUX 子集已落图；TTL UART 与目标控制/扩展仍需后续页闭合 `MCU` 预留网。
 
 ## 1. 选型与偏离说明
 
@@ -29,14 +29,14 @@
 - GPA0–4 = `KEY_PWR/KEY_RST/KEY_MENU/KEY_BOOT/KEY_AUTO`（按键到 GND，固件开内部上拉，UI 页无外部上拉）；GPA5 = `IN_C1`；GPB0–3 = J12 ctrl GPIO0–3；GPB4–6 = `IN_C2–4`；GPA7/GPB7 仅输出，NC。
 - INTA(20)→GPIO27、INTB(19)→GPIO28，各 10kΩ 上拉到 +3V3；固件初期可轮询，中断能力留待后续。
 
-## 3. 计划 GPIO 映射（29/30 已用）
+## 3. GPIO 映射（30/30 已用）
 
 | GPIO | 引脚 | 信号/网络 | 说明 |
 |---|---|---|---|
 | 0/1 | 2/3 | RP_UART0_TX/RX | 经 TARGET_IO TXU 到目标 UART0 |
 | 2/3 | 4/5 | RP_SWCLK/RP_SWDIO | CMSIS-DAP 目标 SWD（Pico debugprobe 约定） |
 | 4/5 | 6/7 | ISO_I2C_SDA/SCL | I2C0，MCP23017 + 隔离遥测总线 |
-| 6 | 8 | RP_SWO | 目标 SWO 输入 |
+| 6 | 8 | SWDIO_OE_FWD | TXU0101 前向 OE（高有效，10kΩ 下拉） |
 | 7 | 9 | RP_nRESET | 目标复位，开漏驱动 |
 | 8/9 | 11/12 | RP_UART1_TX/RX | 第二条 TTL UART |
 | 10–15 | 13–18 | LCD_SCK/MOSI/BL/CS/DC/RST | SPI1 + 背光 PWM；若 RP2040 为 B0/B1 需按 E5 把 RST 改到 GPIO29 |
@@ -45,22 +45,22 @@
 | 20/21/22 | 31/32/34 | VTREF_SENSE/SOURCE_INT/SOURCE_EXT | 输入/检测，外部 10kΩ 下拉 |
 | 23–26 | 35–38 | EXP_GPIO0–3 | J14 扩展，上电高阻 |
 | 27/28 | 39/40 | MCP_INT_A/MCP_INT_B | MCP23017 中断，10kΩ 上拉 |
-| 29 | 41 | SPARE | ADC3/PWM6B，保留给 TRIG/TGT_PWR_CTL/VBUS_DET 之一 |
+| 29 | 41 | SWDIO_OE_REV | TXU0101 反向 OE（高有效，10kΩ 下拉）；释放了原 SWO 占用的 GPIO6 |
 
-目标侧网络（`SWDIO/SWCLK/SWO/nRESET/UART0_TX/RX/UART1_TX/RX`）与 RP2040 侧 `RP_*` 网络在 TARGET_IO 页经电平转换后分开，不能直接用同一网络名。
+目标侧网络（`SWDIO/SWCLK/SWO/nRESET/UART0_TX/RX/UART1_TX/RX`）与 RP2040 侧 `RP_*` 网络在 TARGET_IO 页经电平转换后分开，不能直接用同一网络名。SWO 按 v0.8 基线只进 FT4232H CH B RXD；RP2040 不再接 SWO，GPIO6 改作 SWDIO 前向 OE。
 
 ## 4. 固件/文档改动清单（已按本表完成）
 
 `firmware/src/udb_pins.h` 现有占位值全部冲突，需改为：
 
 - `SOURCE_INT 2→21`、`SOURCE_EXT 3→22`、`VTREF_SENSE 4→20`、`TARGET_EN 5→17`、`EXT_EN 6→18`、`EXT_RANGE_LOW 7→19`、`GPIO_EXP_BASE 8→23`。
-- 新增 UART0(0/1)、TGT_SWCLK(2)/TGT_SWDIO(3)、I2C0(4/5)、TGT_SWO(6)、TGT_nRESET(7)、UART1(8/9)、LCD(10–15)、BUZZER(16)、MCP_INT_A/B(27/28) 宏。
+- 新增 UART0(0/1)、TGT_SWCLK(2)/TGT_SWDIO(3)、I2C0(4/5)、SWDIO_OE_FWD(6)、TGT_nRESET(7)、UART1(8/9)、LCD(10–15)、BUZZER(16)、MCP_INT_A/B(27/28)、SWDIO_OE_REV(29) 宏。
 - 板级配置：`ctrl_addr7=0x20`、`ctrl_port=UDB_MCP23017_PORT_B`；按键上拉/中断和 IN_C1–4 映射写进后续 I²C 后端；`hal_pico.c` 的使能/安全逻辑不变。
 - 更新 `firmware/README.md` 中 MCP 地址/端口、IN_C 去向与 RP2040 引脚表；当前 firmware 的 CMSIS-DAP、UART、SPI/I²C 后端仍未上板实现，本页不改变这一事实。
 
 ## 5. 范围冻结与风险
 
-- 本映射用满 29/30 GPIO。v0.8 的完整 UART 握手（RTS/CTS/DTR/DSR）、6 路 TXU 方向/OE、J14 SPI、J12 BOOT0/1/GOOD、TRIG 等约需再增加 25 个 GPIO，**一颗 MCP23017 不足以补齐**；首板建议冻结为“SWD + SWO + 2×TX/RX + UI + I²C + ctrl GPIO + IN_C1–4 + EXP GPIO”，其余功能在后续版本或改前端方案。
+- 本映射用满 30/30 GPIO。v0.8 的完整 UART 握手（RTS/CTS/DTR/DSR）、扩展口 SPI、J12 BOOT0/1/GOOD、TRIG 等约需再增加 25 个 GPIO，**一颗 MCP23017 不足以补齐**；首板建议冻结为“SWD（含 SWO→CHB RXD）+ 2×TX/RX + UI + I²C + ctrl GPIO + IN_C1–4 + EXP GPIO”，其余功能在后续版本或改前端方案。
 - **RP2040-E5**：B0/B1 在繁忙 Hub 下 USB 设备枚举可能失败；必须确认 C2961140 到货是 B2（或按 Pico SDK workaround 并把 LCD_RST 移到 GPIO29）。本板 RP2040 正接在 GL852G P2，属 E5 触发拓扑，首板前必须核对批次。
 - W25Q16JV 只有 2MB；若后续 UI 资源需要 8MB，可换同封装 W25Q64JVSSIQ（C179171，仍需确认 EasyEDA 库）。
 - 裸 RP2040 为 QFN-56，需回流/热风与底部散热焊盘；装配难度高于 Stamp，应在 EVT 说明中标注。
@@ -72,9 +72,9 @@
 
 ## 7. 落图记录（2026-12-31）
 
-- `MCU` 页已建立：**34 器件 / 152 连接 / 63 网络**，逐引脚网表 **0 mismatch**，`sch check` 0 电气/几何 finding（仅 `missing-titleblock`），非严格 `sch gate` PASS，分区规划 `fits=true`，保存 `saved:true`，`doc reload` 后仍为 34 器件 / 152 连线 / 0 mismatch。
+- `MCU` 页已建立并随后按 TARGET_IO 需求调整：现为 **34 器件 / 153 连接 / 64 网络**，逐引脚网表 **0 mismatch**，`sch check` 0 电气/几何 finding（仅 `missing-titleblock`），非严格 `sch gate` PASS，分区规划 `fits=true`，保存 `saved:true`，`doc reload` 后仍为 34 器件 / 153 连接 / 0 mismatch。
 - 器件：U55 RP2040 QFN-56、U56 W25Q16JVSSIQ、U57 MCP23017-E/SO、Y3 ABM8-272-T3、SW6（BOOTSEL）、SW7（RUN）、J17（自用 SWD 3-pin）、R215/R216 27Ω USB、R217/R219/R221/R222/R223 10k、R218/R220 1k、C285/C286 15pF、C287–C302 去耦/1µF/10µF。U55 底部 GND 采用 10 单位短桩；顶部电源脚按网络用两条水平母线归并（+3V3 组 1/10/22/33/42/43/44/48/49，RP_1V1 组 23/45/50），各一个标签，避免 10 单位间距标签重叠。
-- 未用引脚已标 NC：U55 GPIO29（pin41）；U57 GPB7（pin8）、NC11、NC14、GPA6（pin27）、GPA7（pin28）。J17.1=`RP_DBG_SWDIO`、J17.2=`RP_DBG_SWCLK`、J17.3=GND。
-- 跨页闭合：UI 6×LCD + BUZZER_CTRL（共 7）、5×KEY、4×IN_C，共 16 条旧单端网已消除；`RP_USB_DP/DM` 经 R215/R216 与 GL852G 闭合。工程 DRC 由 26 变为 **30 条**：新预留 22 条单端网（RP_UART0/1 TX/RX 4、RP_SWCLK/SWDIO/SWO/nRESET 4、TARGET_EN/EXT_EN/EXT_RANGE_LOW 3、VTREF_SENSE/SOURCE_INT/SOURCE_EXT 3、EXP_GPIO0–3 4、CTRL_GPIO0–3 4）等待 `TARGET_IO`/电源页；另有 USB_BRIDGE 的 JTAG/CHB 8 条仍待 `TARGET_IO`。
-- 固件已同步：`firmware/src/udb_pins.h` 改为本表 GPIO 映射（`TARGET_EN` 17、`EXT_EN` 18、`EXT_RANGE_LOW` 19、`VTREF_SENSE` 20、`SOURCE_INT` 21、`SOURCE_EXT` 22、`GPIO_EXP_BASE` 23，并补充 UART/SWD/SWO/I2C/UI/MCP_INT 宏）；`hal_pico.c` 注释更新；`firmware/README.md` 增加 MCU 引脚表、MCP23017 U57 0x20 / ctrl port B 说明。`make -C firmware test`（148 tests OK）与 Pico SDK 固件构建均通过；仍无上板验证。
-- 风险不变：需确认 U55 到货为 B2 步进（RP2040-E5）；27Ω/15pF 与实际晶体/布局需首板复核；`TARGET_IO` 未落图前 RP_UART/SWD/控制信号均为单端预留网。
+- 未用引脚已标 NC（后续调整 GPIO6/29 后共 5 个）：U57 GPB7（pin8）、NC11、NC14、GPA6（pin27）、GPA7（pin28）。U55 GPIO29 已改作 `SWDIO_OE_REV`；J17.1=`RP_DBG_SWDIO`、J17.2=`RP_DBG_SWCLK`、J17.3=GND。网络数由 63 变为 64，floating 由 6 变为 5。
+- 跨页闭合：UI 6×LCD + BUZZER_CTRL（共 7）、5×KEY、4×IN_C、`RP_USB_DP/DM` 已闭合；`TARGET_IO`（JTAG/SWD/AUX）页又闭合 `JTAG_*` 6 条、`CHB_TXD/RXD` 2 条、`RP_SWCLK/RP_SWDIO/RP_nRESET` 3 条及 `SWDIO_OE_FWD/REV` 2 条。工程 DRC：MCU 落图时 30 → GPIO6/29 改作两个 SWDIO OE 后 31 → `TARGET_IO` 落图后 **18 条**；剩余 18 条均等待未完成的 `TARGET_UART`/`TARGET_CTRL`/`TARGET_POWER`（RP_UART0/1 ×4、TARGET_EN/EXT_EN/EXT_RANGE_LOW ×3、VTREF/SOURCE ×3、EXP_GPIO0–3 ×4、CTRL_GPIO0–3 ×4）。
+- 固件已同步：`firmware/src/udb_pins.h` 改为本表 GPIO 映射（`TARGET_EN` 17、`EXT_EN` 18、`EXT_RANGE_LOW` 19、`VTREF_SENSE` 20、`SOURCE_INT` 21、`SOURCE_EXT` 22、`GPIO_EXP_BASE` 23、`SWDIO_OE_FWD` 6、`SWDIO_OE_REV` 29，并补充 UART/SWD/I2C/UI/MCP_INT 宏）；`hal_pico.c` 注释更新；`firmware/README.md` 更新 MCU 引脚表、MCP23017 U57 0x20 / ctrl port B 说明。`make -C firmware test`（148 tests OK）与 Pico SDK 固件构建均通过；仍无上板验证。
+- 风险不变：需确认 U55 到货为 B2 步进（RP2040-E5）；27Ω/15pF 与实际晶体/布局需首板复核；`TARGET_IO` 已闭合 JTAG/SWD 与两组 SWDIO OE，但 RP_UART/TARGET_EN/EXT_SOURCE/EXP/CTRL 等 18 条仍为单端预留网，等待 `TARGET_UART`/`TARGET_CTRL`/`TARGET_POWER` 页。

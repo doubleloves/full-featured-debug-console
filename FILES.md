@@ -27,6 +27,7 @@
 | 输入受电/ORing/优先级/5V 电源连接清单 | [power-input-connect.json](.easyeda/power-input-connect.json) · [power-oring-connect.json](.easyeda/power-oring-connect.json) · [input-priority-connect.json](.easyeda/input-priority-connect.json) · [power-5v-connect.json](.easyeda/power-5v-connect.json) |
 | USB Hub/DFP 与 FT4232H 桥连接清单 | [usb-hub-bridge-connect.json](.easyeda/usb-hub-bridge-connect.json) · [usb-bridge-connect.json](.easyeda/usb-bridge-connect.json) |
 | MCU 连接清单（RP2040/QSPI/MCP23017） | [mcu-connect.json](.easyeda/mcu-connect.json) |
+| TARGET_IO 连接清单（JTAG/SWD/AUX） | [target-io-connect.json](.easyeda/target-io-connect.json) |
 | MCU 选型、引脚与固件对齐说明 | [hardware/MCU_PLAN.md](hardware/MCU_PLAN.md) |
 | RP2040 固件与宿主测试 | [firmware/](firmware/) · [README](firmware/README.md) |
 | 主机 CLI / 模拟器 | [software/udbctl/](software/udbctl/) · [README](software/udbctl/README.md) |
