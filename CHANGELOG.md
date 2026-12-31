@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Power and Measure UI pages (2026-12-31)
+
+- Added `UI_PAGE_POWER` and `UI_PAGE_MEASURE` to the local UI. `MENU` now cycles five pages: Dashboard -> Power -> Measure -> Keys -> About. Power shows source/VTREF, target/ext status/config, per-output latched faults, target/ext/PD latest measurements, sample-validity flags, telemetry, buzzer and BOOT straps; Measure shows the latest PD/target/ext V/A/W snapshots, ext range mode, sample validity, telemetry, buzzer, fault summary, note and serial. Each page keeps the shared `FW/T+HH:MM:SS` header and `PAGE ... (MENU=NEXT)` footer.
+- Tests: added `power_page` and `measure_page` C cases and extended the page-cycle test for the five-page order → **11 UI C cases + 2 sanity checks**. Firmware suite is now **183 tests OK** (85 protocol/command + 83 driver/board + 2 driver sanity + 11 UI + 2 UI sanity); `udbctl` remains **235 tests OK** (218 host-only + 17 interop).
+- Pico SDK 2.3.1 + Arm GNU Toolchain 15.3.Rel2 rebuilt `ui.c` and linked `firmware.elf` without warnings. New sizes: ELF 963,936 bytes / 941 KB (text 81252, data 0, bss 24180), UF2 152,576 bytes / 149 KB / 298 blocks.
+- Full repository `make test` passed: 183 firmware tests, 235 `udbctl` tests, S0 spec validation 0 error / 0 warn / 2 info. Docs updated: root README, firmware README, hardware UI page, MCU_PLAN and FILES. No hardware run; the new pages and five-page MENU cycle remain unvalidated on a panel.
+- EasyEDA remains offline because the macOS session is still locked and the connector has no registered window. No schematic changes this round; the TARGET_CTRL/19-page final verification, 7th-DRC identification, and TARGET_POWER/EXT_POWER pages remain first items once the session is unlocked.
+
 ## Unreleased — local UI key actions (2026-12-31)
 
 - Added `udb_core_ui_action()` and `udb_ui_action_t` to the shared core: `PWR_TOGGLE` reuses the `power.target.on/off` handlers (SOURCE, VTREF, fault and event behavior unchanged), `RESET_PULSE` asserts the shared nRESET gate for 20 ms while pumping tick, `AUTO_TOGGLE` flips external range mode between auto and high, and `BOOT_TOGGLE` flips BOOT0 through the HAL (state commits only on HAL success). Resulting events are flushed through the supplied emit callback; no JSONL command names or responses were added.

@@ -35,6 +35,8 @@
 
 typedef enum {
     UI_PAGE_DASHBOARD = 0,
+    UI_PAGE_POWER,
+    UI_PAGE_MEASURE,
     UI_PAGE_KEYS,
     UI_PAGE_ABOUT,
     UI_PAGE_COUNT

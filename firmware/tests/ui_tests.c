@@ -59,35 +59,38 @@ static void defaults_screen(void) {
     }
 }
 
+static void fill_active_state(ui_state_t *state) {
+    memset(state, 0, sizeof(*state));
+    state->clock_ms = 3661000u; /* 01:01:01 */
+    state->source = UDB_SOURCE_INT;
+    state->vtref = true;
+    state->target_on = true;
+    state->target_mv = 3300;
+    state->target_ilim_ma = 2000;
+    state->ext_on = true;
+    state->ext_auto = false;
+    state->ext_range_low = true;
+    state->telemetry_active = true;
+    state->telemetry_interval_ms = 100;
+    state->boot0 = true;
+    state->buzzer_active = true;
+    state->buzzer_hz = 2700;
+    state->inputs_ok = true;
+    state->keys_pressed = 0x15;
+    state->in_c = 0x0A;
+    state->have_pd = true;
+    state->pd = (udb_sample_t){15000, 500, 7500, UDB_RANGE_HIGH};
+    state->have_target = true;
+    state->target = (udb_sample_t){3300, 1200, 3960, UDB_RANGE_HIGH};
+    state->have_ext = true;
+    state->ext = (udb_sample_t){5000, 100, 500, UDB_RANGE_LOW};
+    (void)snprintf(state->fw, sizeof(state->fw), "0.1.0");
+    (void)snprintf(state->serial, sizeof(state->serial), "UDB1-0123456789ABCD");
+}
+
 static void active_screen(void) {
     ui_state_t state;
-    memset(&state, 0, sizeof(state));
-    state.clock_ms = 3661000u; /* 01:01:01 */
-    state.source = UDB_SOURCE_INT;
-    state.vtref = true;
-    state.target_on = true;
-    state.target_mv = 3300;
-    state.target_ilim_ma = 2000;
-    state.ext_on = true;
-    state.ext_auto = false;
-    state.ext_range_low = true;
-    state.telemetry_active = true;
-    state.telemetry_interval_ms = 100;
-    state.boot0 = true;
-    state.buzzer_active = true;
-    state.buzzer_hz = 2700;
-    state.inputs_ok = true;
-    state.keys_pressed = 0x15;
-    state.in_c = 0x0A;
-    state.have_pd = true;
-    state.pd = (udb_sample_t){15000, 500, 7500, UDB_RANGE_HIGH};
-    state.have_target = true;
-    state.target = (udb_sample_t){3300, 1200, 3960, UDB_RANGE_HIGH};
-    state.have_ext = true;
-    state.ext = (udb_sample_t){5000, 100, 500, UDB_RANGE_LOW};
-    (void)snprintf(state.fw, sizeof(state.fw), "0.1.0");
-    (void)snprintf(state.serial, sizeof(state.serial), "UDB1-0123456789ABCD");
-
+    fill_active_state(&state);
     ui_screen_t screen;
     ui_format_screen(&state, &screen);
     check_str("header1", screen.header[1], "FW 0.1.0  T+01:01:01");
@@ -130,6 +133,49 @@ static void faults_and_inactive_inputs(void) {
     check_str("body11", screen.body[11],
               "FAULTS  : TARGET E_OVERCURRENT, EXT E_OVERCURRENT");
     check_str("body12", screen.body[12], "SERIAL  : UDB1-TEST");
+}
+
+static void power_page(void) {
+    ui_state_t state;
+    fill_active_state(&state);
+    state.page = UI_PAGE_POWER;
+    ui_screen_t screen;
+    ui_format_screen(&state, &screen);
+    check_str("header0", screen.header[0], "UDB-1 POWER STATUS");
+    check_str("body0", screen.body[0], "SOURCE  : INT   VTREF: YES");
+    check_str("body1", screen.body[1], "TARGET  : ON  3.300 V  ILIM 2.000 A");
+    check_str("body2", screen.body[2], "TARGET F: NONE");
+    check_str("body3", screen.body[3], "TARGET M: 3.300 V  1.200 A  3.960 W");
+    check_str("body4", screen.body[4], "EXT     : ON  HIGH   RANGE LOW");
+    check_str("body5", screen.body[5], "EXT F   : NONE");
+    check_str("body6", screen.body[6], "EXT M   : 5.000 V  0.100 A  0.500 W");
+    check_str("body7", screen.body[7], "INPUT   : 15.000 V  0.500 A  7.500 W");
+    check_str("body8", screen.body[8], "TELEMETRY: ON 100 ms");
+    check_str("body9", screen.body[9], "BUZZER  : ON 2700 Hz");
+    check_str("body10", screen.body[10], "SAMPLE  : PD=1 TARGET=1 EXT=1");
+    check_str("body11", screen.body[11], "BOOT    : BOOT0=1 BOOT1=0");
+    check_str("body13", screen.body[13], "PAGE    : POWER (MENU=NEXT)");
+}
+
+static void measure_page(void) {
+    ui_state_t state;
+    fill_active_state(&state);
+    state.page = UI_PAGE_MEASURE;
+    ui_screen_t screen;
+    ui_format_screen(&state, &screen);
+    check_str("header0", screen.header[0], "UDB-1 MEASUREMENTS");
+    check_str("body0", screen.body[0], "LATEST SNAPSHOT (V / A / W)");
+    check_str("body1", screen.body[1], "PD     : 15.000 V  0.500 A  7.500 W");
+    check_str("body2", screen.body[2], "TARGET : 3.300 V  1.200 A  3.960 W");
+    check_str("body3", screen.body[3], "EXT    : 5.000 V  0.100 A  0.500 W");
+    check_str("body5", screen.body[5], "SAMPLE  : PD=1 TARGET=1 EXT=1");
+    check_str("body6", screen.body[6], "EXT     : HIGH  RANGE LOW");
+    check_str("body7", screen.body[7], "TELEMETRY: ON 100 ms");
+    check_str("body8", screen.body[8], "BUZZER  : ON 2700 Hz");
+    check_str("body9", screen.body[9], "FAULTS  : NONE");
+    check_str("body10", screen.body[10], "NOTE    : latest sample per channel");
+    check_str("body11", screen.body[11], "SERIAL  : UDB1-0123456789ABCD");
+    check_str("body13", screen.body[13], "PAGE    : MEASURE (MENU=NEXT)");
 }
 
 static void keys_page(void) {
@@ -193,9 +239,13 @@ static void page_cycle(void) {
     ui_page_t page = UI_PAGE_DASHBOARD;
     check_str("name0", ui_page_name(page), "DASHBOARD");
     page = ui_page_next(page);
-    check_str("name1", ui_page_name(page), "KEYS");
+    check_str("name1", ui_page_name(page), "POWER");
     page = ui_page_next(page);
-    check_str("name2", ui_page_name(page), "ABOUT");
+    check_str("name2", ui_page_name(page), "MEASURE");
+    page = ui_page_next(page);
+    check_str("name3", ui_page_name(page), "KEYS");
+    page = ui_page_next(page);
+    check_str("name4", ui_page_name(page), "ABOUT");
     page = ui_page_next(page);
     CHECK(page == UI_PAGE_DASHBOARD);
     check_str("invalid", ui_page_name((ui_page_t)99), "DASHBOARD");
@@ -360,6 +410,8 @@ static const test_case_t g_tests[] = {
     {"defaults_screen", defaults_screen},
     {"active_screen", active_screen},
     {"faults_and_inactive_inputs", faults_and_inactive_inputs},
+    {"power_page", power_page},
+    {"measure_page", measure_page},
     {"keys_page", keys_page},
     {"about_page", about_page},
     {"page_cycle", page_cycle},

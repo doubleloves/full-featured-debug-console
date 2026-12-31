@@ -129,6 +129,10 @@ void ui_capture_state(ui_state_t *out, const udb_core_t *core,
 
 const char *ui_page_name(ui_page_t page) {
     switch (page) {
+        case UI_PAGE_POWER:
+            return "POWER";
+        case UI_PAGE_MEASURE:
+            return "MEASURE";
         case UI_PAGE_KEYS:
             return "KEYS";
         case UI_PAGE_ABOUT:
@@ -142,6 +146,10 @@ const char *ui_page_name(ui_page_t page) {
 ui_page_t ui_page_next(ui_page_t page) {
     switch (page) {
         case UI_PAGE_DASHBOARD:
+            return UI_PAGE_POWER;
+        case UI_PAGE_POWER:
+            return UI_PAGE_MEASURE;
+        case UI_PAGE_MEASURE:
             return UI_PAGE_KEYS;
         case UI_PAGE_KEYS:
             return UI_PAGE_ABOUT;
@@ -154,6 +162,120 @@ ui_page_t ui_page_next(ui_page_t page) {
 static void write_page_footer(ui_screen_t *screen, ui_page_t page) {
     (void)snprintf(screen->body[13], sizeof(screen->body[13]),
                    "PAGE    : %.12s (MENU=NEXT)", ui_page_name(page));
+}
+
+static void format_faults_text(char *out, size_t cap, const ui_state_t *state) {
+    if (state->target_fault && state->ext_fault) {
+        (void)snprintf(out, cap, "TARGET E_OVERCURRENT, EXT E_OVERCURRENT");
+    } else if (state->target_fault) {
+        (void)snprintf(out, cap, "TARGET E_OVERCURRENT");
+    } else if (state->ext_fault) {
+        (void)snprintf(out, cap, "EXT E_OVERCURRENT");
+    } else {
+        (void)snprintf(out, cap, "NONE");
+    }
+}
+
+static void format_power_body(const ui_state_t *state, ui_screen_t *screen) {
+    char target_v[20];
+    char target_a[20];
+    char ext_mode[8];
+    char ext_range[8];
+    char meas[64];
+    format_mv(target_v, sizeof(target_v), state->target_mv);
+    format_ma(target_a, sizeof(target_a), state->target_ilim_ma);
+    (void)snprintf(ext_mode, sizeof(ext_mode), "%s",
+                   state->ext_auto ? "AUTO" : "HIGH");
+    (void)snprintf(ext_range, sizeof(ext_range), "%s",
+                   state->ext_range_low ? "LOW" : "HIGH");
+    (void)snprintf(screen->body[0], sizeof(screen->body[0]),
+                   "SOURCE  : %.3s   VTREF: %.3s", source_text(state->source),
+                   state->vtref ? "YES" : "NO");
+    const char *target_status =
+        state->target_fault ? "FAULT" : (state->target_on ? "ON" : "OFF");
+    const char *ext_status =
+        state->ext_fault ? "FAULT" : (state->ext_on ? "ON" : "OFF");
+    (void)snprintf(screen->body[1], sizeof(screen->body[1]),
+                   "TARGET  : %.5s  %.12s  ILIM %.12s", target_status,
+                   target_v, target_a);
+    (void)snprintf(screen->body[2], sizeof(screen->body[2]), "TARGET F: %s",
+                   state->target_fault ? "E_OVERCURRENT" : "NONE");
+    format_measure(meas, sizeof(meas), state->have_target, &state->target);
+    (void)snprintf(screen->body[3], sizeof(screen->body[3]),
+                   "TARGET M: %.36s", meas);
+    (void)snprintf(screen->body[4], sizeof(screen->body[4]),
+                   "EXT     : %.5s  %.4s   RANGE %.4s", ext_status, ext_mode,
+                   ext_range);
+    (void)snprintf(screen->body[5], sizeof(screen->body[5]), "EXT F   : %s",
+                   state->ext_fault ? "E_OVERCURRENT" : "NONE");
+    format_measure(meas, sizeof(meas), state->have_ext, &state->ext);
+    (void)snprintf(screen->body[6], sizeof(screen->body[6]),
+                   "EXT M   : %.36s", meas);
+    format_measure(meas, sizeof(meas), state->have_pd, &state->pd);
+    (void)snprintf(screen->body[7], sizeof(screen->body[7]),
+                   "INPUT   : %.36s", meas);
+    if (state->telemetry_active) {
+        (void)snprintf(screen->body[8], sizeof(screen->body[8]),
+                       "TELEMETRY: ON %u ms", (unsigned)state->telemetry_interval_ms);
+    } else {
+        (void)snprintf(screen->body[8], sizeof(screen->body[8]), "TELEMETRY: OFF");
+    }
+    if (state->buzzer_active) {
+        (void)snprintf(screen->body[9], sizeof(screen->body[9]),
+                       "BUZZER  : ON %u Hz", (unsigned)state->buzzer_hz);
+    } else {
+        (void)snprintf(screen->body[9], sizeof(screen->body[9]), "BUZZER  : OFF");
+    }
+    (void)snprintf(screen->body[10], sizeof(screen->body[10]),
+                   "SAMPLE  : PD=%c TARGET=%c EXT=%c",
+                   state->have_pd ? '1' : '0', state->have_target ? '1' : '0',
+                   state->have_ext ? '1' : '0');
+    (void)snprintf(screen->body[11], sizeof(screen->body[11]),
+                   "BOOT    : BOOT0=%c BOOT1=%c", state->boot0 ? '1' : '0',
+                   state->boot1 ? '1' : '0');
+}
+
+static void format_measure_body(const ui_state_t *state, ui_screen_t *screen) {
+    char meas[64];
+    char ext_mode[8];
+    char ext_range[8];
+    char faults[64];
+    (void)snprintf(ext_mode, sizeof(ext_mode), "%s",
+                   state->ext_auto ? "AUTO" : "HIGH");
+    (void)snprintf(ext_range, sizeof(ext_range), "%s",
+                   state->ext_range_low ? "LOW" : "HIGH");
+    (void)snprintf(screen->body[0], sizeof(screen->body[0]),
+                   "LATEST SNAPSHOT (V / A / W)");
+    format_measure(meas, sizeof(meas), state->have_pd, &state->pd);
+    (void)snprintf(screen->body[1], sizeof(screen->body[1]), "PD     : %.36s", meas);
+    format_measure(meas, sizeof(meas), state->have_target, &state->target);
+    (void)snprintf(screen->body[2], sizeof(screen->body[2]), "TARGET : %.36s", meas);
+    format_measure(meas, sizeof(meas), state->have_ext, &state->ext);
+    (void)snprintf(screen->body[3], sizeof(screen->body[3]), "EXT    : %.36s", meas);
+    (void)snprintf(screen->body[5], sizeof(screen->body[5]),
+                   "SAMPLE  : PD=%c TARGET=%c EXT=%c",
+                   state->have_pd ? '1' : '0', state->have_target ? '1' : '0',
+                   state->have_ext ? '1' : '0');
+    (void)snprintf(screen->body[6], sizeof(screen->body[6]),
+                   "EXT     : %.4s  RANGE %.4s", ext_mode, ext_range);
+    if (state->telemetry_active) {
+        (void)snprintf(screen->body[7], sizeof(screen->body[7]),
+                       "TELEMETRY: ON %u ms", (unsigned)state->telemetry_interval_ms);
+    } else {
+        (void)snprintf(screen->body[7], sizeof(screen->body[7]), "TELEMETRY: OFF");
+    }
+    if (state->buzzer_active) {
+        (void)snprintf(screen->body[8], sizeof(screen->body[8]),
+                       "BUZZER  : ON %u Hz", (unsigned)state->buzzer_hz);
+    } else {
+        (void)snprintf(screen->body[8], sizeof(screen->body[8]), "BUZZER  : OFF");
+    }
+    format_faults_text(faults, sizeof(faults), state);
+    (void)snprintf(screen->body[9], sizeof(screen->body[9]), "FAULTS  : %.43s", faults);
+    (void)snprintf(screen->body[10], sizeof(screen->body[10]),
+                   "NOTE    : latest sample per channel");
+    (void)snprintf(screen->body[11], sizeof(screen->body[11]), "SERIAL  : %.20s",
+                   state->serial);
 }
 
 static void format_keys_body(const ui_state_t *state, ui_screen_t *screen) {
@@ -249,7 +371,11 @@ void ui_format_screen(const ui_state_t *state, ui_screen_t *screen) {
     char uptime[9];
     format_uptime(uptime, state->clock_ms);
     const char *title = "UDB-1 DEBUG CONSOLE";
-    if (page == UI_PAGE_KEYS) {
+    if (page == UI_PAGE_POWER) {
+        title = "UDB-1 POWER STATUS";
+    } else if (page == UI_PAGE_MEASURE) {
+        title = "UDB-1 MEASUREMENTS";
+    } else if (page == UI_PAGE_KEYS) {
         title = "UDB-1 KEYS / INPUTS";
     } else if (page == UI_PAGE_ABOUT) {
         title = "UDB-1 ABOUT";
@@ -258,6 +384,16 @@ void ui_format_screen(const ui_state_t *state, ui_screen_t *screen) {
     (void)snprintf(screen->header[1], sizeof(screen->header[1]),
                    "FW %.7s  T+%s", state->fw, uptime);
 
+    if (page == UI_PAGE_POWER) {
+        format_power_body(state, screen);
+        write_page_footer(screen, page);
+        return;
+    }
+    if (page == UI_PAGE_MEASURE) {
+        format_measure_body(state, screen);
+        write_page_footer(screen, page);
+        return;
+    }
     if (page == UI_PAGE_KEYS) {
         format_keys_body(state, screen);
         write_page_footer(screen, page);
