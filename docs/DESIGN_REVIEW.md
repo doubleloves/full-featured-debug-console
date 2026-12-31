@@ -290,6 +290,7 @@ git status --short --branch
 - [software/udbctl/README.md](../software/udbctl/README.md)：CLI、模拟器、YAML 配方与未实现项
 - [CHANGELOG.md](../CHANGELOG.md)：逐里程碑提交与验证记录
 - [FILES.md](../FILES.md)：文件索引
+- [HANDOFF.md](HANDOFF.md)：交接状态、阻塞恢复步骤、下一步优先级与接手检查清单
 - [docs/BUILD.md](BUILD.md)：报告/BOM/图的构建与复现
 - v0.9 基线：[UDB-1_升级基线_v0.9.pdf](../out/UDB-1_升级基线_v0.9.pdf)；机械 v0.9.2：[UDB-1_机械接口_v0.9.2.pdf](../out/UDB-1_机械接口_v0.9.2.pdf)
 

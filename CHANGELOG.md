@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — handoff document (2026-12-31)
+
+- Added `docs/HANDOFF.md` (linked from the root README release table, FILES and the review document): a practical handoff for the next maintainer covering the 30-second status snapshot, a 30-minute first-check command list, the exact EasyEDA/macOS blocker and recovery steps, the P0 order for finishing the hardware (19-page verification, 7th DRC, titleblocks, TARGET_POWER/EXT_POWER, INA alignment), design inputs for the two missing power pages, completed/unfinished checklists, code and project entry points, build/test evidence and environment notes, prioritized next work, open decisions D1–D7, risk summary, milestone commits and a handoff checklist.
+- No code, test or build changes. The functional baseline remains `243d0cc`; `make test` still reports 188 firmware tests + 235 `udbctl` tests + S0 0 error / 0 warn / 2 info, and `make sanitize` reports 188 tests OK. EasyEDA remains offline (`windows: []`, `NO_CONNECTOR`); the two power pages, 7th DRC, final 19-page gate and PCB layout remain unfinished and there is no board validation.
+
 ## Unreleased — final delivery audit snapshot (2026-12-31)
 
 - Updated `docs/DESIGN_REVIEW.md` to v1.1: added the final delivery audit (clean worktree, remote match, git-ignored build directories, no `.easyeda/artifacts`), recorded the `make sanitize` ASan/UBSan result, and noted the `92fe41a` tooling/documentation changes while keeping the functional/test baseline at `df0ffe7`.

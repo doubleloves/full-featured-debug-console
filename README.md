@@ -6,7 +6,7 @@
 >
 > [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **状态：硬件开发进行中。** 功能/UI 基线 [v0.9](out/UDB-1_升级基线_v0.9.pdf) 与机械接口 [v0.9.2](out/UDB-1_机械接口_v0.9.2.pdf) 已冻结；EasyEDA Pro 工程已建立，UI、三张串口页、USB 隔离/输入遥测/比较器隔离、输入受电/ORing/优先级控制、5V/8A 升降压电源、GL852G Hub/2×USB-C DFP、FT4232HL 桥、RP2040 MCU、TARGET_IO 的 JTAG/SWD、2×TTL UART 以及 TARGET_CTRL 的 J12/J14（部分）共十七页完成并通过自检，其余原理图页与 PCB 布线仍在开发。RP2040 固件骨架与主机 `udbctl` 模拟器已完成首个可测试里程碑（宿主机测试通过，**尚未上板验证**）。整机状态、需求追溯、风险与首板 bring-up 计划见 [docs/DESIGN_REVIEW.md](docs/DESIGN_REVIEW.md)（2026-12-31 快照）。
+> **状态：硬件开发进行中。** 功能/UI 基线 [v0.9](out/UDB-1_升级基线_v0.9.pdf) 与机械接口 [v0.9.2](out/UDB-1_机械接口_v0.9.2.pdf) 已冻结；EasyEDA Pro 工程已建立，UI、三张串口页、USB 隔离/输入遥测/比较器隔离、输入受电/ORing/优先级控制、5V/8A 升降压电源、GL852G Hub/2×USB-C DFP、FT4232HL 桥、RP2040 MCU、TARGET_IO 的 JTAG/SWD、2×TTL UART 以及 TARGET_CTRL 的 J12/J14（部分）共十七页完成并通过自检，其余原理图页与 PCB 布线仍在开发。RP2040 固件骨架与主机 `udbctl` 模拟器已完成首个可测试里程碑（宿主机测试通过，**尚未上板验证**）。整机状态、需求追溯、风险与首板 bring-up 计划见 [docs/DESIGN_REVIEW.md](docs/DESIGN_REVIEW.md)（2026-12-31 快照）；接手步骤、阻塞恢复与检查清单见 [docs/HANDOFF.md](docs/HANDOFF.md)。
 
 ![UDB-1 2.0″ TFT 仪表盘 UI 概念](out/figures/fig9a_ui_dashboard.png)
 
@@ -21,6 +21,7 @@
 | UI 概念图 | [fig9a_ui_dashboard.png](out/figures/fig9a_ui_dashboard.png) | 320×240 横向仪表盘概念 |
 | 决策记录 | [README 决策节](#已确认决策) · [CHANGELOG](CHANGELOG.md) | 已确认产品取舍与版本历史 |
 | 评审 / 追溯 | [docs/DESIGN_REVIEW.md](docs/DESIGN_REVIEW.md) | 2026-12-31 状态快照：19 页硬件、固件能力、测试证据、偏差/风险与首板 bring-up 计划 |
+| 交接文档 | [docs/HANDOFF.md](docs/HANDOFF.md) | 接手状态、阻塞恢复步骤、已完成/未完成清单、下一步与检查清单 |
 | 完整文件清单 | [FILES.md](FILES.md) | 当前文件、源码、历史版本、图索引 |
 
 ## 设计概要
