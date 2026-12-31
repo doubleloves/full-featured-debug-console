@@ -1,6 +1,6 @@
 # UDB-1 MCU 页规划（RP2040 + W25Q16JV + MCP23017）
 
-状态：设计规划，**尚未落图**。计划作为第 17 页 `MCU`，与 `TARGET_IO` 一起闭合当前工程剩余的 26 条跨页单端告警。本文只记录选型、引脚和固件改动，避免下一轮重复调研。
+状态：**已落图（2026-12-31，第 17 页 `MCU`）**。本文记录选型、引脚和固件改动；实现核对见文末“落图记录”。`TARGET_IO` 仍需落图以闭合 `MCU` 预留的跨页单端网。
 
 ## 1. 选型与偏离说明
 
@@ -49,7 +49,7 @@
 
 目标侧网络（`SWDIO/SWCLK/SWO/nRESET/UART0_TX/RX/UART1_TX/RX`）与 RP2040 侧 `RP_*` 网络在 TARGET_IO 页经电平转换后分开，不能直接用同一网络名。
 
-## 4. 固件/文档改动清单（实现 MCU 页时同步做）
+## 4. 固件/文档改动清单（已按本表完成）
 
 `firmware/src/udb_pins.h` 现有占位值全部冲突，需改为：
 
@@ -69,3 +69,12 @@
 
 - 已核实库内器件：RP2040 C2961140；MCP23017-E/SO C47023；W25Q16JVSSIQ C131025；ABM8-272-T3 C20625731；BOOTSEL/RUN 可用 UI 页同款轻触开关。
 - 依据：RP2040 Datasheet（§1.4.1、§2.9–2.10、§2.16.1.1、§5.1、Tables 636–647、App. B.5）、Hardware Design with RP2040（§2.1–2.6）、W25Q16JV Rev.H、MCP23017 DS20001952D。详细核对记录来自 2026-12-31 的 RP2040 调研（RP2040 QFN 引脚、QSPI/USB/晶振/MCP 接线与 E5 说明）。
+
+## 7. 落图记录（2026-12-31）
+
+- `MCU` 页已建立：**34 器件 / 152 连接 / 63 网络**，逐引脚网表 **0 mismatch**，`sch check` 0 电气/几何 finding（仅 `missing-titleblock`），非严格 `sch gate` PASS，分区规划 `fits=true`，保存 `saved:true`，`doc reload` 后仍为 34 器件 / 152 连线 / 0 mismatch。
+- 器件：U55 RP2040 QFN-56、U56 W25Q16JVSSIQ、U57 MCP23017-E/SO、Y3 ABM8-272-T3、SW6（BOOTSEL）、SW7（RUN）、J17（自用 SWD 3-pin）、R215/R216 27Ω USB、R217/R219/R221/R222/R223 10k、R218/R220 1k、C285/C286 15pF、C287–C302 去耦/1µF/10µF。U55 底部 GND 采用 10 单位短桩；顶部电源脚按网络用两条水平母线归并（+3V3 组 1/10/22/33/42/43/44/48/49，RP_1V1 组 23/45/50），各一个标签，避免 10 单位间距标签重叠。
+- 未用引脚已标 NC：U55 GPIO29（pin41）；U57 GPB7（pin8）、NC11、NC14、GPA6（pin27）、GPA7（pin28）。J17.1=`RP_DBG_SWDIO`、J17.2=`RP_DBG_SWCLK`、J17.3=GND。
+- 跨页闭合：UI 6×LCD + BUZZER_CTRL（共 7）、5×KEY、4×IN_C，共 16 条旧单端网已消除；`RP_USB_DP/DM` 经 R215/R216 与 GL852G 闭合。工程 DRC 由 26 变为 **30 条**：新预留 22 条单端网（RP_UART0/1 TX/RX 4、RP_SWCLK/SWDIO/SWO/nRESET 4、TARGET_EN/EXT_EN/EXT_RANGE_LOW 3、VTREF_SENSE/SOURCE_INT/SOURCE_EXT 3、EXP_GPIO0–3 4、CTRL_GPIO0–3 4）等待 `TARGET_IO`/电源页；另有 USB_BRIDGE 的 JTAG/CHB 8 条仍待 `TARGET_IO`。
+- 固件已同步：`firmware/src/udb_pins.h` 改为本表 GPIO 映射（`TARGET_EN` 17、`EXT_EN` 18、`EXT_RANGE_LOW` 19、`VTREF_SENSE` 20、`SOURCE_INT` 21、`SOURCE_EXT` 22、`GPIO_EXP_BASE` 23，并补充 UART/SWD/SWO/I2C/UI/MCP_INT 宏）；`hal_pico.c` 注释更新；`firmware/README.md` 增加 MCU 引脚表、MCP23017 U57 0x20 / ctrl port B 说明。`make -C firmware test`（148 tests OK）与 Pico SDK 固件构建均通过；仍无上板验证。
+- 风险不变：需确认 U55 到货为 B2 步进（RP2040-E5）；27Ω/15pF 与实际晶体/布局需首板复核；`TARGET_IO` 未落图前 RP_UART/SWD/控制信号均为单端预留网。

@@ -31,8 +31,8 @@
         "name": "Schematic1",
         "board": "0f2643fd524267e4",
         "source": "",
-        "version": "1798686096118",
-        "updateTime": 1798686096118
+        "version": "1798686970125",
+        "updateTime": 1798686970125
       }
     },
     "sheets": {
@@ -179,6 +179,15 @@
         "source": "",
         "version": "1798685244170",
         "updateTime": 1798685244170
+      },
+      "095804b699698f4e": {
+        "uuid": "095804b699698f4e",
+        "title": "MCU",
+        "schematic_uuid": "b1e12d1ba69d8648",
+        "zIndex": 17,
+        "source": "",
+        "version": "1798686970125",
+        "updateTime": 1798686970125
       }
     },
     "pcbs": {

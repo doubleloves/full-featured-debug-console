@@ -3,17 +3,16 @@
  *
  * What is REAL in this file (on the RP2040):
  *   - 1 ms clock and blocking delay from the Pico SDK
- *   - SOURCE mechanical-switch sense pins (placeholder assignment, pull-downs;
+ *   - SOURCE mechanical-switch sense pins (MCU page assignment, pull-downs;
  *     unknown/contradictory states map to OFF)
- *   - external-VTREF sense pin (placeholder; must be wired external-only)
- *   - placeholder target / external enable GPIOs and external range-select
- *     GPIO, driven low at boot
- *   - J14 "exp" GPIO0-3 as real RP2040 GPIOs (high-Z inputs at boot,
+ *   - external-VTREF sense pin (must be wired external-only)
+ *   - target / external enable GPIOs and external range-select GPIO,
+ *     driven low at boot
+ *   - J14 "exp" GPIO0-3 on RP2040 GPIO23-26 (high-Z inputs at boot,
  *     configurable direction, write/read back)
  *   - serial number derived from the RP2040 unique board id
  *
  * What is a PLACEHOLDER / NOT YET REAL:
- *   - the pin numbers in udb_pins.h (schematic not frozen)
  *   - target voltage selection and current-limit DAC/PWM: tracked only as
  *     configuration state until the power stage is frozen
  *   - current/voltage measurements: no INA226/INA228 or ADC driver yet, so

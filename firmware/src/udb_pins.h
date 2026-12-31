@@ -1,11 +1,13 @@
 /*
- * udb_pins.h - PLACEHOLDER RP2040 pin map for the first firmware milestone.
+ * udb_pins.h - UDB-1 RP2040 pin map (matches the MCU schematic page).
  *
- * IMPORTANT: the UDB-1 schematic is not frozen yet (only the UI page exists in
- * hardware/ at the time of writing). The assignments below are bring-up
- * defaults for the Pico SDK build and are NOT validated against the board.
- * Reconcile them with the final schematic / netlist before energising
- * anything, and keep them in this one file.
+ * Source of truth: hardware/UDB-1/sch/Schematic1/MCU.esch2 (U55 RP2040 QFN-56,
+ * U56 W25Q16JV, U57 MCP23017 at 0x20). See also hardware/MCU_PLAN.md for the
+ * rationale and the signals still to be routed through TARGET_IO.
+ *
+ * The values below are GPIO numbers on the RP2040, not QFN-56 package pin
+ * numbers. They have been reconciled with the schematic, but the firmware has
+ * not been run on hardware yet. Keep all assignments in this one file.
  *
  * Polarity/meaning assumed by hal_pico.c:
  *   SOURCE_INT / SOURCE_EXT : two mechanical-switch sense lines, active high.
@@ -16,12 +18,28 @@
  *                             Must sense EXTERNAL VTREF only (e.g. a comparator
  *                             output), not the raw VTREF rail, otherwise our own
  *                             target supply would trip the back-power guard.
- *   TARGET_EN / EXT_EN      : placeholder high-side enable outputs, active high,
- *                             pulled/driven low at boot.
- *   EXT_RANGE_LOW           : placeholder range select, 1 = low range (1 ohm /
- *                             50 mA), 0 = high range (10 mohm / 5 A).
- *   GPIO_EXP[0..3]          : J14 expansion GPIO0-3 on the RP2040; all
+ *   TARGET_EN / EXT_EN      : high-side enable outputs, active high, driven low
+ *                             at boot. The power stage adds 10k pulldowns.
+ *   EXT_RANGE_LOW           : range select, 1 = low range (1 ohm / 50 mA),
+ *                             0 = high range (10 mohm / 5 A).
+ *   GPIO_EXP[0..3]          : J14 expansion GPIO0-3 on RP2040 GPIO23-26; all
  *                             high-Z inputs at boot, no internal pulls.
+ *
+ * MCU page allocation (RP2040 side):
+ *   GPIO0/1  RP_UART0_TX/RX        GPIO2/3  target SWCLK/SWDIO
+ *   GPIO4/5  ISO_I2C_SDA/SCL       GPIO6    RP_SWO
+ *   GPIO7    RP_nRESET             GPIO8/9  RP_UART1_TX/RX
+ *   GPIO10-15 LCD_SCK/MOSI/BL/CS/DC/RST    GPIO16 BUZZER_CTRL
+ *   GPIO17   TARGET_EN             GPIO18   EXT_EN
+ *   GPIO19   EXT_RANGE_LOW         GPIO20   VTREF_SENSE
+ *   GPIO21   SOURCE_INT            GPIO22   SOURCE_EXT
+ *   GPIO23-26 EXP_GPIO0-3          GPIO27/28 MCP_INT_A/B
+ *   GPIO29   spare
+ *
+ * MCP23017 U57 (0x20): keys GPA0-4, IN_C1 GPA5, IN_C2-4 GPB4-6, J12 ctrl
+ * GPIO0-3 GPB0-3. The firmware board config must use ctrl_port = PORT_B.
+ * Own SWD uses package pins SWCLK/SWDIO (U55 pins 24/25) and J17; it is not a
+ * GPIO function. USB D+/D- (U55 pins 47/46) go through 27R to GL852G P2.
  *
  * The source/vtref inputs use internal pull-downs so a broken or unconnected
  * sense line reads as the safe state (SOURCE=OFF, no VTREF).
@@ -29,13 +47,40 @@
 #ifndef UDB_PINS_H
 #define UDB_PINS_H
 
-#define UDB_PIN_SOURCE_INT 2
-#define UDB_PIN_SOURCE_EXT 3
-#define UDB_PIN_VTREF_SENSE 4
-#define UDB_PIN_TARGET_EN 5
-#define UDB_PIN_EXT_EN 6
-#define UDB_PIN_EXT_RANGE_LOW 7
-#define UDB_PIN_GPIO_EXP_BASE 8
+#define UDB_PIN_SOURCE_INT 21
+#define UDB_PIN_SOURCE_EXT 22
+#define UDB_PIN_VTREF_SENSE 20
+#define UDB_PIN_TARGET_EN 17
+#define UDB_PIN_EXT_EN 18
+#define UDB_PIN_EXT_RANGE_LOW 19
+#define UDB_PIN_GPIO_EXP_BASE 23
 #define UDB_PIN_GPIO_EXP(channel) (UDB_PIN_GPIO_EXP_BASE + (channel))
+
+/* Target-side interfaces (RP2040 side of TARGET_IO; not the level-shifted side) */
+#define UDB_PIN_UART0_TX 0
+#define UDB_PIN_UART0_RX 1
+#define UDB_PIN_TGT_SWCLK 2
+#define UDB_PIN_TGT_SWDIO 3
+#define UDB_PIN_TGT_SWO 6
+#define UDB_PIN_TGT_NRESET 7
+#define UDB_PIN_UART1_TX 8
+#define UDB_PIN_UART1_RX 9
+
+/* Shared target-side I2C bus (MCP23017 + isolated INA226) */
+#define UDB_PIN_I2C0_SDA 4
+#define UDB_PIN_I2C0_SCL 5
+
+/* UI (2.0" TFT + buzzer; keys are on MCP23017 GPA0-4) */
+#define UDB_PIN_LCD_SCK 10
+#define UDB_PIN_LCD_MOSI 11
+#define UDB_PIN_LCD_BL 12
+#define UDB_PIN_LCD_CS 13
+#define UDB_PIN_LCD_DC 14
+#define UDB_PIN_LCD_RST 15
+#define UDB_PIN_BUZZER_CTRL 16
+
+/* MCP23017 interrupt inputs (INTA/INTB, 10k pull-ups on the MCU page) */
+#define UDB_PIN_MCP_INT_A 27
+#define UDB_PIN_MCP_INT_B 28
 
 #endif /* UDB_PINS_H */

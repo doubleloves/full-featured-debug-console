@@ -97,6 +97,10 @@ and builds it inside `firmware/build/_deps/picotool` (needs network access once)
   source" notices while picotool is bootstrapped). The drivers are not
   referenced by `hal_pico.c` yet, so the linker garbage-collects them and the
   ELF/UF2 are unchanged from the previous milestone.
+- After reconciling `udb_pins.h` with the `MCU` schematic page (2026-12-31):
+  `make -C firmware test` still passes 148 tests; the Pico SDK build rebuilt
+  `hal_pico.c` and linked `firmware.elf` with no compiler warnings. This
+  validates the macros/build only — there is still no hardware run.
 - `firmware.elf`: 713 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
   linked with debug info; `firmware.uf2`: 102 KB, 204 blocks, RP2040 family,
   flash address `0x10000000`. `arm-none-eabi-size`: text 57108, data 0,
@@ -124,7 +128,7 @@ firmware/
 │   ├── udb_mcp23017.{h,c}  MCP23017 driver: direction, pull-ups, latches, GPIO reads
 │   ├── udb_board.{h,c}     caller-configured board layer: init, measure, ctrl GPIO
 │   ├── hal_pico.{h,c}      RP2040 HAL (clock, pins, placeholder power stage)
-│   ├── udb_pins.h          PLACEHOLDER pin map — reconcile with final schematic
+│   ├── udb_pins.h          RP2040 pin map — reconciled with the MCU schematic page
 │   └── main.c              RP2040 USB-CDC JSONL transport loop
 ├── host/
 │   ├── hal_mock.{h,c}      deterministic mock HAL (virtual clock, simulated loads, fault injection)
@@ -155,16 +159,16 @@ core, and no external driver library.
 |---|---|---|
 | JSONL transport | Real USB CDC via Pico SDK stdio/TinyUSB; one line at a time; stdout carries only protocol objects | stdin/stdout of `build-host/udb_host` |
 | Time | Real `to_ms_since_boot()` / `sleep_ms()` | Virtual millisecond clock; only `delay_ms` and `@advance` move it |
-| SOURCE switch | Reads two placeholder GPIOs (INT/EXT sense, pull-downs); contradictory states → OFF | `@source off\|int\|ext` |
-| External VTREF guard | Reads a placeholder VTREF-sense GPIO (must be wired external-only) | `@vtref 0\|1` |
+| SOURCE switch | Reads GPIO21/22 (INT/EXT sense, pull-downs); contradictory states → OFF | `@source off\|int\|ext` |
+| External VTREF guard | Reads GPIO20 (VTREF sense; must be wired external-only) | `@vtref 0\|1` |
 | Target set (V / Ilimit) | **Placeholder:** stores the configuration only; no voltage-select or current-limit hardware is driven yet | Simulated; load current `@load target <ma>` |
-| Target enable | Drives placeholder `TARGET_EN` GPIO (active high, low at boot) | Simulated switch |
-| External enable / cycle | Drives placeholder `EXT_EN` GPIO; cycle is off-wait-on | Simulated switch |
-| External range | Drives placeholder `EXT_RANGE_LOW` GPIO; high/low selection is tracked | Simulated shunt: LOW clamps at 50 mA, HIGH at 5000 mA |
-| I2C bus / device drivers | `udb_i2c.h` bus abstraction, `udb_ina226` / `udb_ina228` / `udb_mcp23017` and the `udb_board` composition layer compile in the RP2040 image, but **no RP2040 I2C backend and no pin/address wiring yet**; unreferenced by the HAL | Deterministic fake I2C bus with transaction log, INA226-style 16-bit model, INA228 mixed 16/24/40-bit model, MCP23017 port model and fault injection |
+| Target enable | Drives `TARGET_EN` GPIO17 (active high, low at boot) | Simulated switch |
+| External enable / cycle | Drives `EXT_EN` GPIO18; cycle is off-wait-on | Simulated switch |
+| External range | Drives `EXT_RANGE_LOW` GPIO19; high/low selection is tracked | Simulated shunt: LOW clamps at 50 mA, HIGH at 5000 mA |
+| I2C bus / device drivers | `udb_i2c.h` bus abstraction, `udb_ina226` / `udb_ina228` / `udb_mcp23017` and the `udb_board` composition layer compile in the RP2040 image, but **no RP2040 I2C backend yet** (I2C0 is assigned to GPIO4/5, MCP23017 U57 at 0x20); unreferenced by the HAL | Deterministic fake I2C bus with transaction log, INA226-style 16-bit model, INA228 mixed 16/24/40-bit model, MCP23017 port model and fault injection |
 | INA226/INA228 measurements | **Drivers/board not wired:** `udb_ina226`, `udb_ina228` and `udb_board` are host-tested, but `measure()` still fails → `measure.read` returns `E_HW`, telemetry channels are `null` | Protocol tests: simulated target/ext/pd readings (see below); driver/board tests: fake INA226/INA228 register values and calibration-driven scaling |
-| GPIO port `exp` (J14) | **Real RP2040 GPIO0–3** on placeholder pins; high-Z inputs at boot, direction/read/write wired | Simulated with `@pin ctrl\|exp <ch> 0\|1` |
-| GPIO port `ctrl` (J12, MCP23017) | **Driver/board not wired:** `udb_mcp23017` and `udb_board` are host-tested, but no I²C backend yet → `E_HW` | Protocol tests: simulated; driver/board tests: fake MCP23017 model (IODIR/GPPU/OLAT/GPIO pin semantics) |
+| GPIO port `exp` (J14) | **Real RP2040 GPIO23–26**; high-Z inputs at boot, direction/read/write wired | Simulated with `@pin ctrl\|exp <ch> 0\|1` |
+| GPIO port `ctrl` (J12, MCP23017) | **Driver/board not wired:** U57 at 0x20, ctrl port B (GPB0–3); `udb_mcp23017` and `udb_board` are host-tested, but no I²C backend yet → `E_HW` | Protocol tests: simulated; driver/board tests: fake MCP23017 model (IODIR/GPPU/OLAT/GPIO pin semantics) |
 | Serial | `"UDB1-" + RP2040 unique board id` | `UDB1-MOCK` |
 | Safety/state rules, protocol, telemetry, auto-range | **The same `udb_core.c`** | **The same `udb_core.c`** |
 
@@ -183,11 +187,48 @@ like a real shunt/amplifier, which is what makes the auto-range tests realistic.
 
 Not yet wired into the RP2040 side (still a safe skeleton, not a working power
 instrument): the INA226/INA228/MCP23017 drivers and board layer above (no RP2040
-I2C bus backend, no pin/address wiring), pin map validation against the schematic, target
+I2C bus backend; the INAs are not placed yet), target
 voltage/current-limit DAC/PWM, eFuse/PTC/over-current response, fault
 latching/`fault` events,
 discharge timing, SOURCE=PD/5 V-only power budgeting, multiple USB CDC
 interfaces (UDB-CTL + 2×TTL UART), CMSIS-DAP, UI.
+
+---
+
+## RP2040 pin map (MCU page, reconciled 2026-12-31)
+
+`src/udb_pins.h` now follows the new `MCU` schematic page
+([MCU.esch2](../hardware/UDB-1/sch/Schematic1/MCU.esch2),
+[MCU_PLAN.md](../hardware/MCU_PLAN.md)): U55 RP2040 QFN-56, U56 W25Q16JV,
+U57 MCP23017 at 0x20, 12 MHz ABM8 crystal, USB P2 via 27 Ω. The values are
+GPIO numbers, not QFN pins. **They are reconciled with the schematic but the
+firmware has not been run on hardware.**
+
+| GPIO | Signal / net | Notes |
+|---|---|---|
+| 0/1 | RP_UART0_TX/RX | target UART0 via TARGET_IO |
+| 2/3 | RP_SWCLK/RP_SWDIO | CMSIS-DAP target SWD |
+| 4/5 | ISO_I2C_SDA/SCL | I2C0: U57 MCP23017 + isolated INA226 |
+| 6 | RP_SWO | target SWO input |
+| 7 | RP_nRESET | target reset |
+| 8/9 | RP_UART1_TX/RX | second TTL UART |
+| 10–15 | LCD_SCK/MOSI/BL/CS/DC/RST | SPI1 + backlight PWM |
+| 16 | BUZZER_CTRL | PWM0A |
+| 17/18/19 | TARGET_EN/EXT_EN/EXT_RANGE_LOW | active high; power-stage 10k pulldowns |
+| 20/21/22 | VTREF_SENSE/SOURCE_INT/SOURCE_EXT | sense inputs |
+| 23–26 | EXP_GPIO0–3 | J14 expansion |
+| 27/28 | MCP_INT_A/MCP_INT_B | U57 INTA/INTB, 10k pull-ups |
+| 29 | spare | reserved (ADC3) |
+
+MCP23017 mapping: GPA0–4 = `KEY_PWR/RST/MENU/BOOT/AUTO`, GPA5 = `IN_C1`,
+GPB0–3 = `CTRL_GPIO0–3` (J12), GPB4–6 = `IN_C2–4`. Own SWD uses U55 pins
+25/24 → J17; U55 USB pins 47/46 → 27 Ω → `RP_USB_DP/DM` → GL852G P2. U55
+GPIO29, U57 GPB7/GPA6/GPA7 and U57 NC pins are marked NC on the schematic.
+
+Still **not wired** in firmware: RP2040 I2C backend, target SWD/UART/control
+interfaces (TARGET_IO not placed yet), UI SPI, keys/IN_C handlers, MCP23017
+interrupts, CMSIS-DAP and the power stage. The pin map is recorded so those
+backends can use the same macros.
 
 ---
 
@@ -658,20 +699,20 @@ documented TODOs: `measure()` still returns unavailable (`measure.read` →
 `E_HW`, telemetry `null`) and `gpio` on port `ctrl` still returns `E_HW`.
 Existing UDB-CTL behaviour and the 63 protocol tests are unchanged.
 
-The design-document baseline (from `docs/gen_bom_v091.py`, the v0.6/v0.7
-address tables and v0.8 power changes — **provisional, not verified against the
-current/frozen schematic**) is:
+The design baseline and current schematic (2026-12-31) are:
 
 | Device | Design-baseline role | 7-bit address / shunt |
 |---|---|---|
-| INA226 U11 | target output monitor | 0x40, 10 mΩ |
-| INA226 U33 | total input monitor at LTC4359 common output, I²C behind ISO1540 | 0x41, 10 mΩ |
-| INA228 U12/U13 | external supply high range (10 mΩ) / low range (1 Ω) | 0x44 / 0x45, 85 V parts — supported by `udb_ina228` (use ADCRANGE=0 for the 1 Ω monitor) |
-| MCP23017 U8/U9 | keys/LEDs/buzzer, power enables, auto-range bypass, slow target I/O | 0x20 / 0x21 |
+| INA226 U33 | total input monitor at LTC4359 common output, I²C behind ISO1540 (**placed**, INPUT_TELEMETRY) | 0x41, 10 mΩ |
+| INA226 U11 / INA228 U12/U13 | target output / external high-range / low-range monitors (**not placed yet**; TARGET_POWER/EXT_POWER) | 0x40 / 0x44 / 0x45, 10 mΩ / 10 mΩ / 1 Ω — provisional |
+| MCP23017 U57 | keys, IN_C1–4, and J12 `ctrl` GPIO0–3 (**placed**, MCU page) | 0x20, `ctrl_port = PORT_B` (GPB0–3) |
 
-Which MCP23017 serves J12 `ctrl` GPIO0–3, the actual I²C bus/pins and whether
-level shifting affects the bus must be confirmed from the final schematic
-before wiring. These values are deliberately absent from `hal_pico.c`.
+The MCU page fixes the control bus pins (I2C0 GPIO4/5), MCP23017 U57 address
+0x20 and `ctrl_port = PORT_B`, and puts IN_C1–4 on GPA5/GPB4–6. The INA226
+U33 address is fixed by INPUT_TELEMETRY; the remaining INA addresses/shunts
+are still to be confirmed when TARGET_POWER and EXT_POWER are placed. The
+MCP23017 ctrl address/port and I2C pins are deliberately still absent from
+`hal_pico.c` until the RP2040 I2C backend is implemented.
 
 Suggested integration steps (future milestone):
 
@@ -680,7 +721,8 @@ Suggested integration steps (future milestone):
    handling and bus recovery).
 2. Build a `udb_board_config_t` from the frozen target/input INA226 and
    ext-high/ext-low INA228 addresses, shunts, max currents and ADC ranges, plus
-   the MCP23017 ctrl address/port; call `udb_board_init()`. Start with
+   the MCP23017 U57 address (0x20) and `ctrl_port = UDB_MCP23017_PORT_B`; call
+   `udb_board_init()`. Start with
    `optional_mask = 0`; mark a role optional only when that device is
    intentionally absent. Allow the conversion time before the first sample.
 3. Replace `pico_measure()`'s stub with `udb_board_measure(board, channel,
@@ -948,9 +990,11 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
 
 ## Known limitations / next steps
 
-- **No hardware run yet.** The RP2040 pin map in `src/udb_pins.h` is a
-  placeholder; verify it against the frozen schematic before energising any
-  output. The target voltage/current-limit hardware, high-side switches,
+- **No hardware run yet.** The RP2040 pin map in `src/udb_pins.h` is now
+  reconciled with the MCU schematic page but has not been validated on a real
+  board; verify it before energising any output. Only the GPIO/USB-CDC path is
+  compiled into the HAL today. The target voltage/current-limit hardware,
+  high-side switches,
   eFuse/PTC, discharge path, the RP2040 I²C backend and the
   INA226/INA228/MCP23017 drivers + udb_board composition layer are not wired
   into the HAL yet.

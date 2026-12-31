@@ -1,0 +1,764 @@
+{
+  "connections": [
+    {
+      "pin": "U55:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U55:2",
+      "kind": "netport",
+      "net": "RP_UART0_TX"
+    },
+    {
+      "pin": "U55:3",
+      "kind": "netport",
+      "net": "RP_UART0_RX"
+    },
+    {
+      "pin": "U55:4",
+      "kind": "netport",
+      "net": "RP_SWCLK"
+    },
+    {
+      "pin": "U55:5",
+      "kind": "netport",
+      "net": "RP_SWDIO"
+    },
+    {
+      "pin": "U55:6",
+      "kind": "netport",
+      "net": "ISO_I2C_SDA"
+    },
+    {
+      "pin": "U55:7",
+      "kind": "netport",
+      "net": "ISO_I2C_SCL"
+    },
+    {
+      "pin": "U55:8",
+      "kind": "netport",
+      "net": "RP_SWO"
+    },
+    {
+      "pin": "U55:9",
+      "kind": "netport",
+      "net": "RP_nRESET"
+    },
+    {
+      "pin": "U55:10",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U55:11",
+      "kind": "netport",
+      "net": "RP_UART1_TX"
+    },
+    {
+      "pin": "U55:12",
+      "kind": "netport",
+      "net": "RP_UART1_RX"
+    },
+    {
+      "pin": "U55:13",
+      "kind": "netport",
+      "net": "LCD_SCK"
+    },
+    {
+      "pin": "U55:14",
+      "kind": "netport",
+      "net": "LCD_MOSI"
+    },
+    {
+      "pin": "U55:15",
+      "kind": "netport",
+      "net": "LCD_BL"
+    },
+    {
+      "pin": "U55:16",
+      "kind": "netport",
+      "net": "LCD_CS"
+    },
+    {
+      "pin": "U55:17",
+      "kind": "netport",
+      "net": "LCD_DC"
+    },
+    {
+      "pin": "U55:18",
+      "kind": "netport",
+      "net": "LCD_RST"
+    },
+    {
+      "pin": "U55:19",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U55:20",
+      "kind": "netport",
+      "net": "RP_XIN"
+    },
+    {
+      "pin": "U55:21",
+      "kind": "netport",
+      "net": "RP_XOUT_DRV"
+    },
+    {
+      "pin": "U55:22",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U55:23",
+      "kind": "netport",
+      "net": "RP_1V1"
+    },
+    {
+      "pin": "U55:24",
+      "kind": "netport",
+      "net": "RP_DBG_SWCLK"
+    },
+    {
+      "pin": "U55:25",
+      "kind": "netport",
+      "net": "RP_DBG_SWDIO"
+    },
+    {
+      "pin": "U55:26",
+      "kind": "netport",
+      "net": "RP_RUN"
+    },
+    {
+      "pin": "U55:27",
+      "kind": "netport",
+      "net": "BUZZER_CTRL"
+    },
+    {
+      "pin": "U55:28",
+      "kind": "netport",
+      "net": "TARGET_EN"
+    },
+    {
+      "pin": "U55:29",
+      "kind": "netport",
+      "net": "EXT_EN"
+    },
+    {
+      "pin": "U55:30",
+      "kind": "netport",
+      "net": "EXT_RANGE_LOW"
+    },
+    {
+      "pin": "U55:31",
+      "kind": "netport",
+      "net": "VTREF_SENSE"
+    },
+    {
+      "pin": "U55:32",
+      "kind": "netport",
+      "net": "SOURCE_INT"
+    },
+    {
+      "pin": "U55:33",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U55:34",
+      "kind": "netport",
+      "net": "SOURCE_EXT"
+    },
+    {
+      "pin": "U55:35",
+      "kind": "netport",
+      "net": "EXP_GPIO0"
+    },
+    {
+      "pin": "U55:36",
+      "kind": "netport",
+      "net": "EXP_GPIO1"
+    },
+    {
+      "pin": "U55:37",
+      "kind": "netport",
+      "net": "EXP_GPIO2"
+    },
+    {
+      "pin": "U55:38",
+      "kind": "netport",
+      "net": "EXP_GPIO3"
+    },
+    {
+      "pin": "U55:39",
+      "kind": "netport",
+      "net": "MCP_INT_A"
+    },
+    {
+      "pin": "U55:40",
+      "kind": "netport",
+      "net": "MCP_INT_B"
+    },
+    {
+      "pin": "U55:42",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U55:43",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U55:44",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U55:45",
+      "kind": "netport",
+      "net": "RP_1V1"
+    },
+    {
+      "pin": "U55:46",
+      "kind": "netport",
+      "net": "RP_USB_DM_RAW"
+    },
+    {
+      "pin": "U55:47",
+      "kind": "netport",
+      "net": "RP_USB_DP_RAW"
+    },
+    {
+      "pin": "U55:48",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U55:49",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U55:50",
+      "kind": "netport",
+      "net": "RP_1V1"
+    },
+    {
+      "pin": "U55:51",
+      "kind": "netport",
+      "net": "RP_QSPI_SD3"
+    },
+    {
+      "pin": "U55:52",
+      "kind": "netport",
+      "net": "RP_QSPI_SCLK"
+    },
+    {
+      "pin": "U55:53",
+      "kind": "netport",
+      "net": "RP_QSPI_SD0"
+    },
+    {
+      "pin": "U55:54",
+      "kind": "netport",
+      "net": "RP_QSPI_SD2"
+    },
+    {
+      "pin": "U55:55",
+      "kind": "netport",
+      "net": "RP_QSPI_SD1"
+    },
+    {
+      "pin": "U55:56",
+      "kind": "netport",
+      "net": "RP_QSPI_SS"
+    },
+    {
+      "pin": "U55:57",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U56:1",
+      "kind": "netport",
+      "net": "RP_QSPI_SS"
+    },
+    {
+      "pin": "U56:2",
+      "kind": "netport",
+      "net": "RP_QSPI_SD1"
+    },
+    {
+      "pin": "U56:3",
+      "kind": "netport",
+      "net": "RP_QSPI_SD2"
+    },
+    {
+      "pin": "U56:4",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U56:5",
+      "kind": "netport",
+      "net": "RP_QSPI_SD0"
+    },
+    {
+      "pin": "U56:6",
+      "kind": "netport",
+      "net": "RP_QSPI_SCLK"
+    },
+    {
+      "pin": "U56:7",
+      "kind": "netport",
+      "net": "RP_QSPI_SD3"
+    },
+    {
+      "pin": "U56:8",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U57:1",
+      "kind": "netport",
+      "net": "CTRL_GPIO0"
+    },
+    {
+      "pin": "U57:2",
+      "kind": "netport",
+      "net": "CTRL_GPIO1"
+    },
+    {
+      "pin": "U57:3",
+      "kind": "netport",
+      "net": "CTRL_GPIO2"
+    },
+    {
+      "pin": "U57:4",
+      "kind": "netport",
+      "net": "CTRL_GPIO3"
+    },
+    {
+      "pin": "U57:5",
+      "kind": "netport",
+      "net": "IN_C2"
+    },
+    {
+      "pin": "U57:6",
+      "kind": "netport",
+      "net": "IN_C3"
+    },
+    {
+      "pin": "U57:7",
+      "kind": "netport",
+      "net": "IN_C4"
+    },
+    {
+      "pin": "U57:9",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U57:10",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U57:12",
+      "kind": "netport",
+      "net": "ISO_I2C_SCL"
+    },
+    {
+      "pin": "U57:13",
+      "kind": "netport",
+      "net": "ISO_I2C_SDA"
+    },
+    {
+      "pin": "U57:15",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U57:16",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U57:17",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "U57:18",
+      "kind": "netport",
+      "net": "MCP_RESET_N"
+    },
+    {
+      "pin": "U57:19",
+      "kind": "netport",
+      "net": "MCP_INT_B"
+    },
+    {
+      "pin": "U57:20",
+      "kind": "netport",
+      "net": "MCP_INT_A"
+    },
+    {
+      "pin": "U57:21",
+      "kind": "netport",
+      "net": "KEY_PWR"
+    },
+    {
+      "pin": "U57:22",
+      "kind": "netport",
+      "net": "KEY_RST"
+    },
+    {
+      "pin": "U57:23",
+      "kind": "netport",
+      "net": "KEY_MENU"
+    },
+    {
+      "pin": "U57:24",
+      "kind": "netport",
+      "net": "KEY_BOOT"
+    },
+    {
+      "pin": "U57:25",
+      "kind": "netport",
+      "net": "KEY_AUTO"
+    },
+    {
+      "pin": "U57:26",
+      "kind": "netport",
+      "net": "IN_C1"
+    },
+    {
+      "pin": "Y3:1",
+      "kind": "netport",
+      "net": "RP_XIN"
+    },
+    {
+      "pin": "Y3:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "Y3:3",
+      "kind": "netport",
+      "net": "RP_XOUT"
+    },
+    {
+      "pin": "Y3:4",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "SW6:1",
+      "kind": "netport",
+      "net": "RP_BOOTSEL_BTN"
+    },
+    {
+      "pin": "SW6:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "SW7:1",
+      "kind": "netport",
+      "net": "RP_RUN"
+    },
+    {
+      "pin": "SW7:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "J17:1",
+      "kind": "netport",
+      "net": "RP_DBG_SWDIO"
+    },
+    {
+      "pin": "J17:2",
+      "kind": "netport",
+      "net": "RP_DBG_SWCLK"
+    },
+    {
+      "pin": "J17:3",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "R215:1",
+      "kind": "netport",
+      "net": "RP_USB_DP_RAW"
+    },
+    {
+      "pin": "R215:2",
+      "kind": "netport",
+      "net": "RP_USB_DP"
+    },
+    {
+      "pin": "R216:1",
+      "kind": "netport",
+      "net": "RP_USB_DM_RAW"
+    },
+    {
+      "pin": "R216:2",
+      "kind": "netport",
+      "net": "RP_USB_DM"
+    },
+    {
+      "pin": "R217:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R217:2",
+      "kind": "netport",
+      "net": "RP_QSPI_SS"
+    },
+    {
+      "pin": "R218:1",
+      "kind": "netport",
+      "net": "RP_QSPI_SS"
+    },
+    {
+      "pin": "R218:2",
+      "kind": "netport",
+      "net": "RP_BOOTSEL_BTN"
+    },
+    {
+      "pin": "R219:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R219:2",
+      "kind": "netport",
+      "net": "RP_RUN"
+    },
+    {
+      "pin": "R220:1",
+      "kind": "netport",
+      "net": "RP_XOUT_DRV"
+    },
+    {
+      "pin": "R220:2",
+      "kind": "netport",
+      "net": "RP_XOUT"
+    },
+    {
+      "pin": "R221:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R221:2",
+      "kind": "netport",
+      "net": "MCP_RESET_N"
+    },
+    {
+      "pin": "R222:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R222:2",
+      "kind": "netport",
+      "net": "MCP_INT_A"
+    },
+    {
+      "pin": "R223:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R223:2",
+      "kind": "netport",
+      "net": "MCP_INT_B"
+    },
+    {
+      "pin": "C285:1",
+      "kind": "netport",
+      "net": "RP_XIN"
+    },
+    {
+      "pin": "C285:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C286:1",
+      "kind": "netport",
+      "net": "RP_XOUT"
+    },
+    {
+      "pin": "C286:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C287:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C287:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C288:1",
+      "kind": "netport",
+      "net": "RP_RUN"
+    },
+    {
+      "pin": "C288:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C289:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C289:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C290:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C290:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C291:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C291:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C292:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C292:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C293:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C293:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C294:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C294:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C295:1",
+      "kind": "netport",
+      "net": "RP_1V1"
+    },
+    {
+      "pin": "C295:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C296:1",
+      "kind": "netport",
+      "net": "RP_1V1"
+    },
+    {
+      "pin": "C296:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C297:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C297:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C298:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C298:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C299:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C299:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C300:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C300:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C301:1",
+      "kind": "netport",
+      "net": "RP_1V1"
+    },
+    {
+      "pin": "C301:2",
+      "kind": "netport",
+      "net": "GND"
+    },
+    {
+      "pin": "C302:1",
+      "kind": "netport",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C302:2",
+      "kind": "netport",
+      "net": "GND"
+    }
+  ]
+}
