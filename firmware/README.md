@@ -10,7 +10,8 @@ This directory contains the UDB-1 firmware groundwork for the **Full-Featured De
 - a hardware-independent **UI model** (`ui.c`, `ui.h`, `ui_font.h`): snapshot
   and dashboard line formatting, classic 5x7 font data and RGB565 row text
   rendering, six pages (Dashboard / Power / Measure / Keys / About / Settings),
-  MENU-key navigation and PWM backlight control, covered by 12 C cases plus 2 sanity checks, plus the RP2040
+  MENU-key navigation, PWM backlight control and two-press confirmation with
+  on-screen result/error notices, covered by 16 C cases plus 2 sanity checks, plus the RP2040
   **ST7789/SPI transport** (`ui_st7789.c`) and 250 ms **main-loop dashboard
   task** (`ui_app.c`);
 - **host-testable I2C device drivers** for the INA226 power monitor, the
@@ -197,10 +198,18 @@ and builds it inside `firmware/build/_deps/picotool` (needs network access once)
   rebuilt `ui.c`/`ui_st7789.c`/`ui_app.c` and linked `firmware.elf` without
   warnings. No hardware run; the backlight PWM, Settings page and AUTO-on-
   Settings behavior have not been validated on a panel.
-- `firmware.elf`: 946 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
-  linked with debug info; `firmware.uf2`: 151 KB, 301 blocks, RP2040 family,
-  flash address `0x10000000`. `arm-none-eabi-size`: text 82020, data 0,
-  bss 24188 (the core state plus UI row/screen buffers is static; no heap use).
+- After adding two-press confirmation and result/error notices (2026-12-31):
+  `make -C firmware test` → **188 tests OK** (16 C UI cases: 2 new pure
+  state/screen cases plus 2 new `ui_app` behavior cases that drive the actual
+  key/confirm/timeout/render path through the mock HAL and a fake display, plus
+  2 UI sanity checks; driver/board cases remain 83). The Pico SDK build rebuilt
+  `udb_core.c`/`ui.c`/`ui_app.c` and linked `firmware.elf` without warnings.
+  No hardware run; double-press behavior, the 3 s windows, notice colors and
+  the panel rendering of the feedback rows have not been validated on hardware.
+- `firmware.elf`: 961 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
+  linked with debug info; `firmware.uf2`: 154 KB, 308 blocks, RP2040 family,
+  flash address `0x10000000`. `arm-none-eabi-size`: text 83836, data 0,
+  bss 24216 (the core state plus UI row/screen buffers is static; no heap use).
 - Core 0 stack is raised from the 2 KiB Pico default to 3 KiB
   (`PICO_STACK_SIZE=0xC00`, `UDB_STACK_SIZE` overrides), verified in the map:
   `__StackBottom=0x20041400`, `__StackTop=0x20042000`.
@@ -243,7 +252,7 @@ firmware/
     ├── fake_i2c.{h,c}      deterministic fake I2C bus + INA226/INA228/MCP23017 register models + fault injection
     ├── driver_tests.c      C unit tests (TAP-style runner: --list / --run <name> / all)
     ├── test_drivers.py     unittest wrapper exposing each C driver case as its own test
-    ├── ui_tests.c          C UI model/font tests (TAP-style runner)
+    ├── ui_tests.c          C UI model/font/app tests (TAP-style runner)
     ├── test_ui.py          unittest wrapper exposing each C UI case as its own test
     └── test_ui_actions.py  local UI key actions through @uiaction
 ```
@@ -277,7 +286,7 @@ core, and no external driver library.
 | Local UI buzzer | **Wired:** `buzzer.beep` starts PWM0A on GPIO16 (256-count wrap, 50% duty, 2–4 kHz) into R146/Q21 low-side switch; core timer stops it after `ms` and leaves GPIO16 low. Mute setting not implemented | Simulated non-blocking timer reflected in `info.buzzer`; `@fail buzzer` injects E_HW; `@advance` expires it |
 | Self-test | **Partial:** quick reads U57 ctrl GPIOs (MCP23017 path), J14 exp GPIOs and U57 keys/IN_C masks; full additionally samples PD/target/ext-high/ext-low INA channels and plays a 20 ms buzzer chirp. No SPI/I²C loopback, eFuse/voltage-select, SWO or macro checks | Protocol tests for quick/full shape, key/IN_C masks, scope validation and HAL failure injection via `@fail gpio/ui/measure/buzzer`; host controls `@keys <mask>` and `@inc <mask>` |
 | Software overcurrent faults | **Wired as a partial eFuse substitute:** every 100 ms while target/ext is on (and on each sampled `measure.read`/telemetry value), target comparator > `ilim_ma` or ext comparator ≥ 5000 mA cuts that output, latches `E_OVERCURRENT` and emits `fault` + `power.state`; `info.target.fault`/`info.ext.fault` appear only while latched; `fault.clear` clears once outputs are off and stops the buzzer | `@load target/ext` over-limit scenarios, periodic and measure-path trips, `E_STATE` interlocks, `fault.clear`, no-fault clear; `info`/event shape |
-| Local display UI | **Wired:** `ui.c` captures/formats the 320×240 dashboard and renders 5×7 RGB565 text; `ui_st7789.c` drives J16 via SPI1 at 40 MHz (GPIO10 SCK, GPIO11 MOSI, GPIO13 CS, GPIO14 DC, GPIO15 RST) in landscape, with backlight GPIO12 PWM (20 kHz, 25/50/75/100%) and row-band GRAM writes; `ui_app.c` refreshes changed rows every 250 ms from the idle main loop. Five keys are polled every 50 ms with two-sample debounce and rising-edge detection: MENU cycles Dashboard -> Power -> Measure -> Keys -> About -> Settings; PWR toggles the target output via the core's SOURCE/VTREF/fault interlocks; RST emits a 20 ms nRESET pulse; AUTO toggles external range mode auto/high (on Settings it cycles backlight brightness); BOOT toggles BOOT0 (no automatic reset). No tearing control; panel init/orientation/INVON and timing are unvalidated | C UI suite (12 cases + 2 sanity): default/active/fault screens, Power/Measure/Keys/About/Settings pages, six-page cycle/navigation, footer clearing, key/IN_C display, A-glyph pixels, 2× scaling, fallback/clipping, state capture from a fake HAL; display transport is compile-checked only |
+| Local display UI | **Wired:** `ui.c` captures/formats the 320×240 dashboard and renders 5×7 RGB565 text; `ui_st7789.c` drives J16 via SPI1 at 40 MHz (GPIO10 SCK, GPIO11 MOSI, GPIO13 CS, GPIO14 DC, GPIO15 RST) in landscape, with backlight GPIO12 PWM (20 kHz, 25/50/75/100%) and row-band GRAM writes; `ui_app.c` refreshes changed rows every 250 ms from the idle main loop. Five keys are polled every 50 ms with two-sample debounce and rising-edge detection: MENU cycles Dashboard -> Power -> Measure -> Keys -> About -> Settings and cancels a pending prompt; PWR and RST need a matching second press within 3 s (yellow confirmation line); AUTO and BOOT run immediately and cancel any prompt; PWR toggles the target output via the core's SOURCE/VTREF/fault interlocks; RST emits a 20 ms nRESET pulse; AUTO toggles external range mode auto/high (on Settings it cycles backlight brightness); BOOT toggles BOOT0 (no automatic reset). Each action shows a green `LAST: ...` line for 3 s, or a red `LAST: ACTION FAILED (E_...)` line with the core error code. No tearing control; panel init/orientation/INVON and timing are unvalidated | C UI suite (16 cases + 2 sanity): default/active/fault screens, Power/Measure/Keys/About/Settings pages, six-page cycle/navigation, footer clearing, key/IN_C display, A-glyph pixels, 2× scaling, fallback/clipping, state capture from a fake HAL, confirmation state/timeout/wrap, feedback rows, and `ui_app` key/debounce/menu/backlight flow through a fake display; display transport is compile-checked only |
 | Serial | `"UDB1-" + RP2040 unique board id` | `UDB1-MOCK` |
 | Safety/state rules, protocol, telemetry, auto-range | **The same `udb_core.c`** | **The same `udb_core.c`** |
 
@@ -448,20 +457,28 @@ bands (the only framebuffer is a 10 KiB row buffer). `ui_app.c` is called from
 the idle main loop: it refreshes at most every 250 ms, redraws only changed
 rows, colors fault text red, and pauses while a blocking core command runs.
 All five keys are polled every 50 ms with a two-sample debounce and a
-rising-edge check. MENU cycles Dashboard -> Power -> Measure -> Keys -> About -> Settings.
-PWR toggles the
-target output through the same SOURCE/VTREF/fault interlocks as
-`power.target.on/off`; RST asserts the shared nRESET gate for 20 ms; AUTO
-toggles external range mode between auto and high, or cycles the backlight
-25/50/75/100% while the Settings page is showing; BOOT toggles BOOT0 only
-(use RST separately to reset the target). PWR/AUTO queue/flush `power.state`
-events immediately; failed actions leave state unchanged and have no on-screen
-error message. There is no tearing control. The single SPI
+rising-edge check. MENU cycles Dashboard -> Power -> Measure -> Keys -> About -> Settings
+and cancels any pending prompt. PWR and RST require two presses: the first
+arms a yellow `CONFIRM: PRESS PWR/RST AGAIN ... (Ns)` line for 3 s, and a
+matching second press within the window executes. A different gated key
+replaces the prompt; AUTO and BOOT cancel it and run immediately. After every
+action (including Settings backlight steps) a green `LAST: ...` line is shown
+for 3 s, or a red `LAST: ACTION FAILED (E_STATE|E_SAFETY|E_HW)` line when the
+shared core rejects or fails the action; `udb_core_ui_action_ex()` supplies
+the error code. PWR toggles the target output through the same
+SOURCE/VTREF/fault interlocks as `power.target.on/off`; RST asserts the shared
+nRESET gate for 20 ms; AUTO toggles external range mode between auto and high,
+or cycles the backlight 25/50/75/100% while the Settings page is showing; BOOT
+toggles BOOT0 only (use RST separately to reset the target). PWR/AUTO queue and
+flush `power.state` events immediately; failed actions leave state unchanged.
+There is no tearing control. The single SPI
 bus/refresh can add tens of milliseconds of main-loop latency on a full redraw.
 Panel init/orientation/inversion/SPI timing are unvalidated on hardware. Host
-tests cover formatting, pages/navigation, key actions via `@uiaction`, glyph pixels,
-scaling/fallback/clipping and state capture; the font table attribution/license
-is in [NOTICE.md](../NOTICE.md).
+tests cover formatting, pages/navigation, glyph pixels, scaling/fallback/
+clipping, fake-HAL state capture, the confirmation state machine and the
+`ui_app` key/timeout/render flow through a fake display; core key actions are
+also exercised via `@uiaction`; the font table attribution/license is in
+[NOTICE.md](../NOTICE.md).
 
 **U33 INA226 PD/input measurement is now wired** (2026-12-31): the same I2C0
 bus initializes U33 at 0x41 with `udb_ina226_default_config(10 mΩ, 5000 mA)`
@@ -924,7 +941,7 @@ Run them:
 ```bash
 make -C firmware driver-test    # C suite: 83 cases, TAP output
 make -C firmware ui-test        # C UI suite: 6 cases, TAP output
-make -C firmware test           # driver-test + ui-test + Python unittest (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 4 UI actions + 83 driver/board + 2 driver sanity + 12 UI + 2 UI sanity = 184)
+make -C firmware test           # driver-test + ui-test + Python unittest (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 4 UI actions + 83 driver/board + 2 driver sanity + 16 UI + 2 UI sanity = 188)
 ```
 
 `tests/test_drivers.py` queries `udb_driver_tests --list` and runs each case via
@@ -1217,7 +1234,7 @@ matches responses by id, collects events around each response, and exposes
 `advance()`, `control()`, and raw-line helpers for malformed-framing tests.
 Everything uses only the Python standard library.
 
-### Test coverage (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 4 UI actions + 83 driver/board + 2 driver sanity + 12 UI + 2 UI sanity = 184 unittest tests)
+### Test coverage (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 4 UI actions + 83 driver/board + 2 driver sanity + 16 UI + 2 UI sanity = 188 unittest tests)
 
 - `test_protocol.py` — `info` defaults/capabilities, id echo, unknown command,
   unknown fields ignored, error shape, missing args, malformed JSON corpus
@@ -1270,10 +1287,12 @@ Everything uses only the Python standard library.
 - `test_drivers.py` — 83 per-case driver/board tests plus 2 driver-binary
   sanity checks (binary built, cases discovered), so the Python report is
   extended by 85 tests.
-- `ui_tests.c` / `test_ui.py` — 12 C cases plus 2 UI-binary sanity checks:
+- `ui_tests.c` / `test_ui.py` — 16 C cases plus 2 UI-binary sanity checks:
   default/active/fault dashboard formatting, Power/Measure/Keys/About/Settings
   pages, six-page cycle/name, key/IN_C and timestamp display, A-glyph pixels, 2× scaling,
-  fallback/clipping and fake-HAL state capture.
+  fallback/clipping, fake-HAL state capture, the confirmation state machine/
+  timeout/wrap, feedback rows, and the `ui_app` debounce/confirm/menu/backlight
+  flow through a fake display.
 - `test_ui_actions.py` — local key-action path through `@uiaction`: PWR toggle
   with SOURCE/fault interlocks and events, AUTO range toggle with HAL failure,
   BOOT0 toggle with HAL failure, and the 20 ms reset pulse's virtual-clock
@@ -1350,16 +1369,18 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
   rather than latch a fault. `fault.clear` clears once outputs are off and does
   not probe the load; its simulator model is stricter (it still knows the
   simulated load).
-- **Display UI has six pages, backlight PWM and local key actions, but no hardware validation.**
+- **Display UI has six pages, backlight PWM, two-press confirmation and result notices, but no hardware validation.**
   The ST7789/SPI transport, 320×240 orientation, INVON polarity, 40 MHz timing
   and GPIO12 PWM backlight (20 kHz, 25/50/75/100% via AUTO on Settings) have
   not been validated on hardware. At 50 ms polling with two-sample
-  debounce, MENU cycles Dashboard/Power/Measure/Keys/About/Settings, PWR
-  toggles target power, RST
-  emits a 20 ms reset pulse, AUTO toggles ext range mode outside Settings,
-  and BOOT toggles
-  BOOT0 only (use RST separately). There is no confirmation prompt or on-screen
-  error feedback for failed actions, no tearing control; a full 28-row redraw can add tens of
+  debounce, MENU cycles Dashboard/Power/Measure/Keys/About/Settings and
+  cancels a pending prompt; PWR and RST need a matching second press within
+  3 s; PWR toggles target power and RST emits a 20 ms reset pulse; AUTO
+  toggles ext range mode outside Settings and BOOT toggles BOOT0 only (use RST
+  separately). Each action shows a 3 s `LAST: ...` line, or
+  `LAST: ACTION FAILED (E_...)` with the core error code; AUTO/BOOT cancel
+  prompts and run immediately, while MENU cancels and pages. There is no
+  tearing control; a full 28-row redraw can add tens of
   milliseconds of main-loop latency, and UI refresh pauses during blocking core
   commands.
 - No hardware eFuse/PTC or PD/DFP fault handling, PD/5V-only power budgeting,

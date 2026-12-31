@@ -183,4 +183,14 @@ void udb_core_tick(udb_core_t *core, udb_emit_fn emit, void *ctx);
 bool udb_core_ui_action(udb_core_t *core, udb_ui_action_t action,
                         udb_emit_fn emit, void *ctx);
 
+/*
+ * Same as udb_core_ui_action(), but when `error_code` is non-NULL it receives
+ * NULL on success or a static error code string on failure (for example
+ * "E_STATE", "E_SAFETY", "E_HW" or "E_ARG") so the local UI can show why a
+ * key action was rejected. The string must not be freed by the caller.
+ */
+bool udb_core_ui_action_ex(udb_core_t *core, udb_ui_action_t action,
+                           udb_emit_fn emit, void *ctx,
+                           const char **error_code);
+
 #endif /* UDB_CORE_H */

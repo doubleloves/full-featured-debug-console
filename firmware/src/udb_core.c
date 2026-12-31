@@ -1586,9 +1586,16 @@ void udb_core_handle_line(udb_core_t *core, const char *line, size_t len, udb_em
     flush_events(core, emit, ctx);
 }
 
-bool udb_core_ui_action(udb_core_t *core, udb_ui_action_t action,
-                        udb_emit_fn emit, void *ctx) {
+bool udb_core_ui_action_ex(udb_core_t *core, udb_ui_action_t action,
+                           udb_emit_fn emit, void *ctx,
+                           const char **error_code) {
+    if (error_code != NULL) {
+        *error_code = NULL;
+    }
     if (core == NULL || core->hal == NULL) {
+        if (error_code != NULL) {
+            *error_code = "E_HW";
+        }
         return false;
     }
     sync_source(core);
@@ -1642,12 +1649,22 @@ bool udb_core_ui_action(udb_core_t *core, udb_ui_action_t action,
             break;
         }
         default:
+            err.code = "E_ARG";
+            err.message = "invalid UI action";
             break;
     }
     if (emit != NULL) {
         flush_events(core, emit, ctx);
     }
+    if (!ok && error_code != NULL) {
+        *error_code = err.code;
+    }
     return ok;
+}
+
+bool udb_core_ui_action(udb_core_t *core, udb_ui_action_t action,
+                        udb_emit_fn emit, void *ctx) {
+    return udb_core_ui_action_ex(core, action, emit, ctx, NULL);
 }
 
 void udb_core_init(udb_core_t *core, const udb_hal_t *hal) {

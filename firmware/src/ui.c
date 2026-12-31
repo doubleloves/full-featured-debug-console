@@ -386,6 +386,148 @@ static void format_settings_body(const ui_state_t *state, ui_screen_t *screen) {
                    state->serial);
 }
 
+void ui_confirm_reset(ui_confirm_state_t *state) {
+    if (state == NULL) {
+        return;
+    }
+    state->pending = UI_CONFIRM_NONE;
+    state->armed_ms = 0;
+}
+
+bool ui_confirm_expired(ui_confirm_state_t *state, uint32_t now_ms) {
+    if (state == NULL || state->pending == UI_CONFIRM_NONE) {
+        return false;
+    }
+    if ((uint32_t)(now_ms - state->armed_ms) < UI_CONFIRM_TIMEOUT_MS) {
+        return false;
+    }
+    ui_confirm_reset(state);
+    return true;
+}
+
+uint32_t ui_confirm_ms_left(const ui_confirm_state_t *state, uint32_t now_ms) {
+    if (state == NULL || state->pending == UI_CONFIRM_NONE) {
+        return 0u;
+    }
+    uint32_t elapsed = (uint32_t)(now_ms - state->armed_ms);
+    if (elapsed >= UI_CONFIRM_TIMEOUT_MS) {
+        return 0u;
+    }
+    return UI_CONFIRM_TIMEOUT_MS - elapsed;
+}
+
+ui_confirm_result_t ui_confirm_key(ui_confirm_state_t *state,
+                                   udb_ui_action_t action, bool target_on,
+                                   uint32_t now_ms) {
+    if (state == NULL) {
+        return UI_CONFIRM_IGNORE;
+    }
+    (void)ui_confirm_expired(state, now_ms);
+    ui_confirm_t prompt;
+    switch (action) {
+        case UDB_UI_ACTION_PWR_TOGGLE:
+            prompt = target_on ? UI_CONFIRM_TARGET_OFF : UI_CONFIRM_TARGET_ON;
+            break;
+        case UDB_UI_ACTION_RESET_PULSE:
+            prompt = UI_CONFIRM_RESET;
+            break;
+        case UDB_UI_ACTION_AUTO_TOGGLE:
+        case UDB_UI_ACTION_BOOT_TOGGLE:
+            /* Non-destructive actions never ask for confirmation; pressing
+             * one cancels a pending PWR/RST prompt. */
+            ui_confirm_reset(state);
+            return UI_CONFIRM_IMMEDIATE;
+        default:
+            ui_confirm_reset(state);
+            return UI_CONFIRM_IGNORE;
+    }
+    if (state->pending == prompt) {
+        ui_confirm_reset(state);
+        return UI_CONFIRM_EXECUTE;
+    }
+    state->pending = prompt;
+    state->armed_ms = now_ms;
+    return UI_CONFIRM_PROMPT;
+}
+
+/* Feedback rows live at the bottom of the 26-row body: row 24 shows the last
+ * action result and row 25 shows a pending confirmation prompt. Pages only use
+ * rows 0..13, so both lines are free on every page. */
+static void write_feedback(ui_screen_t *screen, const ui_state_t *state) {
+    char *notice = screen->body[UI_BODY_LINES - 2];
+    size_t notice_cap = sizeof(screen->body[UI_BODY_LINES - 2]);
+    switch (state->notice) {
+        case UI_NOTICE_TARGET_ON:
+            (void)snprintf(notice, notice_cap, "LAST: TARGET TURNED ON");
+            break;
+        case UI_NOTICE_TARGET_OFF:
+            (void)snprintf(notice, notice_cap, "LAST: TARGET TURNED OFF");
+            break;
+        case UI_NOTICE_RESET:
+            (void)snprintf(notice, notice_cap, "LAST: RESET PULSE SENT");
+            break;
+        case UI_NOTICE_RANGE_AUTO:
+            (void)snprintf(notice, notice_cap, "LAST: EXT RANGE MODE AUTO");
+            break;
+        case UI_NOTICE_RANGE_HIGH:
+            (void)snprintf(notice, notice_cap, "LAST: EXT RANGE MODE HIGH");
+            break;
+        case UI_NOTICE_BOOT0_ON:
+            (void)snprintf(notice, notice_cap, "LAST: BOOT0 SET TO 1");
+            break;
+        case UI_NOTICE_BOOT0_OFF:
+            (void)snprintf(notice, notice_cap, "LAST: BOOT0 SET TO 0");
+            break;
+        case UI_NOTICE_BACKLIGHT:
+            (void)snprintf(notice, notice_cap, "LAST: BACKLIGHT %u%%",
+                           (unsigned)state->notice_arg);
+            break;
+        case UI_NOTICE_FAILED:
+            if (state->notice_error[0] != '\0') {
+                (void)snprintf(notice, notice_cap,
+                               "LAST: ACTION FAILED (%.20s)",
+                               state->notice_error);
+            } else {
+                (void)snprintf(notice, notice_cap, "LAST: ACTION FAILED");
+            }
+            break;
+        case UI_NOTICE_NONE:
+        default:
+            break;
+    }
+    if (state->confirm == UI_CONFIRM_NONE) {
+        return;
+    }
+    uint32_t secs = (state->confirm_ms_left + 999u) / 1000u;
+    if (secs == 0u) {
+        secs = 1u;
+    } else if (secs > 3u) {
+        secs = 3u;
+    }
+    char *prompt = screen->body[UI_BODY_LINES - 1];
+    size_t prompt_cap = sizeof(screen->body[UI_BODY_LINES - 1]);
+    switch (state->confirm) {
+        case UI_CONFIRM_TARGET_ON:
+            (void)snprintf(prompt, prompt_cap,
+                           "CONFIRM: PRESS PWR AGAIN FOR TARGET ON (%uS)",
+                           (unsigned)secs);
+            break;
+        case UI_CONFIRM_TARGET_OFF:
+            (void)snprintf(prompt, prompt_cap,
+                           "CONFIRM: PRESS PWR AGAIN FOR TARGET OFF (%uS)",
+                           (unsigned)secs);
+            break;
+        case UI_CONFIRM_RESET:
+            (void)snprintf(prompt, prompt_cap,
+                           "CONFIRM: PRESS RST AGAIN FOR RESET PULSE (%uS)",
+                           (unsigned)secs);
+            break;
+        case UI_CONFIRM_NONE:
+        default:
+            break;
+    }
+}
+
 void ui_format_screen(const ui_state_t *state, ui_screen_t *screen) {
     if (state == NULL || screen == NULL) {
         return;
@@ -417,26 +559,31 @@ void ui_format_screen(const ui_state_t *state, ui_screen_t *screen) {
     if (page == UI_PAGE_POWER) {
         format_power_body(state, screen);
         write_page_footer(screen, page);
+        write_feedback(screen, state);
         return;
     }
     if (page == UI_PAGE_MEASURE) {
         format_measure_body(state, screen);
         write_page_footer(screen, page);
+        write_feedback(screen, state);
         return;
     }
     if (page == UI_PAGE_KEYS) {
         format_keys_body(state, screen);
         write_page_footer(screen, page);
+        write_feedback(screen, state);
         return;
     }
     if (page == UI_PAGE_ABOUT) {
         format_about_body(state, screen);
         write_page_footer(screen, page);
+        write_feedback(screen, state);
         return;
     }
     if (page == UI_PAGE_SETTINGS) {
         format_settings_body(state, screen);
         write_page_footer(screen, page);
+        write_feedback(screen, state);
         return;
     }
 
@@ -529,6 +676,7 @@ void ui_format_screen(const ui_state_t *state, ui_screen_t *screen) {
     (void)snprintf(screen->body[12], sizeof(screen->body[12]), "SERIAL  : %.20s",
                    state->serial);
     write_page_footer(screen, page);
+    write_feedback(screen, state);
 }
 
 void ui_text_draw_row(uint16_t *buf, int width, int height, const char *text,

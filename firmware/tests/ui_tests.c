@@ -7,7 +7,52 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "hal_mock.h"
+#include "ui_app.h"
+
 static int g_failures;
+
+/* Fake ST7789 transport: ui_app.c redraws only changed rows, so remember the
+ * latest text drawn into each 8-pixel slot (y / 8). Header rows land in slots
+ * 0 and 2, body row i in slot 4 + i; feedback rows are slots 28 and 29. */
+#define APP_ROW_SLOTS 30
+#define APP_ROW_NOTICE 28
+#define APP_ROW_CONFIRM 29
+#define APP_KEY_PWR 0x01u
+#define APP_KEY_RST 0x02u
+#define APP_KEY_MENU 0x04u
+#define APP_KEY_BOOT 0x08u
+#define APP_KEY_AUTO 0x10u
+
+static char g_rows[APP_ROW_SLOTS][64];
+static uint8_t g_backlight_last;
+static int g_backlight_calls;
+static int g_draw_calls;
+
+void ui_st7789_init(void) {
+    memset(g_rows, 0, sizeof(g_rows));
+    g_backlight_last = 0u;
+    g_backlight_calls = 0;
+    g_draw_calls = 0;
+}
+
+void ui_st7789_set_backlight(uint8_t percent) {
+    g_backlight_last = percent;
+    g_backlight_calls++;
+}
+
+void ui_st7789_draw_text_row(uint16_t y, const char *text, uint8_t scale,
+                             uint16_t fg, uint16_t bg) {
+    (void)scale;
+    (void)fg;
+    (void)bg;
+    int slot = (int)(y / 8u);
+    if (slot >= 0 && slot < APP_ROW_SLOTS) {
+        (void)snprintf(g_rows[slot], sizeof(g_rows[slot]), "%.63s",
+                       text != NULL ? text : "");
+        g_draw_calls++;
+    }
+}
 
 #define CHECK(cond)                                                          \
     do {                                                                     \
@@ -278,6 +323,298 @@ static void settings_page(void) {
     check_str("body13", screen.body[13], "PAGE    : SETTINGS (MENU=NEXT)");
 }
 
+static void confirmation_state_machine(void) {
+    ui_confirm_state_t cs;
+    memset(&cs, 0, sizeof(cs));
+    ui_confirm_reset(&cs);
+    CHECK(cs.pending == UI_CONFIRM_NONE);
+    CHECK(ui_confirm_ms_left(&cs, 1000u) == 0u);
+
+    /* First PWR press while the target is off arms a TARGET ON prompt. */
+    CHECK(ui_confirm_key(&cs, UDB_UI_ACTION_PWR_TOGGLE, false, 1000u) ==
+          UI_CONFIRM_PROMPT);
+    CHECK(cs.pending == UI_CONFIRM_TARGET_ON);
+    CHECK(ui_confirm_ms_left(&cs, 1000u) == 3000u);
+    CHECK(ui_confirm_ms_left(&cs, 2500u) == 1500u);
+    /* Matching second press within the timeout executes and clears it. */
+    CHECK(ui_confirm_key(&cs, UDB_UI_ACTION_PWR_TOGGLE, false, 2000u) ==
+          UI_CONFIRM_EXECUTE);
+    CHECK(cs.pending == UI_CONFIRM_NONE);
+    CHECK(ui_confirm_ms_left(&cs, 2000u) == 0u);
+
+    /* Power-off uses its own prompt; RST replaces a pending PWR prompt. */
+    CHECK(ui_confirm_key(&cs, UDB_UI_ACTION_PWR_TOGGLE, true, 3000u) ==
+          UI_CONFIRM_PROMPT);
+    CHECK(cs.pending == UI_CONFIRM_TARGET_OFF);
+    CHECK(ui_confirm_key(&cs, UDB_UI_ACTION_RESET_PULSE, true, 3500u) ==
+          UI_CONFIRM_PROMPT);
+    CHECK(cs.pending == UI_CONFIRM_RESET);
+    CHECK(ui_confirm_key(&cs, UDB_UI_ACTION_RESET_PULSE, true, 3600u) ==
+          UI_CONFIRM_EXECUTE);
+    CHECK(cs.pending == UI_CONFIRM_NONE);
+
+    /* Timeout clears the prompt; the next press starts a new prompt. */
+    CHECK(ui_confirm_key(&cs, UDB_UI_ACTION_RESET_PULSE, true, 4000u) ==
+          UI_CONFIRM_PROMPT);
+    CHECK(ui_confirm_ms_left(&cs, 6999u) == 1u);
+    CHECK(!ui_confirm_expired(&cs, 6999u));
+    CHECK(ui_confirm_expired(&cs, 7000u));
+    CHECK(cs.pending == UI_CONFIRM_NONE);
+    CHECK(!ui_confirm_expired(&cs, 8000u)); /* nothing pending */
+    CHECK(ui_confirm_key(&cs, UDB_UI_ACTION_RESET_PULSE, true, 8000u) ==
+          UI_CONFIRM_PROMPT);
+
+    /* Non-destructive keys run immediately and cancel a pending prompt. */
+    CHECK(ui_confirm_key(&cs, UDB_UI_ACTION_AUTO_TOGGLE, true, 8100u) ==
+          UI_CONFIRM_IMMEDIATE);
+    CHECK(cs.pending == UI_CONFIRM_NONE);
+    CHECK(ui_confirm_key(&cs, UDB_UI_ACTION_BOOT_TOGGLE, true, 8200u) ==
+          UI_CONFIRM_IMMEDIATE);
+    CHECK(ui_confirm_key(&cs, UDB_UI_ACTION_PWR_TOGGLE, false, 8300u) ==
+          UI_CONFIRM_PROMPT);
+    CHECK(ui_confirm_key(&cs, UDB_UI_ACTION_BOOT_TOGGLE, false, 8400u) ==
+          UI_CONFIRM_IMMEDIATE);
+    CHECK(cs.pending == UI_CONFIRM_NONE);
+    CHECK(ui_confirm_key(&cs, (udb_ui_action_t)99, false, 8500u) ==
+          UI_CONFIRM_IGNORE);
+    CHECK(ui_confirm_key(NULL, UDB_UI_ACTION_PWR_TOGGLE, false, 0u) ==
+          UI_CONFIRM_IGNORE);
+
+    /* Timeout across a 32-bit clock wrap. */
+    CHECK(ui_confirm_key(&cs, UDB_UI_ACTION_RESET_PULSE, false, 0xFFFFF000u) ==
+          UI_CONFIRM_PROMPT);
+    CHECK(!ui_confirm_expired(&cs, 0xFFFFF800u)); /* 2048 ms */
+    CHECK(ui_confirm_expired(&cs, 0x00000000u));  /* 4096 ms wrapped */
+}
+
+static void confirm_and_notice_screen(void) {
+    ui_state_t state;
+    fill_active_state(&state);
+    state.confirm = UI_CONFIRM_TARGET_OFF;
+    state.confirm_ms_left = 2500u;
+    state.notice = UI_NOTICE_TARGET_ON;
+    ui_screen_t screen;
+    ui_format_screen(&state, &screen);
+    check_str("body0 unchanged", screen.body[0],
+              "SOURCE  : INT   VTREF: YES");
+    check_str("notice target on", screen.body[24],
+              "LAST: TARGET TURNED ON");
+    check_str("confirm target off", screen.body[25],
+              "CONFIRM: PRESS PWR AGAIN FOR TARGET OFF (3S)");
+
+    state.confirm = UI_CONFIRM_RESET;
+    state.confirm_ms_left = 1u;
+    state.notice = UI_NOTICE_BACKLIGHT;
+    state.notice_arg = 75u;
+    ui_format_screen(&state, &screen);
+    check_str("notice backlight", screen.body[24], "LAST: BACKLIGHT 75%");
+    check_str("confirm reset", screen.body[25],
+              "CONFIRM: PRESS RST AGAIN FOR RESET PULSE (1S)");
+
+    state.confirm = UI_CONFIRM_NONE;
+    state.notice = UI_NOTICE_FAILED;
+    (void)snprintf(state.notice_error, sizeof(state.notice_error), "%s",
+                   "E_STATE");
+    ui_format_screen(&state, &screen);
+    check_str("notice failure code", screen.body[24],
+              "LAST: ACTION FAILED (E_STATE)");
+    CHECK(screen.body[25][0] == '\0');
+
+    state.notice_error[0] = '\0';
+    ui_format_screen(&state, &screen);
+    check_str("notice failure bare", screen.body[24], "LAST: ACTION FAILED");
+
+    /* Feedback is rendered on every page, including Settings. */
+    state.page = UI_PAGE_SETTINGS;
+    state.confirm = UI_CONFIRM_TARGET_ON;
+    state.confirm_ms_left = 0u;
+    state.notice = UI_NOTICE_RESET;
+    ui_format_screen(&state, &screen);
+    check_str("settings footer", screen.body[13],
+              "PAGE    : SETTINGS (MENU=NEXT)");
+    check_str("settings notice", screen.body[24], "LAST: RESET PULSE SENT");
+    check_str("settings confirm", screen.body[25],
+              "CONFIRM: PRESS PWR AGAIN FOR TARGET ON (1S)");
+}
+
+typedef struct {
+    udb_mock_t mock;
+    udb_hal_t hal;
+    udb_core_t core;
+} app_env_t;
+
+static app_env_t g_app;
+
+static void app_env_init(app_env_t *env, udb_source_t source) {
+    udb_mock_init(&env->mock);
+    env->mock.source = source;
+    udb_mock_hal_init(&env->mock, &env->hal);
+    udb_core_init(&env->core, &env->hal);
+    env->mock.now_ms = 0u;
+    ui_app_init(&env->core, &env->hal, NULL, NULL);
+    /* One idle poll gives the debounce filter its baseline before a press. */
+    env->mock.now_ms = 50u;
+    ui_app_task(&env->core, &env->hal, NULL, NULL);
+}
+
+static void app_step(app_env_t *env, uint32_t ms) {
+    env->mock.now_ms += ms;
+    ui_app_task(&env->core, &env->hal, NULL, NULL);
+}
+
+static void app_press(app_env_t *env, uint8_t key) {
+    env->mock.keys_pressed = key;
+    app_step(env, 50u);
+    app_step(env, 50u); /* two equal samples -> debounced rising edge */
+    env->mock.keys_pressed = 0u;
+    app_step(env, 50u);
+    app_step(env, 50u);
+}
+
+static void ui_app_confirm_power(void) {
+    app_env_t *env = &g_app;
+    app_env_init(env, UDB_SOURCE_INT);
+    check_str("dashboard source", g_rows[4], "SOURCE  : INT   VTREF: NO");
+    CHECK(g_backlight_last == 100u && g_backlight_calls == 1);
+    CHECK(g_rows[APP_ROW_NOTICE][0] == '\0');
+    CHECK(g_rows[APP_ROW_CONFIRM][0] == '\0');
+
+    /* First PWR press only prompts; the target must stay off. */
+    app_press(env, APP_KEY_PWR);
+    CHECK(!env->core.target_on && !env->mock.target_on);
+    check_str("pwr on prompt", g_rows[APP_ROW_CONFIRM],
+              "CONFIRM: PRESS PWR AGAIN FOR TARGET ON (3S)");
+    CHECK(g_rows[APP_ROW_NOTICE][0] == '\0');
+
+    /* Matching second press executes and reports the result. */
+    app_press(env, APP_KEY_PWR);
+    CHECK(env->core.target_on && env->mock.target_on);
+    check_str("pwr on notice", g_rows[APP_ROW_NOTICE],
+              "LAST: TARGET TURNED ON");
+    CHECK(g_rows[APP_ROW_CONFIRM][0] == '\0');
+
+    /* Next press while ON prompts for power-off only. */
+    app_press(env, APP_KEY_PWR);
+    CHECK(env->core.target_on);
+    check_str("pwr off prompt", g_rows[APP_ROW_CONFIRM],
+              "CONFIRM: PRESS PWR AGAIN FOR TARGET OFF (3S)");
+
+    /* AUTO cancels a pending PWR prompt and toggles range immediately. */
+    app_press(env, APP_KEY_AUTO);
+    CHECK(env->core.target_on);
+    CHECK(env->core.range_mode == UDB_RANGE_MODE_HIGH);
+    CHECK(g_backlight_last == 100u);
+    check_str("auto notice", g_rows[APP_ROW_NOTICE],
+              "LAST: EXT RANGE MODE HIGH");
+    CHECK(g_rows[APP_ROW_CONFIRM][0] == '\0');
+
+    /* The result notice disappears after its 3 s window. */
+    app_step(env, 3000u);
+    CHECK(g_rows[APP_ROW_NOTICE][0] == '\0');
+
+    /* An unanswered prompt expires without changing the target. */
+    app_press(env, APP_KEY_PWR);
+    check_str("pwr off prompt 2", g_rows[APP_ROW_CONFIRM],
+              "CONFIRM: PRESS PWR AGAIN FOR TARGET OFF (3S)");
+    app_step(env, 3000u);
+    CHECK(env->core.target_on);
+    CHECK(g_rows[APP_ROW_CONFIRM][0] == '\0');
+
+    /* After expiry a single press prompts again instead of executing. */
+    app_press(env, APP_KEY_PWR);
+    CHECK(env->core.target_on);
+    check_str("pwr off prompt 3", g_rows[APP_ROW_CONFIRM],
+              "CONFIRM: PRESS PWR AGAIN FOR TARGET OFF (3S)");
+    app_press(env, APP_KEY_PWR);
+    CHECK(!env->core.target_on && !env->mock.target_on);
+    check_str("pwr off notice", g_rows[APP_ROW_NOTICE],
+              "LAST: TARGET TURNED OFF");
+
+    /* RST also needs two presses; the pulse still releases nRESET. */
+    app_step(env, 3000u);
+    app_press(env, APP_KEY_RST);
+    check_str("rst prompt", g_rows[APP_ROW_CONFIRM],
+              "CONFIRM: PRESS RST AGAIN FOR RESET PULSE (3S)");
+    CHECK(!env->mock.reset_asserted);
+    app_press(env, APP_KEY_RST);
+    check_str("rst notice", g_rows[APP_ROW_NOTICE], "LAST: RESET PULSE SENT");
+    CHECK(!env->mock.reset_asserted);
+}
+
+static void ui_app_debounce_menus_settings(void) {
+    app_env_t *env = &g_app;
+    app_env_init(env, UDB_SOURCE_INT);
+
+    /* A single 50 ms sample is rejected by the two-sample debounce. */
+    env->mock.keys_pressed = APP_KEY_PWR;
+    app_step(env, 50u);
+    env->mock.keys_pressed = 0u;
+    app_step(env, 50u);
+    app_step(env, 50u);
+    CHECK(!env->core.target_on);
+    CHECK(g_rows[APP_ROW_CONFIRM][0] == '\0');
+
+    /* BOOT is immediate and reports success. */
+    app_press(env, APP_KEY_BOOT);
+    CHECK(env->core.boot0 && env->mock.boot0);
+    check_str("boot notice", g_rows[APP_ROW_NOTICE], "LAST: BOOT0 SET TO 1");
+
+    /* A HAL failure is reported with its error code. */
+    CHECK(udb_mock_set_fail(&env->mock, "boot", true));
+    app_press(env, APP_KEY_BOOT);
+    CHECK(env->core.boot0 && env->mock.boot0);
+    check_str("boot failure notice", g_rows[APP_ROW_NOTICE],
+              "LAST: ACTION FAILED (E_HW)");
+    CHECK(udb_mock_set_fail(&env->mock, "boot", false));
+
+    /* A protocol-style rejection surfaces as E_STATE after confirmation. */
+    env->mock.source = UDB_SOURCE_OFF;
+    app_press(env, APP_KEY_PWR);
+    check_str("pwr rejected prompt", g_rows[APP_ROW_CONFIRM],
+              "CONFIRM: PRESS PWR AGAIN FOR TARGET ON (3S)");
+    app_press(env, APP_KEY_PWR);
+    CHECK(!env->core.target_on);
+    check_str("pwr failure notice", g_rows[APP_ROW_NOTICE],
+              "LAST: ACTION FAILED (E_STATE)");
+    env->mock.source = UDB_SOURCE_INT;
+    app_step(env, 3000u);
+
+    /* MENU cancels a pending RST prompt and advances the page. */
+    app_press(env, APP_KEY_RST);
+    check_str("rst prompt before menu", g_rows[APP_ROW_CONFIRM],
+              "CONFIRM: PRESS RST AGAIN FOR RESET PULSE (3S)");
+    app_press(env, APP_KEY_MENU);
+    check_str("menu header power", g_rows[0], "UDB-1 POWER STATUS");
+    check_str("menu footer power", g_rows[4 + 13],
+              "PAGE    : POWER (MENU=NEXT)");
+    CHECK(g_rows[APP_ROW_CONFIRM][0] == '\0');
+
+    /* Power -> Measure -> Keys -> About -> Settings. */
+    app_press(env, APP_KEY_MENU);
+    app_press(env, APP_KEY_MENU);
+    app_press(env, APP_KEY_MENU);
+    app_press(env, APP_KEY_MENU);
+    check_str("settings header", g_rows[0], "UDB-1 SETTINGS");
+    check_str("settings footer", g_rows[4 + 13],
+              "PAGE    : SETTINGS (MENU=NEXT)");
+
+    /* On Settings, RST still prompts; AUTO cancels the prompt, cycles the
+     * backlight and shows the percentage. */
+    app_press(env, APP_KEY_RST);
+    check_str("rst prompt on settings", g_rows[APP_ROW_CONFIRM],
+              "CONFIRM: PRESS RST AGAIN FOR RESET PULSE (3S)");
+    app_press(env, APP_KEY_AUTO);
+    CHECK(g_backlight_last == 25u);
+    CHECK(g_rows[APP_ROW_CONFIRM][0] == '\0');
+    check_str("backlight 25 notice", g_rows[APP_ROW_NOTICE],
+              "LAST: BACKLIGHT 25%");
+    app_press(env, APP_KEY_AUTO);
+    CHECK(g_backlight_last == 50u);
+    check_str("backlight 50 notice", g_rows[APP_ROW_NOTICE],
+              "LAST: BACKLIGHT 50%");
+    CHECK(g_backlight_calls >= 3);
+}
+
 static void text_render_a_glyph(void) {
     uint16_t buf[6 * 8];
     const uint16_t fg = 0xF800;
@@ -441,6 +778,10 @@ static const test_case_t g_tests[] = {
     {"keys_page", keys_page},
     {"about_page", about_page},
     {"settings_page", settings_page},
+    {"confirmation_state_machine", confirmation_state_machine},
+    {"confirm_and_notice_screen", confirm_and_notice_screen},
+    {"ui_app_confirm_power", ui_app_confirm_power},
+    {"ui_app_debounce_menus_settings", ui_app_debounce_menus_settings},
     {"page_cycle", page_cycle},
     {"text_render_a_glyph", text_render_a_glyph},
     {"text_scale_fallback_and_clip", text_scale_fallback_and_clip},

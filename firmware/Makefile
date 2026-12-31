@@ -3,7 +3,7 @@
 #   make -C firmware host        # build the host JSONL harness (build-host/udb_host)
 #   make -C firmware driver-build # build the C driver unit tests (build-host/udb_driver_tests)
 #   make -C firmware driver-test # build + run the C driver/board unit tests (udb_i2c, INA226, INA228, MCP23017, board)
-#   make -C firmware ui-build    # build the C UI model/text tests (build-host/udb_ui_tests)
+#   make -C firmware ui-build    # build the C UI model/text/app tests (build-host/udb_ui_tests)
 #   make -C firmware ui-test     # build + run the C UI tests
 #   make -C firmware test        # build harness + driver/UI tests, run C tests and Python unittest suite
 #   make -C firmware firmware    # cross-compile firmware.elf/.uf2 (needs Pico SDK)
@@ -28,10 +28,13 @@ DRIVER_TEST_SOURCES := tests/driver_tests.c tests/fake_i2c.c \
 DRIVER_TEST_HEADERS := src/udb_i2c.h src/udb_ina226.h src/udb_ina228.h \
 	src/udb_mcp23017.h src/udb_board.h src/udb_hal.h tests/fake_i2c.h
 
-# C UI model/font tests: hardware-independent formatting and text rendering.
-UI_TEST_CFLAGS := $(CFLAGS) -Isrc -Itests
-UI_TEST_SOURCES := tests/ui_tests.c src/ui.c
-UI_TEST_HEADERS := src/ui.h src/ui_font.h src/udb_core.h src/udb_hal.h
+# C UI model/font/app tests: formatting, text rendering and the key/confirmation
+# flow driven through ui_app.c with the mock HAL and a fake display transport.
+UI_TEST_CFLAGS := $(CFLAGS) -Isrc -Ihost -Itests
+UI_TEST_SOURCES := tests/ui_tests.c src/ui.c src/ui_app.c src/udb_core.c \
+	src/udb_json.c host/hal_mock.c
+UI_TEST_HEADERS := src/ui.h src/ui_font.h src/ui_app.h src/udb_core.h \
+	src/udb_hal.h src/udb_json.h host/hal_mock.h
 
 PICO_SDK_PATH ?= $(HOME)/pico-sdk
 PICO_BOARD ?= pico

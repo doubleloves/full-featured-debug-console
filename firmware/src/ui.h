@@ -43,6 +43,44 @@ typedef enum {
     UI_PAGE_COUNT
 } ui_page_t;
 
+/* Two-press confirmation for destructive local key actions. The first PWR or
+ * RST press arms a prompt; a matching second press within the timeout returns
+ * UI_CONFIRM_EXECUTE. AUTO/BOOT are never gated (UI_CONFIRM_IMMEDIATE). */
+#define UI_CONFIRM_TIMEOUT_MS 3000u
+
+typedef enum {
+    UI_CONFIRM_NONE = 0,
+    UI_CONFIRM_TARGET_ON,
+    UI_CONFIRM_TARGET_OFF,
+    UI_CONFIRM_RESET
+} ui_confirm_t;
+
+typedef struct {
+    ui_confirm_t pending;
+    uint32_t armed_ms;
+} ui_confirm_state_t;
+
+typedef enum {
+    UI_CONFIRM_PROMPT = 0, /* first press: prompt armed, do not execute */
+    UI_CONFIRM_EXECUTE,    /* matching second press in time: execute now */
+    UI_CONFIRM_IMMEDIATE,  /* action is not gated: execute now */
+    UI_CONFIRM_IGNORE      /* invalid action: do nothing */
+} ui_confirm_result_t;
+
+/* Transient result line shown under the page content after a key action. */
+typedef enum {
+    UI_NOTICE_NONE = 0,
+    UI_NOTICE_TARGET_ON,
+    UI_NOTICE_TARGET_OFF,
+    UI_NOTICE_RESET,
+    UI_NOTICE_RANGE_AUTO,
+    UI_NOTICE_RANGE_HIGH,
+    UI_NOTICE_BOOT0_ON,
+    UI_NOTICE_BOOT0_OFF,
+    UI_NOTICE_BACKLIGHT,
+    UI_NOTICE_FAILED
+} ui_notice_t;
+
 typedef struct {
     ui_page_t page;
     uint32_t clock_ms;
@@ -68,6 +106,13 @@ typedef struct {
     bool buzzer_active;
     uint32_t buzzer_hz;
     uint8_t backlight_percent;
+
+    /* Optional transient feedback supplied by ui_app.c (defaults to NONE). */
+    ui_confirm_t confirm;
+    uint32_t confirm_ms_left;
+    ui_notice_t notice;
+    uint8_t notice_arg;      /* backlight percent for UI_NOTICE_BACKLIGHT */
+    char notice_error[16];   /* error code for UI_NOTICE_FAILED */
 
     bool inputs_ok;
     uint8_t keys_pressed; /* bit0..4 = PWR/RST/MENU/BOOT/AUTO, 1 = pressed */
@@ -100,6 +145,21 @@ void ui_format_screen(const ui_state_t *state, ui_screen_t *screen);
 /* Page navigation (currently driven by the MENU key in ui_app.c). */
 const char *ui_page_name(ui_page_t page);
 ui_page_t ui_page_next(ui_page_t page);
+
+/*
+ * Confirmation state machine (pure, host-testable). Call ui_confirm_key() for
+ * each debounced key action; execute the action only when it returns
+ * UI_CONFIRM_EXECUTE or UI_CONFIRM_IMMEDIATE. `target_on` chooses the PWR
+ * prompt (turning on vs. off). A different gated action replaces the pending
+ * prompt; AUTO/BOOT cancel any pending prompt and run immediately. A prompt
+ * expires after UI_CONFIRM_TIMEOUT_MS.
+ */
+void ui_confirm_reset(ui_confirm_state_t *state);
+ui_confirm_result_t ui_confirm_key(ui_confirm_state_t *state,
+                                   udb_ui_action_t action, bool target_on,
+                                   uint32_t now_ms);
+bool ui_confirm_expired(ui_confirm_state_t *state, uint32_t now_ms);
+uint32_t ui_confirm_ms_left(const ui_confirm_state_t *state, uint32_t now_ms);
 
 /* Fill a width*height RGB565 buffer with bg and draw one line of text using
  * the 5x7 font at scale 1 or 2. Text is clipped to the buffer; unsupported
