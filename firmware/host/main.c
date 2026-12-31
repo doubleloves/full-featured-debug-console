@@ -15,6 +15,7 @@
  *   @pin ctrl|exp <ch> 0|1    set the input-pin level for GPIO ch 0..3
  *   @keys <mask>              set MCP23017 key mask (bits 0..4, 1 = pressed)
  *   @inc <mask>               set IN_C1..4 raw levels (bits 0..3)
+ *   @uiaction pwr|rst|auto|boot  perform a local UI key action
  *   @fail <op> 0|1            inject a HAL failure; op is target_set, target_on,
  *                             target_off, ext_on, ext_off, ext_range_set,
  *                             measure, gpio, boot, reset, buzzer or ui
@@ -147,6 +148,24 @@ static bool handle_control(char *line) {
             return false;
         }
         g_mock.in_c = (uint8_t)mask;
+    } else if (strcmp(cmd, "uiaction") == 0) {
+        char action[16];
+        if (sscanf(line, "@uiaction %15s", action) != 1) {
+            return false;
+        }
+        udb_ui_action_t act;
+        if (strcmp(action, "pwr") == 0) {
+            act = UDB_UI_ACTION_PWR_TOGGLE;
+        } else if (strcmp(action, "rst") == 0) {
+            act = UDB_UI_ACTION_RESET_PULSE;
+        } else if (strcmp(action, "auto") == 0) {
+            act = UDB_UI_ACTION_AUTO_TOGGLE;
+        } else if (strcmp(action, "boot") == 0) {
+            act = UDB_UI_ACTION_BOOT_TOGGLE;
+        } else {
+            return false;
+        }
+        (void)udb_core_ui_action(&g_core, act, emit_line, NULL);
     } else if (strcmp(cmd, "fail") == 0) {
         char op[32];
         long value = 0;

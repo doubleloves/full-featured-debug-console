@@ -15,7 +15,11 @@
 
 #define UI_REFRESH_MS 250u
 #define UI_KEY_POLL_MS 50u
+#define UI_KEY_PWR 0x01u
+#define UI_KEY_RST 0x02u
 #define UI_KEY_MENU 0x04u
+#define UI_KEY_BOOT 0x08u
+#define UI_KEY_AUTO 0x10u
 #define UI_COLOR_BG 0x0000u
 #define UI_COLOR_HEADER 0x07FFu
 #define UI_COLOR_HEADER2 0xBDF7u
@@ -28,13 +32,14 @@ static bool s_shown_valid;
 static uint32_t s_last_refresh_ms;
 static uint32_t s_last_key_ms;
 static ui_page_t s_page = UI_PAGE_DASHBOARD;
-static bool s_page_dirty;
+static bool s_force_refresh;
 static bool s_keys_raw_valid;
 static uint8_t s_keys_raw;
 static uint8_t s_keys_stable;
 static uint8_t s_keys_prev;
 
-static void poll_keys(udb_hal_t *hal) {
+static void poll_keys(udb_core_t *core, udb_hal_t *hal, udb_emit_fn emit,
+                      void *ctx) {
     if (hal->ui_inputs == NULL) {
         s_keys_raw_valid = false;
         return;
@@ -60,11 +65,30 @@ static void poll_keys(udb_hal_t *hal) {
     } else {
         s_keys_raw = keys;
     }
-    bool menu_now = (s_keys_stable & UI_KEY_MENU) != 0u;
-    bool menu_prev = (s_keys_prev & UI_KEY_MENU) != 0u;
-    if (menu_now && !menu_prev) {
+    uint8_t pressed = (uint8_t)(s_keys_stable & (uint8_t)~s_keys_prev);
+    if ((pressed & UI_KEY_MENU) != 0u) {
         s_page = ui_page_next(s_page);
-        s_page_dirty = true;
+        s_force_refresh = true;
+    }
+    if ((pressed & UI_KEY_PWR) != 0u) {
+        if (udb_core_ui_action(core, UDB_UI_ACTION_PWR_TOGGLE, emit, ctx)) {
+            s_force_refresh = true;
+        }
+    }
+    if ((pressed & UI_KEY_RST) != 0u) {
+        if (udb_core_ui_action(core, UDB_UI_ACTION_RESET_PULSE, emit, ctx)) {
+            s_force_refresh = true;
+        }
+    }
+    if ((pressed & UI_KEY_BOOT) != 0u) {
+        if (udb_core_ui_action(core, UDB_UI_ACTION_BOOT_TOGGLE, emit, ctx)) {
+            s_force_refresh = true;
+        }
+    }
+    if ((pressed & UI_KEY_AUTO) != 0u) {
+        if (udb_core_ui_action(core, UDB_UI_ACTION_AUTO_TOGGLE, emit, ctx)) {
+            s_force_refresh = true;
+        }
     }
     s_keys_prev = s_keys_stable;
 }
@@ -100,34 +124,34 @@ static void draw_screen(const ui_screen_t *screen) {
     s_shown_valid = true;
 }
 
-void ui_app_init(udb_core_t *core, udb_hal_t *hal) {
+void ui_app_init(udb_core_t *core, udb_hal_t *hal, udb_emit_fn emit, void *ctx) {
     s_shown_valid = false;
     s_last_refresh_ms = 0;
     s_last_key_ms = 0;
     s_page = UI_PAGE_DASHBOARD;
-    s_page_dirty = false;
+    s_force_refresh = false;
     s_keys_raw_valid = false;
     ui_st7789_init();
     if (core != NULL && hal != NULL) {
-        ui_app_task(core, hal);
+        ui_app_task(core, hal, emit, ctx);
     }
 }
 
-void ui_app_task(udb_core_t *core, udb_hal_t *hal) {
+void ui_app_task(udb_core_t *core, udb_hal_t *hal, udb_emit_fn emit, void *ctx) {
     if (core == NULL || hal == NULL) {
         return;
     }
     uint32_t now = (hal->now_ms != NULL) ? hal->now_ms(hal->ctx) : 0u;
     if ((uint32_t)(now - s_last_key_ms) >= UI_KEY_POLL_MS) {
-        poll_keys(hal);
+        poll_keys(core, hal, emit, ctx);
         s_last_key_ms = now;
     }
-    if (s_shown_valid && !s_page_dirty &&
+    if (s_shown_valid && !s_force_refresh &&
         (uint32_t)(now - s_last_refresh_ms) < UI_REFRESH_MS) {
         return;
     }
     s_last_refresh_ms = now;
-    s_page_dirty = false;
+    s_force_refresh = false;
 
     ui_state_t state;
     ui_screen_t screen;

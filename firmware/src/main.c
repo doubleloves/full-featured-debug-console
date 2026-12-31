@@ -41,7 +41,7 @@ int main(void) {
 
     hal_pico_init(&g_hal);
     udb_core_init(&g_core, &g_hal);
-    ui_app_init(&g_core, &g_hal);
+    ui_app_init(&g_core, &g_hal, emit_line, NULL);
 
     for (;;) {
         int ch = getchar_timeout_us(0);
@@ -50,7 +50,7 @@ int main(void) {
              * (roughly once per millisecond; USB CDC receive is interrupt
              * driven). */
             udb_core_tick(&g_core, emit_line, NULL);
-            ui_app_task(&g_core, &g_hal);
+            ui_app_task(&g_core, &g_hal, emit_line, NULL);
             sleep_us(1000);
             continue;
         }

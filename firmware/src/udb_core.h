@@ -81,6 +81,18 @@ typedef enum {
  * past return unless copied. */
 typedef void (*udb_emit_fn)(void *ctx, const char *line);
 
+/* Local UI key actions, invoked by ui_app.c rather than the JSONL protocol.
+ * PWR toggles the target output (same interlocks as power.target.on/off),
+ * RESET emits a 20 ms shared nRESET pulse, AUTO toggles the external range
+ * mode between auto and high, and BOOT toggles BOOT0. */
+typedef enum {
+    UDB_UI_ACTION_PWR_TOGGLE = 0,
+    UDB_UI_ACTION_RESET_PULSE,
+    UDB_UI_ACTION_AUTO_TOGGLE,
+    UDB_UI_ACTION_BOOT_TOGGLE,
+    UDB_UI_ACTION_COUNT
+} udb_ui_action_t;
+
 typedef struct {
     const udb_hal_t *hal;
 
@@ -160,5 +172,15 @@ void udb_core_handle_line(udb_core_t *core, const char *line, size_t len,
  * Call frequently from the main loop; blocking commands call it internally.
  */
 void udb_core_tick(udb_core_t *core, udb_emit_fn emit, void *ctx);
+
+/*
+ * Perform a local UI key action. Returns true when the action succeeded and
+ * emits any resulting power.state events through `emit` (when non-NULL).
+ * PWR/AUTO use the same SOURCE/VTREF/fault interlocks as the protocol
+ * commands; BOOT leaves core->boot0 unchanged on HAL failure. RESET blocks for
+ * 20 ms and pumps events/tick while the shared nRESET gate is asserted.
+ */
+bool udb_core_ui_action(udb_core_t *core, udb_ui_action_t action,
+                        udb_emit_fn emit, void *ctx);
 
 #endif /* UDB_CORE_H */

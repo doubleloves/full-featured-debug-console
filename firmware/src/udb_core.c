@@ -1586,6 +1586,70 @@ void udb_core_handle_line(udb_core_t *core, const char *line, size_t len, udb_em
     flush_events(core, emit, ctx);
 }
 
+bool udb_core_ui_action(udb_core_t *core, udb_ui_action_t action,
+                        udb_emit_fn emit, void *ctx) {
+    if (core == NULL || core->hal == NULL) {
+        return false;
+    }
+    sync_source(core);
+    bool ok = false;
+    udb_error_t err;
+    err.code = "E_HW";
+    err.message = "UI action failed";
+
+    switch (action) {
+        case UDB_UI_ACTION_PWR_TOGGLE:
+            /* Reuse the protocol handlers so SOURCE/VTREF/fault interlocks,
+             * event ordering and state updates stay identical. */
+            ok = core->target_on ? cmd_power_target_off(core, 0, &err)
+                                 : cmd_power_target_on(core, 0, &err);
+            break;
+        case UDB_UI_ACTION_RESET_PULSE:
+            if (core->hal->reset_assert != NULL &&
+                core->hal->reset_release != NULL &&
+                core->hal->reset_assert(core->hal->ctx) == 0) {
+                if (emit != NULL) {
+                    core_wait(core, 20u, emit, ctx);
+                } else if (core->hal->delay_ms != NULL) {
+                    core->hal->delay_ms(core->hal->ctx, 20u);
+                }
+                ok = core->hal->reset_release(core->hal->ctx) == 0;
+            }
+            break;
+        case UDB_UI_ACTION_AUTO_TOGGLE: {
+            udb_range_mode_t mode =
+                (core->range_mode == UDB_RANGE_MODE_AUTO) ? UDB_RANGE_MODE_HIGH
+                                                          : UDB_RANGE_MODE_AUTO;
+            if (core->hal->ext_range_set(core->hal->ctx, UDB_RANGE_HIGH) == 0) {
+                bool changed = (core->range_mode != mode) ||
+                               (core->ext_range != UDB_RANGE_HIGH);
+                core->range_mode = mode;
+                core->ext_range = UDB_RANGE_HIGH;
+                if (changed) {
+                    queue_power_state(core);
+                }
+                ok = true;
+            }
+            break;
+        }
+        case UDB_UI_ACTION_BOOT_TOGGLE: {
+            bool new_boot0 = !core->boot0;
+            if (core->hal->boot_set != NULL &&
+                core->hal->boot_set(core->hal->ctx, new_boot0, core->boot1) == 0) {
+                core->boot0 = new_boot0;
+                ok = true;
+            }
+            break;
+        }
+        default:
+            break;
+    }
+    if (emit != NULL) {
+        flush_events(core, emit, ctx);
+    }
+    return ok;
+}
+
 void udb_core_init(udb_core_t *core, const udb_hal_t *hal) {
     if (core == NULL || hal == NULL) {
         return;
