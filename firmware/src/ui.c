@@ -137,6 +137,8 @@ const char *ui_page_name(ui_page_t page) {
             return "KEYS";
         case UI_PAGE_ABOUT:
             return "ABOUT";
+        case UI_PAGE_SETTINGS:
+            return "SETTINGS";
         case UI_PAGE_DASHBOARD:
         default:
             return "DASHBOARD";
@@ -154,6 +156,8 @@ ui_page_t ui_page_next(ui_page_t page) {
         case UI_PAGE_KEYS:
             return UI_PAGE_ABOUT;
         case UI_PAGE_ABOUT:
+            return UI_PAGE_SETTINGS;
+        case UI_PAGE_SETTINGS:
         default:
             return UI_PAGE_DASHBOARD;
     }
@@ -306,7 +310,7 @@ static void format_keys_body(const ui_state_t *state, ui_screen_t *screen) {
                    state->boot1 ? '1' : '0');
     (void)snprintf(screen->body[5], sizeof(screen->body[5]), "MENU    : next page");
     (void)snprintf(screen->body[6], sizeof(screen->body[6]),
-                   "PWR/RST/BOOT/AUTO : reserved");
+                   "PWR/RST/BOOT/AUTO: actions");
     if (state->telemetry_active) {
         (void)snprintf(screen->body[8], sizeof(screen->body[8]),
                        "TELEMETRY: ON %u ms", (unsigned)state->telemetry_interval_ms);
@@ -355,7 +359,31 @@ static void format_about_body(const ui_state_t *state, ui_screen_t *screen) {
                    state->serial);
     (void)snprintf(screen->body[10], sizeof(screen->body[10]), "MENU    : next page");
     (void)snprintf(screen->body[11], sizeof(screen->body[11]),
-                   "PWR/RST/BOOT/AUTO : reserved");
+                   "PWR/RST/BOOT/AUTO: actions");
+}
+
+static void format_settings_body(const ui_state_t *state, ui_screen_t *screen) {
+    (void)snprintf(screen->body[0], sizeof(screen->body[0]), "APPEARANCE");
+    (void)snprintf(screen->body[1], sizeof(screen->body[1]),
+                   "BACKLIGHT: %u %% (25/50/75/100)",
+                   (unsigned)state->backlight_percent);
+    (void)snprintf(screen->body[2], sizeof(screen->body[2]),
+                   "DISPLAY  : ST7789V 320x240");
+    (void)snprintf(screen->body[3], sizeof(screen->body[3]),
+                   "FONT     : classic 5x7");
+    (void)snprintf(screen->body[4], sizeof(screen->body[4]),
+                   "REFRESH  : 250 ms");
+    (void)snprintf(screen->body[5], sizeof(screen->body[5]),
+                   "KEY POLL : 50 ms / 2-sample");
+    (void)snprintf(screen->body[7], sizeof(screen->body[7]), "PAGES    : %u",
+                   (unsigned)UI_PAGE_COUNT);
+    (void)snprintf(screen->body[8], sizeof(screen->body[8]), "MENU    : next page");
+    (void)snprintf(screen->body[9], sizeof(screen->body[9]),
+                   "AUTO    : brightness on this page");
+    (void)snprintf(screen->body[10], sizeof(screen->body[10]),
+                   "PWR/RST/BOOT: global actions");
+    (void)snprintf(screen->body[12], sizeof(screen->body[12]), "SERIAL  : %.20s",
+                   state->serial);
 }
 
 void ui_format_screen(const ui_state_t *state, ui_screen_t *screen) {
@@ -379,6 +407,8 @@ void ui_format_screen(const ui_state_t *state, ui_screen_t *screen) {
         title = "UDB-1 KEYS / INPUTS";
     } else if (page == UI_PAGE_ABOUT) {
         title = "UDB-1 ABOUT";
+    } else if (page == UI_PAGE_SETTINGS) {
+        title = "UDB-1 SETTINGS";
     }
     (void)snprintf(screen->header[0], sizeof(screen->header[0]), "%.26s", title);
     (void)snprintf(screen->header[1], sizeof(screen->header[1]),
@@ -401,6 +431,11 @@ void ui_format_screen(const ui_state_t *state, ui_screen_t *screen) {
     }
     if (page == UI_PAGE_ABOUT) {
         format_about_body(state, screen);
+        write_page_footer(screen, page);
+        return;
+    }
+    if (page == UI_PAGE_SETTINGS) {
+        format_settings_body(state, screen);
         write_page_footer(screen, page);
         return;
     }

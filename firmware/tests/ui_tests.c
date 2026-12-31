@@ -202,7 +202,7 @@ static void keys_page(void) {
     check_str("body2", screen.body[2], "BOOT    : BOOT0=1 BOOT1=0");
     check_str("body3", screen.body[3], "RAW     : keys=0x15 in_c=0x0A");
     check_str("body5", screen.body[5], "MENU    : next page");
-    check_str("body6", screen.body[6], "PWR/RST/BOOT/AUTO : reserved");
+    check_str("body6", screen.body[6], "PWR/RST/BOOT/AUTO: actions");
     check_str("body8", screen.body[8], "TELEMETRY: ON 100 ms");
     check_str("body9", screen.body[9], "BUZZER  : ON 2700 Hz");
     check_str("body10", screen.body[10], "FAULTS  : TARGET E_OVERCURRENT");
@@ -231,7 +231,7 @@ static void about_page(void) {
     check_str("body7", screen.body[7], "UI       : 3 pages / 5x7 font");
     check_str("body8", screen.body[8], "SERIAL   : UDB1-ABOUT");
     check_str("body10", screen.body[10], "MENU    : next page");
-    check_str("body11", screen.body[11], "PWR/RST/BOOT/AUTO : reserved");
+    check_str("body11", screen.body[11], "PWR/RST/BOOT/AUTO: actions");
     check_str("body13", screen.body[13], "PAGE    : ABOUT (MENU=NEXT)");
 }
 
@@ -247,9 +247,35 @@ static void page_cycle(void) {
     page = ui_page_next(page);
     check_str("name4", ui_page_name(page), "ABOUT");
     page = ui_page_next(page);
+    check_str("name5", ui_page_name(page), "SETTINGS");
+    page = ui_page_next(page);
     CHECK(page == UI_PAGE_DASHBOARD);
     check_str("invalid", ui_page_name((ui_page_t)99), "DASHBOARD");
     CHECK(ui_page_next((ui_page_t)99) == UI_PAGE_DASHBOARD);
+}
+
+static void settings_page(void) {
+    ui_state_t state;
+    memset(&state, 0, sizeof(state));
+    state.page = UI_PAGE_SETTINGS;
+    state.backlight_percent = 75;
+    (void)snprintf(state.fw, sizeof(state.fw), "0.1.0");
+    (void)snprintf(state.serial, sizeof(state.serial), "UDB1-SET");
+    ui_screen_t screen;
+    ui_format_screen(&state, &screen);
+    check_str("header0", screen.header[0], "UDB-1 SETTINGS");
+    check_str("body0", screen.body[0], "APPEARANCE");
+    check_str("body1", screen.body[1], "BACKLIGHT: 75 % (25/50/75/100)");
+    check_str("body2", screen.body[2], "DISPLAY  : ST7789V 320x240");
+    check_str("body3", screen.body[3], "FONT     : classic 5x7");
+    check_str("body4", screen.body[4], "REFRESH  : 250 ms");
+    check_str("body5", screen.body[5], "KEY POLL : 50 ms / 2-sample");
+    check_str("body7", screen.body[7], "PAGES    : 6");
+    check_str("body8", screen.body[8], "MENU    : next page");
+    check_str("body9", screen.body[9], "AUTO    : brightness on this page");
+    check_str("body10", screen.body[10], "PWR/RST/BOOT: global actions");
+    check_str("body12", screen.body[12], "SERIAL  : UDB1-SET");
+    check_str("body13", screen.body[13], "PAGE    : SETTINGS (MENU=NEXT)");
 }
 
 static void text_render_a_glyph(void) {
@@ -414,6 +440,7 @@ static const test_case_t g_tests[] = {
     {"measure_page", measure_page},
     {"keys_page", keys_page},
     {"about_page", about_page},
+    {"settings_page", settings_page},
     {"page_cycle", page_cycle},
     {"text_render_a_glyph", text_render_a_glyph},
     {"text_scale_fallback_and_clip", text_scale_fallback_and_clip},

@@ -39,6 +39,7 @@ typedef enum {
     UI_PAGE_MEASURE,
     UI_PAGE_KEYS,
     UI_PAGE_ABOUT,
+    UI_PAGE_SETTINGS,
     UI_PAGE_COUNT
 } ui_page_t;
 
@@ -66,6 +67,7 @@ typedef struct {
 
     bool buzzer_active;
     uint32_t buzzer_hz;
+    uint8_t backlight_percent;
 
     bool inputs_ok;
     uint8_t keys_pressed; /* bit0..4 = PWR/RST/MENU/BOOT/AUTO, 1 = pressed */

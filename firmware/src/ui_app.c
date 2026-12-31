@@ -37,6 +37,7 @@ static bool s_keys_raw_valid;
 static uint8_t s_keys_raw;
 static uint8_t s_keys_stable;
 static uint8_t s_keys_prev;
+static uint8_t s_backlight_percent = 100u;
 
 static void poll_keys(udb_core_t *core, udb_hal_t *hal, udb_emit_fn emit,
                       void *ctx) {
@@ -86,7 +87,19 @@ static void poll_keys(udb_core_t *core, udb_hal_t *hal, udb_emit_fn emit,
         }
     }
     if ((pressed & UI_KEY_AUTO) != 0u) {
-        if (udb_core_ui_action(core, UDB_UI_ACTION_AUTO_TOGGLE, emit, ctx)) {
+        if (s_page == UI_PAGE_SETTINGS) {
+            if (s_backlight_percent == 25u) {
+                s_backlight_percent = 50u;
+            } else if (s_backlight_percent == 50u) {
+                s_backlight_percent = 75u;
+            } else if (s_backlight_percent == 75u) {
+                s_backlight_percent = 100u;
+            } else {
+                s_backlight_percent = 25u;
+            }
+            ui_st7789_set_backlight(s_backlight_percent);
+            s_force_refresh = true;
+        } else if (udb_core_ui_action(core, UDB_UI_ACTION_AUTO_TOGGLE, emit, ctx)) {
             s_force_refresh = true;
         }
     }
@@ -131,7 +144,9 @@ void ui_app_init(udb_core_t *core, udb_hal_t *hal, udb_emit_fn emit, void *ctx) 
     s_page = UI_PAGE_DASHBOARD;
     s_force_refresh = false;
     s_keys_raw_valid = false;
+    s_backlight_percent = 100u;
     ui_st7789_init();
+    ui_st7789_set_backlight(s_backlight_percent);
     if (core != NULL && hal != NULL) {
         ui_app_task(core, hal, emit, ctx);
     }
@@ -157,6 +172,7 @@ void ui_app_task(udb_core_t *core, udb_hal_t *hal, udb_emit_fn emit, void *ctx) 
     ui_screen_t screen;
     ui_capture_state(&state, core, hal);
     state.page = s_page;
+    state.backlight_percent = s_backlight_percent;
     ui_format_screen(&state, &screen);
     draw_screen(&screen);
 }

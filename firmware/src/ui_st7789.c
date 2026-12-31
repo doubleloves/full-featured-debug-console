@@ -9,7 +9,9 @@
  */
 #include "ui_st7789.h"
 
+#include "hardware/clocks.h"
 #include "hardware/gpio.h"
+#include "hardware/pwm.h"
 #include "hardware/spi.h"
 #include "pico/stdlib.h"
 #include "ui.h"
@@ -38,9 +40,12 @@
 
 #define LCD_ROW_HEIGHT 16u
 #define LCD_TX_CHUNK_PIXELS 256u
+#define LCD_BACKLIGHT_PWM_HZ 20000u
 
 static uint16_t s_row[UI_WIDTH * LCD_ROW_HEIGHT];
 static uint8_t s_tx[LCD_TX_CHUNK_PIXELS * 2u];
+static uint s_backlight_slice;
+static uint s_backlight_channel;
 
 static void lcd_cs_low(void) {
     gpio_put(LCD_CS_PIN, 0);
@@ -112,17 +117,38 @@ static void lcd_fill_band(uint16_t y, uint16_t color) {
     lcd_cs_high();
 }
 
+static void lcd_backlight_init(void) {
+    s_backlight_slice = pwm_gpio_to_slice_num(LCD_BL_PIN);
+    s_backlight_channel = pwm_gpio_to_channel(LCD_BL_PIN);
+    pwm_config cfg = pwm_get_default_config();
+    pwm_config_set_clkdiv(&cfg, (float)clock_get_hz(clk_sys) /
+                                    ((float)LCD_BACKLIGHT_PWM_HZ * 256.0f));
+    pwm_config_set_wrap(&cfg, 255);
+    gpio_set_function(LCD_BL_PIN, GPIO_FUNC_PWM);
+    pwm_init(s_backlight_slice, &cfg, false);
+    pwm_set_chan_level(s_backlight_slice, s_backlight_channel, 0);
+    pwm_set_enabled(s_backlight_slice, true);
+}
+
+void ui_st7789_set_backlight(uint8_t percent) {
+    if (percent > 100u) {
+        percent = 100u;
+    }
+    uint16_t level = (uint16_t)(((uint32_t)percent * 255u + 50u) / 100u);
+    pwm_set_chan_level(s_backlight_slice, s_backlight_channel, level);
+}
+
 void ui_st7789_init(void) {
-    /* Control pins first: CS high, DC high, backlight off, reset high. */
-    const uint pins[] = {LCD_CS_PIN, LCD_DC_PIN, LCD_RST_PIN, LCD_BL_PIN};
+    /* Control pins first: CS high, DC high, reset high. */
+    const uint pins[] = {LCD_CS_PIN, LCD_DC_PIN, LCD_RST_PIN};
     for (size_t i = 0; i < sizeof(pins) / sizeof(pins[0]); i++) {
         gpio_init(pins[i]);
         gpio_set_dir(pins[i], GPIO_OUT);
     }
     lcd_cs_high();
     gpio_put(LCD_DC_PIN, 1);
-    gpio_put(LCD_BL_PIN, 0);
     gpio_put(LCD_RST_PIN, 1);
+    lcd_backlight_init();
 
     gpio_set_function(LCD_SCK_PIN, GPIO_FUNC_SPI);
     gpio_set_function(LCD_MOSI_PIN, GPIO_FUNC_SPI);
@@ -156,7 +182,6 @@ void ui_st7789_init(void) {
     for (uint16_t y = 0; y < UI_HEIGHT; y += LCD_ROW_HEIGHT) {
         lcd_fill_band(y, 0x0000u);
     }
-    gpio_put(LCD_BL_PIN, 1);
 }
 
 void ui_st7789_draw_text_row(uint16_t y, const char *text, uint8_t scale,

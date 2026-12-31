@@ -17,4 +17,7 @@ void ui_st7789_init(void);
 void ui_st7789_draw_text_row(uint16_t y, const char *text, uint8_t scale,
                              uint16_t fg, uint16_t bg);
 
+/* Set the LCD backlight PWM duty (0..100 %). Values above 100 are clamped. */
+void ui_st7789_set_backlight(uint8_t percent);
+
 #endif /* UDB_UI_ST7789_H */

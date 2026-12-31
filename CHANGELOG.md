@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Settings page and PWM backlight (2026-12-31)
+
+- Added `UI_PAGE_SETTINGS` to the local UI, making six pages: Dashboard -> Power -> Measure -> Keys -> About -> Settings -> Dashboard. The Settings page shows current backlight percentage, display/font, refresh/key-poll rates, page count and the context note for AUTO; the shared footer remains `PAGE    : SETTINGS (MENU=NEXT)`.
+- Backlight GPIO12 is now driven by hardware PWM at 20 kHz instead of a plain on/off GPIO. `ui_st7789_set_backlight(uint8_t percent)` clamps to 0–100% and sets the duty cycle; `ui_app.c` starts at 100% and, while the Settings page is visible, an AUTO key press cycles 25/50/75/100%. On all other pages AUTO keeps toggling external range mode. PWR/RST/BOOT/MENU behavior is unchanged.
+- Tests: added the `settings_page` C case and extended the page-cycle test for six pages → **12 UI C cases + 2 sanity checks**. Firmware suite is now **184 tests OK** (85 protocol/command + 83 driver/board + 2 driver sanity + 12 UI + 2 UI sanity); `udbctl` remains **235 tests OK** (218 host-only + 17 interop).
+- Pico SDK 2.3.1 + Arm GNU Toolchain 15.3.Rel2 rebuilt `ui.c`/`ui_st7789.c`/`ui_app.c` and linked without warnings. New sizes: ELF 968,640 bytes / 946 KB (text 82020, data 0, bss 24188), UF2 154,112 bytes / 151 KB / 301 blocks.
+- Full repository `make test` passed: 184 firmware tests, 235 `udbctl` tests, S0 spec validation 0 error / 0 warn / 2 info. Docs updated: root README, firmware README, hardware UI page, MCU_PLAN and FILES. No hardware run; backlight PWM frequency/polarity/duty, the Settings page and context-sensitive AUTO behavior have not been validated on a panel.
+- EasyEDA remains offline because the macOS session is still locked and the connector has no registered window. No schematic changes this round; the TARGET_CTRL/19-page final verification, 7th-DRC identification, and TARGET_POWER/EXT_POWER pages remain first items once the session is unlocked.
+
 ## Unreleased — Power and Measure UI pages (2026-12-31)
 
 - Added `UI_PAGE_POWER` and `UI_PAGE_MEASURE` to the local UI. `MENU` now cycles five pages: Dashboard -> Power -> Measure -> Keys -> About. Power shows source/VTREF, target/ext status/config, per-output latched faults, target/ext/PD latest measurements, sample-validity flags, telemetry, buzzer and BOOT straps; Measure shows the latest PD/target/ext V/A/W snapshots, ext range mode, sample validity, telemetry, buzzer, fault summary, note and serial. Each page keeps the shared `FW/T+HH:MM:SS` header and `PAGE ... (MENU=NEXT)` footer.
