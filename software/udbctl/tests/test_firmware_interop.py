@@ -81,6 +81,7 @@ CANONICAL_CAPABILITIES = {
     "reset.pulse",
     "buzzer.beep",
     "selftest",
+    "fault.clear",
 }
 
 
@@ -251,19 +252,18 @@ class FirmwareClientInteropTests(unittest.TestCase):
             {"active": False, "interval_ms": 0, "channels": []},
         )
 
-    def test_simulator_extensions_are_unknown_but_harmless(self) -> None:
-        # Firmware has no fault latch/clear and no sim.set; host extensions
-        # must fail cleanly (E_UNKNOWN) without breaking the session.
-        with self.assertRaises(UdbError) as caught:
-            self.client.request("fault.clear")
-        self.assertEqual(caught.exception.code, "E_UNKNOWN")
-        self.assertEqual(caught.exception.response["error"]["code"], "E_UNKNOWN")
-        self.assertIsNotNone(caught.exception.request_id)
+    def test_sim_only_extensions_are_unknown_and_fault_clear_is_implemented(self) -> None:
+        # fault.clear is now shared firmware behavior; sim.set remains a
+        # simulator-only extension and must fail cleanly (E_UNKNOWN).
+        self.assertEqual(
+            self.client.request("fault.clear"), {"cleared": False, "faults": []}
+        )
         with self.assertRaises(UdbError) as caught:
             self.client.request("sim.set", {"source": "ext"})
         self.assertEqual(caught.exception.code, "E_UNKNOWN")
-        # No fault fields are present in firmware info, and the session still
-        # works afterwards.
+        self.assertIsNotNone(caught.exception.request_id)
+        # No fault fields are present when nothing has latched, and the session
+        # still works afterwards.
         info = self.client.request("info")
         self.assertNotIn("fault", info["target"])
         self.assertNotIn("fault", info["ext"])
@@ -504,7 +504,7 @@ class FirmwareCliInteropTests(unittest.TestCase):
         )
         self.assertEqual(frames[1]["result"], {"active": False})
 
-    def test_cli_fault_clear_is_rejected_by_firmware(self) -> None:
+    def test_cli_fault_clear_works_against_firmware(self) -> None:
         result = run_cli(
             "--device",
             "process",
@@ -514,11 +514,23 @@ class FirmwareCliInteropTests(unittest.TestCase):
             "clear",
             "--json",
         )
-        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.returncode, 0, result.stderr)
         frames = parse_jsonl(result.stdout)
         self.assertEqual(len(frames), 1)
-        self.assertFalse(frames[0]["ok"])
-        self.assertEqual(frames[0]["error"]["code"], "E_UNKNOWN")
+        self.assertTrue(frames[0]["ok"])
+        self.assertEqual(frames[0]["result"], {"cleared": False, "faults": []})
+        self.assertEqual(result.stderr, "")
+
+        result = run_cli(
+            "--device",
+            "process",
+            "--process-cmd",
+            str(self.harness),
+            "fault",
+            "clear",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("fault clear: cleared=no | faults: none", result.stdout)
         self.assertEqual(result.stderr, "")
 
     def test_sequence_recipe_runs_against_firmware(self) -> None:

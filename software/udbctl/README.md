@@ -48,7 +48,7 @@ software/udbctl/
 └── tests/
     ├── test_protocol.py, test_simulator.py, test_server.py,
     ├── test_client.py, test_macro.py, test_cli.py, test_reporting.py,
-    ├── test_target_ctrl.py, test_buzzer.py, test_selftest.py
+    ├── test_target_ctrl.py, test_buzzer.py, test_selftest.py, test_fault.py
     └── test_firmware_interop.py   optional firmware host-harness interop tests
 ```
 
@@ -183,11 +183,12 @@ Override the harness path with `UDB_HOST_BIN=/path/to/udb_host`.
 | Protocol tag / versions | `protocol: "UDB-CTL/1"`; firmware `fw: "0.1.0"`, `hw: "UDB-1"`; simulator advertises `fw: "0.1.0-sim"`, `hw: "UDB-1-sim"`, `simulated: true` |
 | Channel naming | wire canonical is `pd`; host CLI also accepts `input` and maps it to `pd` before sending (the simulator accepts both; firmware only knows `pd`) |
 
-Host-only extras are preserved where additive: simulator fault latches /
-`fault.clear`, external VTREF injection, `info.input` (input-source model),
-`info.vtref_mv`, `simulated`, and `sim.set`. A serial client must not require
-these fields/commands; e.g. firmware has no `fault.clear` (returns `E_UNKNOWN`)
-and no `sim.*` commands.
+Host-only extras are preserved where additive: external VTREF injection,
+`info.input` (input-source model), `info.vtref_mv`, `simulated`, and `sim.set`.
+`fault`/`fault.clear` are shared firmware behavior, though the simulator knows
+its simulated loads and can enforce stricter `fault.clear` preconditions. A
+serial client must not require host-only fields/commands; firmware has no
+`sim.*` commands.
 
 ## Simulated vs real
 
@@ -201,8 +202,9 @@ and no `sim.*` commands.
   SOURCE gating, limits, cycles/timings, range mode/hysteresis/clamps, sampling
   and aggregation, telemetry schedule/shape, GPIO direction/readback, VTREF
   guard, BOOT0/BOOT1 shadow state, nRESET pulse timing, non-blocking buzzer
-  deadlines and partial selftest shapes. Simulator-only fault injection and
-  persistence are additive.
+  deadlines and partial selftest shapes. Fault latches/events share the
+  firmware wire shape, but the simulator trips from its load model; persistence
+  and `sim.set` remain simulator-only.
 - Serial transport using pyserial (`--device serial`) — implemented, **not
   tested against hardware**. `--device process` exercises the same
   client/operations/render path against the firmware harness.
@@ -222,8 +224,9 @@ and no `sim.*` commands.
   `measure` spans (`end_ms = start_ms + duration_ms`) and the requested cycle
   `off_ms`/`settle_ms`; real firmware hardware may report slightly larger
   actuals because of tick/sleep granularity.
-- `sim.set`, fault latches/`fault.clear`, overcurrent trips on simulated loads,
-  and state files do not exist in firmware.
+- `sim.set`, state files, and the simulator's load-model-driven trip/clear
+  behavior do not exist in firmware; firmware detects overcurrent from INA
+  samples and clears faults once outputs are off.
 
 **Not yet verified**
 
@@ -297,13 +300,13 @@ Units: mV, mA, mW, ms. Integers only. Limits from firmware/v0.9.
 | `buzzer.beep` | `{ms:1..5000, hz?:2000..4000}` | Non-blocking local UI beep; default tone **2700 Hz**. Returns `{ms,hz}` and expires after `ms`; a new beep restarts the timer/tone. |
 | `selftest` | `{scope?:"quick"\|"full"}` | Default **quick**. Returns `{scope,ok,source,vtref,items[]}`. Quick items: `mcp23017`, `gpio_exp`, `keys` (`pressed_mask`, `in_c_mask`). Full adds `ina_pd`, `ina_target`, `ina_ext_high`, `ina_ext_low` (with `mv/ma/mw`) and `buzzer` (20 ms chirp). Simulator always reports all items ok and zeros for the key masks; full advances the fake/real clock by 20 ms. |
 | `sim.set` | simulator-only | See below. Firmware returns `E_UNKNOWN`. |
-| `fault.clear` | simulator-only extension | Clears latched faults once conditions are gone; firmware returns `E_UNKNOWN`. |
+| `fault.clear` | `{}` | Clears latched target/ext faults (outputs must be off) and stops the buzzer; returns `{cleared,faults:[]}`. Simulator additionally refuses while its simulated load is still over the limit. |
 
 Not implemented in firmware/host core: `spi.*`, `i2c.*`, `trigger.*`,
 `macro.*` (firmware returns
 `E_UNKNOWN`). Host CLI does not expose them.
 
-### SOURCE, VTREF, and simulator faults
+### SOURCE, VTREF, and faults
 
 SOURCE models the mechanical OFF/INT/EXT switch, default **OFF**:
 
@@ -319,13 +322,20 @@ External VTREF: firmware reads the VTREF-sense pin; simulator uses
 while present; `sim.set` refuses to apply nonzero VTREF while target is on.
 `info.vtref_mv` is a simulator-only field.
 
-Simulator-only faults: target load > `ilim_ma` at enable → `E_SAFETY` + latched
-`E_OVERCURRENT`; ext load > 5000 mA → same. Raising a load above the limit while
-an output is on trips immediately (`fault` then `power.state`). `fault.clear`
-is refused (`E_STATE`) while the corresponding load is still over the limit;
-`info.target.fault`/`info.ext.fault` appear only while latched. Firmware has no
-fault latch/event yet; a serial client must tolerate their absence and must not
-depend on `fault.clear`.
+Faults share the wire shape `info.target.fault`/`info.ext.fault` (only while
+latched), a `fault` event followed by `power.state`, and `fault.clear`, but the
+trigger model differs:
+
+- **Simulator:** target load > `ilim_ma` at enable → `E_SAFETY` + latched
+  `E_OVERCURRENT`; ext load > 5000 mA → same. Raising a load above the limit
+  while an output is on trips immediately. `fault.clear` is refused (`E_STATE`)
+  while the corresponding load is still over the limit.
+- **Firmware:** every 100 ms while target/ext is on, and on each
+  `measure.read`/telemetry sample, the active INA channel is checked (target
+  > `ilim_ma`, ext ≥ 5000 mA). A trip switches the output off, latches the
+  fault and queues `fault` then `power.state`. `fault.clear` clears once the
+  outputs are off and does not probe the load; an overload can trip again after
+  re-enable. There is no physical eFuse/PD/DFP fault reporting yet.
 
 ### Auto-range (firmware canonical)
 
@@ -413,8 +423,8 @@ not persisted in simulator state and does not survive a restart.
 
 Canonical firmware info has exactly the fields listed above; the simulator's
 `info` is a superset: it appends `simulated: true`, `input` (host input-source
-model), `vtref_mv`, optional `target.fault`/`ext.fault` while latched, and
-capability entries `fault.clear`, `sim.set`. The CLI renders both shapes (it
+model), `vtref_mv`, and the capability entry `sim.set`; `target.fault`/
+`ext.fault` and `fault.clear` are shared shapes. The CLI renders both shapes (it
 omits the input line for firmware info). Recipe assertions against firmware
 should avoid the simulator-only `assert.input_active`; `source`, `target_on`,
 `target_mv`, `target_ilim_ma`, `ext_on`, `ext_range`, `ext_range_mode`,
@@ -448,9 +458,9 @@ target load 120 mA, ext 100 mA / 5000 mV, input data_hv 15000 mV / 500 mA.
 | `telemetry.sample` | Per schedule while active | `{target,ext,pd}` objects or `null` |
 | `power.state` | Source/switch/setpoint/limit/range mode/range changes, including source-change forced shutdown and auto-range switches | `{source,target_on,target_mv,target_ilim_ma,ext_on,ext_range_mode,ext_range}` |
 | `input.state` | Simulator-only: `sim.set` changes active input source | `{active,valid,ts_ms}` |
-| `fault` | Simulator-only: overcurrent latch | `{code:"E_OVERCURRENT",channel:"target"|"ext",latched:true}` |
+| `fault` | Target/ext software overcurrent latch (firmware checks INA samples; simulator uses its load model) | `{code:"E_OVERCURRENT",channel:"target"|"ext",latched:true}` |
 
-Firmware does not implement `fault`, `trigger.captured`, or `macro.state` yet.
+Firmware does not implement `trigger.captured` or `macro.state` yet.
 Hosts must ignore unknown events/fields; the CLI's JSONL mode prints events it
 receives, and telemetry ignores non-sample events for CSV rows (human mode
 prints them).
@@ -512,7 +522,7 @@ returned an error; `2` CLI usage, recipe validation, host transport/CSV errors;
 | `boot set --boot0 {0,1} --boot1 {0,1}` | `boot.set` |
 | `reset pulse --ms N` | `reset.pulse` (blocking; timeout scales with `ms`) |
 | `buzzer beep --ms N [--hz HZ]` | `buzzer.beep` (non-blocking; hz 2000..4000, default 2700) |
-| `fault clear` | `fault.clear` (simulator only; firmware returns `E_UNKNOWN`) |
+| `fault clear` | `fault.clear` (firmware: clears latches once outputs are off; simulator also checks its simulated load) |
 | `sim set ...`, `sim show`, `sim reset` | Simulator configuration / reset (sim only) |
 | `sequence validate RECIPE.yaml`, `sequence run RECIPE.yaml [--keep-power-on-error]` | Host YAML recipes |
 | `raw [JSON ...]`, `--follow-ms MS` | Raw JSONL requests; prints every received frame |
@@ -710,7 +720,7 @@ cd software/udbctl
 python3 -m unittest discover -s tests -v
 ```
 
-The suite contains **234 tests**: 218 host-only tests plus 16 firmware-harness
+The suite contains **235 tests**: 218 host-only tests plus 17 firmware-harness
 interop tests. The interop tests run when `firmware/build-host/udb_host` is
 present and skip with a clear build hint otherwise; the full suite takes about
 25 s with the harness (about 1.5 s of that is the interop tests).
@@ -740,8 +750,12 @@ Coverage:
 - `test_firmware_interop.py` — real firmware harness via `UdbClient` +
   `SubprocessTransport` and CLI `--device process`; target/ext/measure/
   telemetry/GPIO/unknown-args/raw/recipe coverage plus clean `E_UNKNOWN`
-  handling for simulator-only extensions. Build prerequisite:
+  handling for simulator-only extensions and `fault.clear` through the CLI.
+  Build prerequisite:
   `make -C firmware host` or `make -C firmware test`.
+- `test_fault.py` — firmware-harness overcurrent flow: periodic target trip,
+  `fault` event shape, latched `info.target.fault`, `fault.clear` and re-enable;
+  the CLI fault-clear path is covered in `test_firmware_interop.py`.
 - `test_target_ctrl.py` — boot-strap defaults/capabilities, `boot.set`
   validation and simulator persistence, `reset.pulse` validation/timing and
   telemetry pumping, CLI human/JSON output, and firmware-harness interop
@@ -832,10 +846,11 @@ error envelopes to `UdbError(code, message, request_id, response)`.
   `pd` and map it before sending/echoing. Firmware rejects `input` (`E_ARG`);
   serial users of `udbctl` can still type it because the CLI maps it. Raw JSONL
   users must use `pd` with firmware.
-- **Simulator-only additions:** `sim.set`, faults/fault.clear, VTREF, input
-  model, state persistence, `simulated`/extra info fields and extra capability
-  names. They are additive and absent from firmware. A serial client must not
-  require them; CLI `sim ...` and `fault clear` are not portable to firmware.
+- **Simulator-only additions:** `sim.set`, VTREF injection, input model, state
+  persistence, `simulated`/extra info fields and extra capability names. They
+  are additive and absent from firmware. A serial client must not require
+  them; CLI `sim ...` is not portable to firmware. `fault.clear` is shared,
+  though its simulator load check is stricter than firmware's off-state clear.
 - **Recipe validation** is host-side and stricter than firmware's arg handling
   (unknown recipe fields are rejected). Recipe `assert.input_active` and
   `sim_set` are simulator-only; other asserts and shared steps work with
@@ -854,12 +869,13 @@ error envelopes to `UdbError(code, message, request_id, response)`.
 ## Known limits and not implemented
 
 - No hardware bring-up; serial backend untested on real CDC; firmware target
-  voltage/current-limit hardware, eFuse/fault handling and SWD/UART/UI remain
-  unimplemented or placeholder, while measurements, ctrl GPIO and boot/reset
-  are wired but not board-validated.
+  voltage/current-limit hardware, physical eFuse/PTC and PD/DFP fault handling,
+  and SWD/UART/UI remain unimplemented or placeholder, while measurements,
+  ctrl GPIO, boot/reset, buzzer, keys and software overcurrent latches are wired
+  but not board-validated.
 - Firmware/host core do not implement: SPI/I²C,
-  trigger, on-device macros, UART/SWO data channels, fault latches on
-  firmware, SOURCE software control, target 1.2 V supply, PD budgeting.
+  trigger, on-device macros, UART/SWO data channels, SOURCE software control,
+  target 1.2 V supply, PD budgeting.
 - Host CLI and YAML recipes expose `boot` and `reset`; `run`/UART/etc. remain
   unsupported and are rejected during validation. Local Flash macros are
   absent.

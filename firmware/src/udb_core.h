@@ -34,7 +34,7 @@
 
 /* Response/result buffers. These are compile-time limits; requests stay far
  * below them in normal use. */
-#define UDB_RESULT_MAX 768
+#define UDB_RESULT_MAX 896
 #define UDB_RESPONSE_MAX 1024
 
 /* Deferred event queue. Bursts beyond this are possible only with a very
@@ -63,6 +63,11 @@
 #define UDB_BUZZER_HZ_MIN 2000u
 #define UDB_BUZZER_HZ_MAX 4000u
 #define UDB_BUZZER_HZ_DEFAULT 2700u
+
+/* Software overcurrent protection (partial substitute for the unplaced
+ * eFuse/PTC): checked at this interval while an output is on. */
+#define UDB_FAULT_CHECK_INTERVAL_MS 100u
+#define UDB_EXT_CURRENT_MAX_MA 5000u
 
 /* Reading the external supply has no meaningful semantics while OFF, so auto
  * range only adapts while the external output is ON; it starts on HIGH. */
@@ -102,6 +107,11 @@ typedef struct {
     bool ext_on;
     udb_range_mode_t range_mode;
     udb_range_t ext_range;
+
+    /* Latched software overcurrent faults and next protection check time. */
+    bool target_fault;
+    bool ext_fault;
+    uint32_t fault_next_ms;
 
     /* GPIO state: bit n of gpio_dir[port] is 1 when channel n is an output;
      * gpio_out[port] holds the last value written. */

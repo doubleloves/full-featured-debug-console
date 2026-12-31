@@ -28,10 +28,12 @@ Shared protocol behavior follows the committed firmware core
 * SOURCE: OFF / INT / EXT mechanical switch (default OFF); outputs forced off
   when not selected; SOURCE itself is changed only through simulator controls.
 
-Simulator-only additions: target/ext overcurrent faults + ``fault.clear``,
-external VTREF injection, the input-source model (``info.input``), persistent
-state files, and the ``sim.set`` command. They are additive and do not change
-the canonical shared responses for normal operation.
+Shared firmware behavior: target/ext software overcurrent faults and
+``fault.clear`` (the simulator trips from its load model; firmware samples the
+INA channels). Simulator-only additions: external VTREF injection, the
+input-source model (``info.input``), persistent state files, and the
+``sim.set`` command. They are additive and do not change the canonical shared
+responses for normal operation.
 """
 
 from __future__ import annotations

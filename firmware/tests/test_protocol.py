@@ -24,6 +24,7 @@ REQUIRED_CAPABILITIES = {
     "reset.pulse",
     "buzzer.beep",
     "selftest",
+    "fault.clear",
 }
 
 

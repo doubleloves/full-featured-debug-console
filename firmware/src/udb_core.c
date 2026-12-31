@@ -251,6 +251,71 @@ static void core_buzzer_update(udb_core_t *core) {
     }
 }
 
+static void queue_fault(udb_core_t *core, const char *channel) {
+    char line[UDB_EVENT_LINE_MAX];
+    (void)snprintf(line, sizeof(line),
+                   "{\"event\":\"fault\",\"ts_ms\":%" PRIu32
+                   ",\"data\":{\"code\":\"E_OVERCURRENT\",\"channel\":\"%s\","
+                   "\"latched\":true}}",
+                   hal_now(core), channel);
+    queue_event(core, line);
+}
+
+static void trip_target_fault(udb_core_t *core) {
+    if (core->target_fault) {
+        return;
+    }
+    (void)core->hal->target_off(core->hal->ctx);
+    core->target_on = false;
+    core->target_fault = true;
+    queue_fault(core, "target");
+    queue_power_state(core);
+}
+
+static void trip_ext_fault(udb_core_t *core) {
+    if (core->ext_fault) {
+        return;
+    }
+    (void)core->hal->ext_off(core->hal->ctx);
+    core->ext_on = false;
+    core->ext_fault = true;
+    queue_fault(core, "ext");
+    queue_power_state(core);
+}
+
+/* Apply software overcurrent checks to a measured target/ext sample. The
+ * target threshold is the configured ilim; ext trips at the 5 A full scale
+ * (allowing the host mock's 5000 mA clamp to be treated as an overload). */
+static void fault_check_sample(udb_core_t *core, udb_channel_t channel,
+                               const udb_sample_t *sample) {
+    if (channel == UDB_CHANNEL_TARGET && core->target_on &&
+        sample->ma > core->target_ilim_ma) {
+        trip_target_fault(core);
+    } else if (channel == UDB_CHANNEL_EXT && core->ext_on &&
+               sample->ma >= UDB_EXT_CURRENT_MAX_MA) {
+        trip_ext_fault(core);
+    }
+}
+
+/* Periodic protection sample. Always use the HIGH range for the external
+ * channel so a low-range reading limit cannot hide a 5 A overload. */
+static void fault_check_outputs(udb_core_t *core) {
+    if (core->target_on) {
+        udb_sample_t sample = {0};
+        if (core->hal->measure(core->hal->ctx, UDB_CHANNEL_TARGET,
+                               UDB_RANGE_HIGH, &sample) == 0) {
+            fault_check_sample(core, UDB_CHANNEL_TARGET, &sample);
+        }
+    }
+    if (core->ext_on) {
+        udb_sample_t sample = {0};
+        if (core->hal->measure(core->hal->ctx, UDB_CHANNEL_EXT,
+                               UDB_RANGE_HIGH, &sample) == 0) {
+            fault_check_sample(core, UDB_CHANNEL_EXT, &sample);
+        }
+    }
+}
+
 /*
  * Apply auto-range hysteresis to one external-channel sample. Returns 1 if
  * the range was changed, 0 if unchanged, -1 if the HAL rejected the switch.
@@ -344,6 +409,15 @@ static void emit_telemetry(udb_core_t *core) {
                    hal_now(core), target_frag, ext_frag, pd_frag);
     queue_event(core, line);
 
+    /* Apply software overcurrent protection to the sampled outputs. This can
+     * turn an output off and queue fault/power.state events. */
+    if (present[0]) {
+        fault_check_sample(core, UDB_CHANNEL_TARGET, &samples[0]);
+    }
+    if (present[1]) {
+        fault_check_sample(core, UDB_CHANNEL_EXT, &samples[1]);
+    }
+
     /* The sample above was taken on the old range; switching afterwards means
      * the next sample reflects the new shunt. */
     if (present[1]) {
@@ -357,6 +431,13 @@ void udb_core_tick(udb_core_t *core, udb_emit_fn emit, void *ctx) {
     }
     sync_source(core);
     core_buzzer_update(core);
+    if (core->target_on || core->ext_on) {
+        uint32_t now = hal_now(core);
+        if ((int32_t)(now - core->fault_next_ms) >= 0) {
+            fault_check_outputs(core);
+            core->fault_next_ms = hal_now(core) + UDB_FAULT_CHECK_INTERVAL_MS;
+        }
+    }
     if (core->telemetry_active) {
         uint32_t now = hal_now(core);
         if ((int32_t)(now - core->telemetry_next_ms) >= 0) {
@@ -398,25 +479,46 @@ static bool cmd_info(udb_core_t *core, int args, udb_error_t *err) {
             buzzer_remaining = (uint32_t)remaining;
         }
     }
+    char target_json[96];
+    char ext_json[112];
+    if (core->target_fault) {
+        (void)snprintf(target_json, sizeof(target_json),
+                       "{\"mv\":%" PRIu32 ",\"ilim_ma\":%" PRIu32
+                       ",\"on\":false,\"fault\":{\"code\":\"E_OVERCURRENT\",\"latched\":true}}",
+                       core->target_mv, core->target_ilim_ma);
+    } else {
+        (void)snprintf(target_json, sizeof(target_json),
+                       "{\"mv\":%" PRIu32 ",\"ilim_ma\":%" PRIu32 ",\"on\":%s}",
+                       core->target_mv, core->target_ilim_ma, json_bool(core->target_on));
+    }
+    if (core->ext_fault) {
+        (void)snprintf(ext_json, sizeof(ext_json),
+                       "{\"on\":false,\"range_mode\":\"%s\",\"range\":\"%s\","
+                       "\"fault\":{\"code\":\"E_OVERCURRENT\",\"latched\":true}}",
+                       range_mode_name(core->range_mode), range_name(core->ext_range));
+    } else {
+        (void)snprintf(ext_json, sizeof(ext_json),
+                       "{\"on\":%s,\"range_mode\":\"%s\",\"range\":\"%s\"}",
+                       json_bool(core->ext_on), range_mode_name(core->range_mode),
+                       range_name(core->ext_range));
+    }
 
     (void)snprintf(
         core->result, sizeof(core->result),
         "{\"fw\":\"%s\",\"protocol\":\"%s\",\"hw\":\"UDB-1\",\"serial\":\"%s\","
-        "\"source\":\"%s\",\"target\":{\"mv\":%" PRIu32 ",\"ilim_ma\":%" PRIu32 ",\"on\":%s},"
+        "\"source\":\"%s\",\"target\":%s,"
         "\"boot\":{\"boot0\":%s,\"boot1\":%s},"
         "\"buzzer\":{\"active\":%s,\"hz\":%" PRIu32 ",\"remaining_ms\":%" PRIu32 "},"
-        "\"ext\":{\"on\":%s,\"range_mode\":\"%s\",\"range\":\"%s\"},"
+        "\"ext\":%s,"
         "\"telemetry\":{\"active\":%s,\"interval_ms\":%" PRIu32 ",\"channels\":[%s]},"
         "\"capabilities\":[\"info\",\"power.target.set\",\"power.target.on\","
         "\"power.target.off\",\"power.target.cycle\",\"power.ext.on\",\"power.ext.off\","
         "\"power.ext.cycle\",\"power.ext.range.set\",\"measure.read\",\"gpio.config\","
         "\"gpio.write\",\"gpio.read\",\"telemetry.start\",\"telemetry.stop\","
-        "\"boot.set\",\"reset.pulse\",\"buzzer.beep\",\"selftest\"]}",
-        UDB_FW_VERSION, UDB_PROTOCOL_VERSION, serial, source_name(core->source), core->target_mv,
-        core->target_ilim_ma, json_bool(core->target_on), json_bool(core->boot0),
-        json_bool(core->boot1), json_bool(core->buzzer_active), core->buzzer_hz,
-        buzzer_remaining, json_bool(core->ext_on), range_mode_name(core->range_mode),
-        range_name(core->ext_range), json_bool(core->telemetry_active),
+        "\"boot.set\",\"reset.pulse\",\"buzzer.beep\",\"selftest\",\"fault.clear\"]}",
+        UDB_FW_VERSION, UDB_PROTOCOL_VERSION, serial, source_name(core->source), target_json,
+        json_bool(core->boot0), json_bool(core->boot1), json_bool(core->buzzer_active),
+        core->buzzer_hz, buzzer_remaining, ext_json, json_bool(core->telemetry_active),
         core->telemetry_interval_ms, channels);
     return true;
 }
@@ -472,6 +574,10 @@ static bool cmd_power_target_on(udb_core_t *core, int args, udb_error_t *err) {
     if (core->source != UDB_SOURCE_INT) {
         return fail(err, "E_STATE", "power.target.on requires SOURCE=INT");
     }
+    if (core->target_fault) {
+        return fail(err, "E_STATE",
+                    "target fault is latched; remove the overload and run fault.clear");
+    }
     if (core->hal->vtref_present(core->hal->ctx)) {
         return fail(err, "E_SAFETY", "external VTREF present; refusing to drive target");
     }
@@ -524,6 +630,10 @@ static bool cmd_power_target_cycle(udb_core_t *core, int args, udb_emit_fn emit,
     if (core->source != UDB_SOURCE_INT) {
         return fail(err, "E_STATE", "power.target.cycle requires SOURCE=INT");
     }
+    if (core->target_fault) {
+        return fail(err, "E_STATE",
+                    "target fault is latched; remove the overload and run fault.clear");
+    }
     if (core->hal->vtref_present(core->hal->ctx)) {
         return fail(err, "E_SAFETY", "external VTREF present; refusing to drive target");
     }
@@ -574,6 +684,10 @@ static bool cmd_power_ext_on(udb_core_t *core, int args, udb_error_t *err) {
     if (core->source != UDB_SOURCE_EXT) {
         return fail(err, "E_STATE", "power.ext.on requires SOURCE=EXT");
     }
+    if (core->ext_fault) {
+        return fail(err, "E_STATE",
+                    "external supply fault is latched; remove the overload and run fault.clear");
+    }
     if (!ext_enable(core)) {
         return fail(err, "E_HW", "failed to enable external supply");
     }
@@ -610,6 +724,10 @@ static bool cmd_power_ext_cycle(udb_core_t *core, int args, udb_emit_fn emit, vo
     }
     if (core->source != UDB_SOURCE_EXT) {
         return fail(err, "E_STATE", "power.ext.cycle requires SOURCE=EXT");
+    }
+    if (core->ext_fault) {
+        return fail(err, "E_STATE",
+                    "external supply fault is latched; remove the overload and run fault.clear");
     }
     if (core->hal->ext_off(core->hal->ctx) != 0) {
         return fail(err, "E_HW", "failed to disable external supply");
@@ -745,6 +863,22 @@ static bool cmd_buzzer_beep(udb_core_t *core, int args, udb_error_t *err) {
     core->buzzer_off_ms = hal_now(core) + (uint32_t)ms;
     (void)snprintf(core->result, sizeof(core->result),
                    "{\"ms\":%" PRId64 ",\"hz\":%" PRId64 "}", ms, hz);
+    return true;
+}
+
+static bool cmd_fault_clear(udb_core_t *core, int args, udb_error_t *err) {
+    (void)args;
+    if ((core->target_fault && core->target_on) ||
+        (core->ext_fault && core->ext_on)) {
+        return fail(err, "E_STATE", "faulted output is still on; turn it off first");
+    }
+    bool cleared = core->target_fault || core->ext_fault;
+    core_buzzer_stop(core);
+    core->target_fault = false;
+    core->ext_fault = false;
+    core->fault_next_ms = hal_now(core);
+    (void)snprintf(core->result, sizeof(core->result),
+                   "{\"cleared\":%s,\"faults\":[]}", json_bool(cleared));
     return true;
 }
 
@@ -971,6 +1105,8 @@ static bool cmd_measure_read(udb_core_t *core, int args, udb_emit_fn emit, void 
         last_mv = sample.mv;
         last_ma = sample.ma;
         last_mw = sample.mw;
+
+        fault_check_sample(core, channel, &sample);
 
         if (channel == UDB_CHANNEL_EXT) {
             int switched = auto_range_step(core, &sample);
@@ -1289,6 +1425,9 @@ static bool dispatch(udb_core_t *core, const char *cmd, int args, udb_emit_fn em
     }
     if (strcmp(cmd, "selftest") == 0) {
         return cmd_selftest(core, args, emit, ctx, err);
+    }
+    if (strcmp(cmd, "fault.clear") == 0) {
+        return cmd_fault_clear(core, args, err);
     }
     if (strcmp(cmd, "measure.read") == 0) {
         return cmd_measure_read(core, args, emit, ctx, err);

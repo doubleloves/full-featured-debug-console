@@ -5,7 +5,7 @@ This directory contains the UDB-1 firmware groundwork for the **Full-Featured De
 - a Pico SDK project that builds a real RP2040 `firmware.elf` and `firmware.uf2`;
 - a transport-independent, host-testable **UDB-CTL JSONL protocol/state core**
   shared verbatim between firmware and host tests, with a deterministic mock
-  HAL and 76 Python `unittest` protocol/command tests;
+  HAL and 81 Python `unittest` protocol/command tests;
 - an RP2040 HAL + minimal USB-CDC main loop;
 - **host-testable I2C device drivers** for the INA226 power monitor, the
   INA228 power/energy/charge monitor and the MCP23017 GPIO expander
@@ -151,10 +151,15 @@ and builds it inside `firmware/build/_deps/picotool` (needs network access once)
   driver/board suite remains 83); the Pico SDK build rebuilt `hal_pico.c` and
   `udb_core.c` and linked `firmware.elf` without warnings. No hardware run;
   the MCP23017 key/IN_C reads have not been validated on a board.
-- `firmware.elf`: 834 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
-  linked with debug info; `firmware.uf2`: 122 KB, 244 blocks, RP2040 family,
-  flash address `0x10000000`. `arm-none-eabi-size`: text 67572, data 0,
-  bss 11808 (the core state is static; no heap use in the core).
+- After adding software overcurrent latching and `fault.clear` (2026-12-31):
+  `make -C firmware test` → **166 tests OK** (5 new fault cases; the C
+  driver/board suite remains 83); the Pico SDK build rebuilt `udb_core.c` and
+  linked `firmware.elf` without warnings. No hardware run; no physical
+  overcurrent injection or eFuse coordination has been tested.
+- `firmware.elf`: 851 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
+  linked with debug info; `firmware.uf2`: 128 KB, 256 blocks, RP2040 family,
+  flash address `0x10000000`. `arm-none-eabi-size`: text 70524, data 0,
+  bss 11952 (the core state is static; no heap use in the core).
 - Core 0 stack is raised from the 2 KiB Pico default to 3 KiB
   (`PICO_STACK_SIZE=0xC00`, `UDB_STACK_SIZE` overrides), verified in the map:
   `__StackBottom=0x20041400`, `__StackTop=0x20042000`.
@@ -223,6 +228,7 @@ core, and no external driver library.
 | Target nRESET | **Wired:** `reset.pulse` drives RP2040 GPIO7 high for the requested time then low; GPIO7 drives Q52 (SWD) and Q53 (J12) gates, so both target-side nRESET outputs share the pulse; default low (released) | Simulated pulse advances the virtual clock and pumps telemetry; `@fail reset` injects E_HW |
 | Local UI buzzer | **Wired:** `buzzer.beep` starts PWM0A on GPIO16 (256-count wrap, 50% duty, 2–4 kHz) into R146/Q21 low-side switch; core timer stops it after `ms` and leaves GPIO16 low. Mute setting not implemented | Simulated non-blocking timer reflected in `info.buzzer`; `@fail buzzer` injects E_HW; `@advance` expires it |
 | Self-test | **Partial:** quick reads U57 ctrl GPIOs (MCP23017 path), J14 exp GPIOs and U57 keys/IN_C masks; full additionally samples PD/target/ext-high/ext-low INA channels and plays a 20 ms buzzer chirp. No SPI/I²C loopback, eFuse/voltage-select, SWO or macro checks | Protocol tests for quick/full shape, key/IN_C masks, scope validation and HAL failure injection via `@fail gpio/ui/measure/buzzer`; host controls `@keys <mask>` and `@inc <mask>` |
+| Software overcurrent faults | **Wired as a partial eFuse substitute:** every 100 ms while target/ext is on (and on each sampled `measure.read`/telemetry value), target comparator > `ilim_ma` or ext comparator ≥ 5000 mA cuts that output, latches `E_OVERCURRENT` and emits `fault` + `power.state`; `info.target.fault`/`info.ext.fault` appear only while latched; `fault.clear` clears once outputs are off and stops the buzzer | `@load target/ext` over-limit scenarios, periodic and measure-path trips, `E_STATE` interlocks, `fault.clear`, no-fault clear; `info`/event shape |
 | Serial | `"UDB1-" + RP2040 unique board id` | `UDB1-MOCK` |
 | Safety/state rules, protocol, telemetry, auto-range | **The same `udb_core.c`** | **The same `udb_core.c`** |
 
@@ -350,6 +356,23 @@ eFuse/voltage-select, SWO loopback and other v0.5 selftest items are not
 implemented yet. Full scope reads the INA paths directly, so an item can fail
 when its rail is unpowered or the monitor pages are not placed; `ina_ext_low`
 uses the 50 mA range and may fail while external current is above 50 mA. No
+hardware validation has been performed.
+
+**Software overcurrent faults are now implemented** (2026-12-31): while the
+target or external output is on, `udb_core_tick()` samples the active channel
+at most every 100 ms (HIGH range for ext); `measure.read` and telemetry
+samples are also checked. Target trips when measured current is above
+`ilim_ma`; ext trips at `>= 5000 mA` (the simulator/mock clamp and the current
+high-range limit). A trip calls the corresponding HAL off, clears the logical
+output, latches `E_OVERCURRENT`, and queues `fault` followed by `power.state`.
+While latched, `power.target.on/cycle` or `power.ext.on/cycle` return
+`E_STATE`, and `info.target`/`info.ext` include `fault:{code,latched}`.
+`fault.clear` clears latched faults once the outputs are off and stops any
+buzzer beep, returning `{cleared,faults:[]}`; it does not probe a load while
+the output is off. This is a slow software fallback for the unplaced
+eFuse/PTC: target currents above the 3 A measurement ceiling make the sample
+unavailable rather than trip, ext currents above the 5 A ceiling similarly
+fail the measurement, and hardware eFuse/PD/DFP faults are still absent. No
 hardware validation has been performed.
 
 **U33 INA226 PD/input measurement is now wired** (2026-12-31): the same I2C0
@@ -812,7 +835,7 @@ Run them:
 
 ```bash
 make -C firmware driver-test    # C suite: 83 cases, TAP output
-make -C firmware test           # driver-test + Python unittest (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 83 driver/board cases + 2 sanity = 161)
+make -C firmware test           # driver-test + Python unittest (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 83 driver/board cases + 2 sanity = 166)
 ```
 
 `tests/test_drivers.py` queries `udb_driver_tests --list` and runs each case via
@@ -901,10 +924,10 @@ requests and unknown event names should be ignored (forward compatibility).
 Implemented commands: `info`, `power.target.set/on/off/cycle`,
 `power.ext.on/off/cycle`, `power.ext.range.set`, `measure.read`,
 `gpio.config/write/read`, `telemetry.start/stop`, `boot.set`, `reset.pulse`,
-`buzzer.beep`, `selftest`.
+`buzzer.beep`, `selftest`, `fault.clear`.
 Other commands listed in the
-v0.5 report (`spi.*`, `i2c.*`, `trigger.*`, `macro.*`, `fault.clear`) return
-`E_UNKNOWN` for now.
+v0.5 report (`spi.*`, `i2c.*`, `trigger.*`, `macro.*`) return `E_UNKNOWN` for
+now.
 
 ### Framing, ids, errors
 
@@ -951,6 +974,9 @@ v0.5 report (`spi.*`, `i2c.*`, `trigger.*`, `macro.*`, `fault.clear`) return
 | `buzzer.beep` time | `ms` `1..5000`, required; non-blocking |
 | `buzzer.beep` tone | `hz` `2000..4000` optional, default **2700** |
 | `selftest` scope | `"quick"` (default) or `"full"` |
+| software fault check | every **100 ms** while target/ext is on, plus `measure.read`/telemetry samples |
+| target overcurrent | trip when measured current **> `ilim_ma`** (up to the 3 A measurement ceiling) |
+| ext overcurrent | trip when measured current **≥ 5000 mA** |
 | parsing input | `gpio.config`: `{port:"ctrl"\|"exp", channel, dir:"in"\|"out"}`; `gpio.write`: `{port, channel, value}`; `gpio.read`: `{port?}` |
 
 `power.state` event `data` fields: `source` (`off`/`int`/`ext`), `target_on`,
@@ -964,14 +990,14 @@ On success, `ok:true` and `result` is:
 
 | Command | Args | `result` | Notes |
 |---|---|---|---|
-| `info` | — | `fw`, `protocol`, `hw`, `serial`, `source`, `target{mv,ilim_ma,on}`, `boot{boot0,boot1}`, `buzzer{active,hz,remaining_ms}`, `ext{on,range_mode,range}`, `telemetry{active,interval_ms,channels}`, `capabilities[]` | `source` comes from the mechanical switch; `boot` is the last successfully applied strap state; `buzzer` is the current non-blocking beep state |
+| `info` | — | `fw`, `protocol`, `hw`, `serial`, `source`, `target{mv,ilim_ma,on[,fault]}`, `boot{boot0,boot1}`, `buzzer{active,hz,remaining_ms}`, `ext{on,range_mode,range[,fault]}`, `telemetry{active,interval_ms,channels}`, `capabilities[]` | `source` comes from the mechanical switch; `boot` is the last successfully applied strap state; `buzzer` is the current non-blocking beep state; `fault:{code:"E_OVERCURRENT",latched:true}` appears on target/ext only while latched |
 | `power.target.set` | `mv` required, `ilim_ma?` | `{mv, ilim_ma, on:false}` | Refused with `E_STATE` while target output is ON. Configuration only; allowed regardless of SOURCE. Emits `power.state`. |
-| `power.target.on` | — (unknown args ignored) | `{mv, ilim_ma, on}` | Requires **SOURCE=INT** (`E_STATE`); refuses with `E_SAFETY` if external VTREF is present. Idempotent when already ON (no new event). Emits `power.state` on change. |
+| `power.target.on` | — (unknown args ignored) | `{mv, ilim_ma, on}` | Requires **SOURCE=INT** (`E_STATE`) and no latched target fault (`E_STATE`); refuses with `E_SAFETY` if external VTREF is present. Idempotent when already ON (no new event). Emits `power.state` on change. |
 | `power.target.off` | — | `{mv, ilim_ma, on:false}` | Always allowed (also while ON); idempotent; emits `power.state` only if it was ON. Calls HAL off/discharge. |
-| `power.target.cycle` | `off_ms?`, `settle_ms?` | `{mv, ilim_ma, on:true, off_ms, settle_ms}` | Requires SOURCE=INT and no VTREF (`E_SAFETY` checked before and after the off period). Off → wait → on at current `mv` → wait settle. `off_ms`/`settle_ms` are measured actuals. Emits off then on only for actual transitions. |
-| `power.ext.on` | — | `{on, range, range_mode}` | Requires **SOURCE=EXT** (`E_STATE`); idempotent when already ON; auto mode starts on HIGH. Emits `power.state`. |
+| `power.target.cycle` | `off_ms?`, `settle_ms?` | `{mv, ilim_ma, on:true, off_ms, settle_ms}` | Requires SOURCE=INT and no latched target fault (`E_STATE`) and no VTREF (`E_SAFETY` checked before and after the off period). Off → wait → on at current `mv` → wait settle. `off_ms`/`settle_ms` are measured actuals. Emits off then on only for actual transitions. |
+| `power.ext.on` | — | `{on, range, range_mode}` | Requires **SOURCE=EXT** (`E_STATE`) and no latched ext fault (`E_STATE`); idempotent when already ON; auto mode starts on HIGH. Emits `power.state`. |
 | `power.ext.off` | — | `{on:false, range, range_mode}` | Always allowed; idempotent. |
-| `power.ext.cycle` | `off_ms?` | `{on:true, range, range_mode, off_ms}` | Requires SOURCE=EXT; off → wait → on (auto resets HIGH). Emits transitions. |
+| `power.ext.cycle` | `off_ms?` | `{on:true, range, range_mode, off_ms}` | Requires SOURCE=EXT and no latched ext fault (`E_STATE`); off → wait → on (auto resets HIGH). Emits transitions. |
 | `power.ext.range.set` | `mode:"auto"\|"high"` | `{mode, range:"high"}` | `"low"`/other → `E_ARG`. Both modes select/remain HIGH immediately; auto then adapts. Emits `power.state` if mode/range changed. |
 | `measure.read` | `channel`, `duration_ms`, `interval_ms?` | `{channel, samples, start_ms, end_ms, duration_ms, interval_ms, avg{mv,ma,mw}, min{...}, max{...}, last{...}}`; for `ext` also `range`, `range_mode`, `range_switches` | Blocking. See sampling rule below. HAL failure → `E_HW`. |
 | `gpio.config` | `port`, `channel`, `dir` | `{port, channel, dir}` | Switching in→out drives the latch low before enabling the driver. Switching to in makes the pin high-Z. HAL failure → `E_HW`, state unchanged. |
@@ -983,6 +1009,7 @@ On success, `ok:true` and `result` is:
 | `reset.pulse` | `ms` (required `1..5000`) | `{ms}` | Blocking: asserts the shared J12+SWD open-drain nRESET gate for `ms` (pumping telemetry), then releases it. No VTREF_CTRL gate. HAL failure → `E_HW`. |
 | `buzzer.beep` | `ms` (required `1..5000`), `hz?` (`2000..4000`, default `2700`) | `{ms, hz}` | Non-blocking local UI beep. Starts GPIO16 PWM0A; the core stops it after `ms` (serviced by `udb_core_tick()` and during blocking commands). A new beep restarts the timer/tone. HAL failure → `E_HW`, previous timer/state unchanged. |
 | `selftest` | `scope?:"quick"\|"full"` (default `"quick"`) | `{scope, ok, source, vtref, items[]}`; items are `{"name","ok"}`, `keys` adds `pressed_mask`/`in_c_mask`, and full-scope INA items add `{mv,ma,mw}` | Partial check of the wired subset. Quick: `mcp23017` (ctrl GPIO read), `gpio_exp` (J14 read), `keys` (U57 keys/IN_C masks). Full adds `ina_pd`, `ina_target`, `ina_ext_high`, `ina_ext_low`, and a 20 ms 2700 Hz `buzzer` chirp. Any failed item makes `ok` false. Does not switch target/ext outputs. Unknown args ignored. |
+| `fault.clear` | — (unknown args ignored) | `{cleared, faults:[]}` | Clears latched target/ext software faults when their outputs are off and stops any buzzer beep. `cleared` is true only if a latch was actually cleared. If a faulted output is somehow still on, returns `E_STATE`. Does not probe a load while off; a re-enabled overload can trip again. |
 
 `power.target.set`/`power.ext.range.set` results and all echo-style results may
 contain additional fields in later firmware versions; hosts must ignore
@@ -1001,7 +1028,10 @@ unknown fields.
   `{mv,ma,mw}`; `ext` adds `range:"low"|"high"` and reports the range the
   sample was taken on. ext auto-range switches happen after the sample and
   queue a `power.state` event.
-- **Not implemented yet:** `fault`, `trigger.captured`, `macro.state`.
+- **`fault`** — `{"event":"fault","ts_ms":N,"data":{"code":"E_OVERCURRENT","channel":"target"|"ext","latched":true}}`.
+  Emitted by the software overcurrent monitor before the matching `power.state`;
+  the output is switched off and the fault remains latched until `fault.clear`.
+- **Not implemented yet:** `trigger.captured`, `macro.state`.
 
 Ordering and timing:
 
@@ -1055,6 +1085,13 @@ Ordering and timing:
    logically ON); `measure.read`/telemetry failures never emit fake samples.
 10. Telemetry failures degrade to `null` per channel; `measure.read` fails with
     `E_HW`.
+11. Software overcurrent checks run every 100 ms while target/ext is on and on
+    every `measure.read`/telemetry sample. A target sample above `ilim_ma` or
+    an ext sample at/above 5000 mA switches that output off, latches
+    `E_OVERCURRENT`, and queues `fault` then `power.state`. A latched fault
+    makes `on`/`cycle` return `E_STATE`; `fault.clear` clears latches once the
+    outputs are off and stops the buzzer. If a HAL off call fails during a
+    trip, the logical output is still forced off and the fault remains latched.
 
 ---
 
@@ -1081,7 +1118,8 @@ control:
 | `@load target\|ext\|pd <ma>` | Simulated load current in mA |
 | `@extmv <mv>`, `@pdmv <mv>` | Simulated ext / PD voltage in mV (clamped ranges) |
 | `@pin ctrl\|exp <ch> 0\|1` | Set an input-pin level for GPIO channel 0..3 |
-| `@fail <op> 0\|1` | Inject HAL failure; `<op>` ∈ `target_set`, `target_on`, `target_off`, `ext_on`, `ext_off`, `ext_range_set`, `measure`, `gpio` |
+| `@keys <mask>`, `@inc <mask>` | Set simulated MCP23017 key mask (bits 0..4, 1 = pressed) / IN_C1..4 raw levels (bits 0..3) |
+| `@fail <op> 0\|1` | Inject HAL failure; `<op>` ∈ `target_set`, `target_on`, `target_off`, `ext_on`, `ext_off`, `ext_range_set`, `measure`, `gpio`, `boot`, `reset`, `buzzer`, `ui` |
 | `@advance <ms>` | Advance the virtual clock 1 ms at a time, ticking the core each ms (deterministic telemetry and SOURCE interlock events) |
 
 The Python client (`tests/udbctl_client.py`) spawns the harness, sends requests,
@@ -1089,7 +1127,7 @@ matches responses by id, collects events around each response, and exposes
 `advance()`, `control()`, and raw-line helpers for malformed-framing tests.
 Everything uses only the Python standard library.
 
-### Test coverage (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 83 driver/board cases + 2 sanity = 161 unittest tests)
+### Test coverage (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 83 driver/board cases + 2 sanity = 166 unittest tests)
 
 - `test_protocol.py` — `info` defaults/capabilities, id echo, unknown command,
   unknown fields ignored, error shape, missing args, malformed JSON corpus
@@ -1126,6 +1164,10 @@ Everything uses only the Python standard library.
   validation, key/IN_C masks via `@keys`/`@inc`, GPIO/UI/measure/buzzer failure
   injection marking individual items and overall `ok`, and state left unchanged
   after failure.
+- `test_fault.py` — no-fault `fault.clear`, periodic target/ext overcurrent
+  trips, `fault` + `power.state` events, latched `info` fault fields, `E_STATE`
+  interlocks for on/cycle, clear/re-enable, measurement-path trip with
+  overcurrent first sample and zero tail, and `fault.clear` stopping a beep.
 - `driver_tests.c` — 83 C driver/board cases (run standalone by
   `make driver-test` and individually via `test_drivers.py`); see
   [Fake I2C bus and test coverage](#fake-i2c-bus-and-test-coverage) for the
@@ -1137,7 +1179,7 @@ Everything uses only the Python standard library.
   measure routing and current checks/ctrl GPIO semantics/error propagation.
 - `test_drivers.py` — 83 per-case driver/board tests plus 2 driver-binary
   sanity checks (binary built, cases discovered), so the Python report is
-  63 + 4 + 4 + 5 + 83 + 2 = 161 tests.
+  63 + 4 + 4 + 5 + 5 + 83 + 2 = 166 tests.
 
 The JSONL tests use a fresh harness process per test so virtual time starts at
 0. Run a single module/test normally with `unittest`, e.g.:
@@ -1193,7 +1235,8 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
   BOOT1 default low rather than high-Z (U68 OE tied to +3V3), and the nRESET
   pulse drives both J12 and SWD nRESET because they share `RP_nRESET`.
   PWR_GOOD is not wired, and J12 PWR_EN (GPB7) is only driven low at init —
-  no protocol command controls it. Keys/IN_C are configured but not exposed.
+  no protocol command controls it. Keys/IN_C are read by `selftest` only; they
+  are not yet consumed by the display UI or key-event handling.
 - **Local buzzer** is a non-blocking PWM beep with no mute setting yet; the
   actual tone, drive strength and acoustic output have not been measured on
   hardware. The 2700 Hz default is a chosen value, not a measured resonance.
@@ -1202,8 +1245,15 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
   eFuse/voltage-select, SWO-loopback and macro checks are not implemented.
   Full scope will report failures until TARGET_POWER/EXT_POWER monitors are
   placed, and it briefly sounds the buzzer.
-- No `fault`/`fault.clear`, latched faults, eFuse/over-current handling,
-  PD/5V-only power budgeting, SPI/I²C/trigger, display UI,
+- **Fault handling is software-only and partial.** There is no physical
+  eFuse/PTC or PD/DFP fault reporting; target/ext overcurrent is detected from
+  INA samples (target above `ilim_ma` up to the 3 A measurement ceiling, ext at
+  ≥5 A). A target current above 3 A or ext above 5 A makes the measurement fail
+  rather than latch a fault. `fault.clear` clears once outputs are off and does
+  not probe the load; its simulator model is stricter (it still knows the
+  simulated load).
+- No hardware eFuse/PTC or PD/DFP fault handling, PD/5V-only power budgeting,
+  SPI/I²C/trigger, display UI,
   macros, CMSIS-DAP or multiple CDC interfaces. Those remain on the roadmap
   from the v0.5/v0.8/v0.9 baselines.
 - HAL failure on forced safety shutdowns (`sync_source` target/ext off) is not
