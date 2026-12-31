@@ -1088,9 +1088,10 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
   temperature/energy/charge in `udb_sample_t`, and its ctrl GPIO helpers only
   cover the low nibble of one expander port without pull-up control. Its
   direction/latch shadows assume the board owns that MCP23017 port.
-- The driver and board sources are compiled into the Pico target to keep them
-  cross-compile clean, but are unreferenced from `hal_pico.c` and therefore
-  garbage-collected from the linked image.
+- The three I2C driver sources are compiled into the Pico target and are
+  referenced by `hal_pico.c` (MCP23017, INA226 and INA228); only
+  `udb_board.c` is still unreferenced and garbage-collected from the linked
+  image.
 - No `fault`/`fault.clear`, latched faults, eFuse/over-current handling,
   PD/5V-only power budgeting, `selftest`, boot/reset, SPI/I²C/trigger/buzzer,
   macros, CMSIS-DAP, multiple CDC interfaces, or UI. Those remain on the
