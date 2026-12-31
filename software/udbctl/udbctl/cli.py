@@ -50,6 +50,7 @@ from .protocol import (
 from .render import (
     render_action_result,
     render_boot_set,
+    render_buzzer_beep,
     render_event,
     render_ext,
     render_ext_range,
@@ -333,6 +334,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--ms", type=int, required=True, metavar="MS",
         help="nRESET low time 1..5000 ms",
+    )
+
+    buzzer = sub.add_parser(
+        "buzzer", parents=[common], help="local UI buzzer"
+    )
+    buzzer_sub = buzzer.add_subparsers(dest="buzzer_action", metavar="ACTION", required=True)
+    p = buzzer_sub.add_parser(
+        "beep", parents=[common], help="non-blocking beep for MS milliseconds"
+    )
+    p.add_argument(
+        "--ms", type=int, required=True, metavar="MS",
+        help="beep duration 1..5000 ms",
+    )
+    p.add_argument(
+        "--hz", type=int, default=None, metavar="HZ",
+        help="tone 2000..4000 Hz (default 2700)",
     )
 
     # -- measure -------------------------------------------------------
@@ -1240,6 +1257,21 @@ def _dispatch_with_client(
             print(encode_message(envelope))
         else:
             print(render_reset_pulse(envelope["result"]))
+        return 0
+
+    if command == "buzzer":
+        call_args = {"ms": args.ms}
+        if args.hz is not None:
+            call_args["hz"] = args.hz
+        envelope = client.call(
+            "buzzer.beep",
+            call_args,
+            timeout=timeout_for_command("buzzer.beep", call_args, timeout),
+        )
+        if json_mode:
+            print(encode_message(envelope))
+        else:
+            print(render_buzzer_beep(envelope["result"]))
         return 0
 
     if command == "fault":

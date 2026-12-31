@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — buzzer.beep local UI buzzer (2026-12-31)
+
+- Implemented the v0.5 core command `buzzer.beep` (`ms` required 1..5000, `hz` optional 2000..4000, default 2700). It is non-blocking, returns `{ms,hz}`, and a new beep restarts the timer/tone. `info` now carries `buzzer:{active,hz,remaining_ms}` and the command is advertised in `capabilities`.
+- Core timer: the beep deadline is stored in `udb_core_t`; `udb_core_tick()` stops it when due, and blocking commands (`measure.read`, cycles, `reset.pulse`, etc.) also expire it through the telemetry-pumping `core_wait()` loop. HAL start failure returns `E_HW` without committing the timer, and `udb_core_init()` safe-stops the buzzer.
+- Added `buzzer_start`/`buzzer_stop` to `udb_hal_t`. On the RP2040, GPIO16 (UI page `BUZZER_CTRL`) is driven by PWM0A with a 256-count wrap and 50 % duty; R146 drives Q21, the low-side switch for BZ1, and D21 is the flyback diode. Stop sets the channel level to 0, disables the slice and returns GPIO16 to SIO low. The Pico target now links `hardware_pwm` and `hardware_clocks`. The host mock gained `buzzer` failure injection and simulated on/hz state. No mute setting yet; tone/volume and the 2700 Hz default have not been measured on hardware.
+- Firmware tests: added `firmware/tests/test_buzzer.py` (4 cases) → **156 tests OK** (63 protocol + 4 target-control + 4 buzzer + 83 driver/board + 2 sanity); C driver/board suite unchanged at 83. Pico SDK 2.3.1 + Arm GNU Toolchain 15.3.Rel2 built and linked `firmware.elf` without warnings. New sizes: ELF 846,216 bytes / 826 KB (text 65836, data 0, bss 11804), UF2 121,856 bytes / 119 KB / 238 blocks.
+- `udbctl` aligned: simulator implements `buzzer.beep`/`info.buzzer` with fake-clock expiry; CLI adds `buzzer beep --ms N [--hz HZ]`; YAML recipes accept the `buzzer` step; renderers show the beep result and `info` buzzer state. Added 5 buzzer tests (simulator/CLI/interop) plus 1 macro case → **229 tests OK** (215 host-only + 14 firmware interop; was 223).
+- Full repository `make test` passed: 156 firmware tests, 229 `udbctl` tests, S0 spec validation 0 error / 0 warn / 2 informational empty-module notices. Docs updated: root README, firmware README, udbctl README, hardware README, MCU_PLAN and FILES.
+- EasyEDA remains offline because the macOS session is still locked and the connector has no registered window. No schematic changes this round; the TARGET_CTRL/19-page final verification, 7th-DRC identification, and TARGET_POWER/EXT_POWER pages remain first items once the session is unlocked.
+
 ## Unreleased — boot.set and reset.pulse protocol commands (2026-12-31)
 
 - Implemented the v0.5 core commands `boot.set` (`{boot0,boot1}` required, each integer 0/1) and `reset.pulse` (`{ms}` required, 1..5000). `boot.set` returns `{boot0,boot1}`; `reset.pulse` blocks for the pulse width while pumping telemetry and returns `{ms}`. Both reject bad types with `E_ARG`, out-of-range values with `E_RANGE`, and HAL failures with `E_HW`; a failed `boot.set` leaves the reported strap state unchanged. `info` now carries `boot:{boot0,boot1}` and both commands are advertised in `capabilities`.

@@ -7,12 +7,12 @@ assertions, CSV capture and the simulator-only ``sim_set`` step.
 
 Supported steps
 ---------------
-``power_target``, ``power_ext``, ``boot``, ``reset``, ``wait``, ``measure``,
-``telemetry``, ``gpio``, ``assert``, ``sim_set``.
+``power_target``, ``power_ext``, ``boot``, ``reset``, ``buzzer``, ``wait``,
+``measure``, ``telemetry``, ``gpio``, ``assert``, ``sim_set``.
 
 Steps documented in v0.5 but not implemented by this milestone (``uart``,
-``swo``, ``spi``, ``i2c``, ``trigger_out``, ``trigger_wait``, ``run``,
-``buzzer``) are rejected during validation, before any device command is sent.
+``swo``, ``spi``, ``i2c``, ``trigger_out``, ``trigger_wait``, ``run``) are
+rejected during validation, before any device command is sent.
 Notably ``run`` (host shell command) is intentionally not implemented; use the
 CLI ``raw``/shell directly if a recipe needs it.
 
@@ -56,6 +56,9 @@ from .reporting import (
     write_telemetry_csv,
 )
 from .simulator import (
+    BUZZER_HZ_MAX,
+    BUZZER_HZ_MIN,
+    BUZZER_MS_MAX,
     EXT_LOAD_SIM_MAX_MA,
     EXT_SUPPLY_MAX_MV,
     EXTERNAL_VTREF_MAX_MV,
@@ -77,6 +80,7 @@ SUPPORTED_STEPS = (
     "power_ext",
     "boot",
     "reset",
+    "buzzer",
     "wait",
     "measure",
     "telemetry",
@@ -92,7 +96,6 @@ KNOWN_UNSUPPORTED_STEPS = (
     "trigger_out",
     "trigger_wait",
     "run",
-    "buzzer",
 )
 
 TELEMETRY_DURATION_MAX_MS = 3_600_000
@@ -351,6 +354,15 @@ def _validate_step_args(action: str, args: Mapping[str, Any]) -> dict[str, Any]:
     if action == "reset":
         reject_unknown_keys(args, ("ms",))
         return {"ms": require_int(args, "ms", minimum=1, maximum=5000)}
+
+    if action == "buzzer":
+        reject_unknown_keys(args, ("ms", "hz"))
+        out = {"ms": require_int(args, "ms", minimum=1, maximum=BUZZER_MS_MAX)}
+        if "hz" in args:
+            out["hz"] = require_int(
+                args, "hz", minimum=BUZZER_HZ_MIN, maximum=BUZZER_HZ_MAX
+            )
+        return out
 
     if action == "wait":
         reject_unknown_keys(args, ("ms",))
@@ -733,6 +745,13 @@ class RecipeRunner:
 
         if action == "reset":
             response = self._call("reset.pulse", {"ms": args["ms"]})
+            return response.get("result"), None
+
+        if action == "buzzer":
+            call_args: dict[str, Any] = {"ms": args["ms"]}
+            if "hz" in args:
+                call_args["hz"] = args["hz"]
+            response = self._call("buzzer.beep", call_args)
             return response.get("result"), None
 
         if action == "wait":

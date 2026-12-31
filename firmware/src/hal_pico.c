@@ -16,6 +16,8 @@
  *   - target-control BOOT0/BOOT1 through U57 GPA6/GPA7 -> U68 TXU0304
  *     (boot.set) and the shared open-drain nRESET gate on GPIO7 (reset.pulse;
  *     drives both J12 and SWD nRESET, released low at boot)
+ *   - local UI buzzer on GPIO16 (PWM0A -> R146 -> Q21 low-side switch -> BZ1);
+ *     buzzer.beep starts a non-blocking square wave that the core stops
  *   - PD/input voltage/current/power measurement through U33 INA226 at 0x41
  *     (10 mOhm shunt, total input monitor behind ISO1540; default AVG_16)
  *   - target and external-supply measurement through the provisional
@@ -42,7 +44,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "hardware/clocks.h"
 #include "hardware/i2c.h"
+#include "hardware/pwm.h"
 #include "pico/stdlib.h"
 #include "pico/unique_id.h"
 #include "udb_ina226.h"
@@ -70,6 +74,7 @@ typedef struct {
     bool ext_high_ina_ready;
     udb_ina228_t ext_low_ina;
     bool ext_low_ina_ready;
+    bool buzzer_on;
 } hal_pico_state_t;
 
 static hal_pico_state_t s;
@@ -508,6 +513,42 @@ static int pico_reset_release(void *ctx) {
     return 0;
 }
 
+/* Local UI buzzer: Q21 is a low-side N-MOS switch driven from GPIO16, so a
+ * square wave on the gate turns BZ1 on and off. PWM slice 0A is used with an
+ * 8-bit wrap; the default 2700 Hz is the usual resonant frequency for the
+ * passive SMD buzzer, and the core stops it after the requested duration. */
+static int pico_buzzer_start(void *ctx, uint32_t hz) {
+    (void)ctx;
+    if (hz < 2000u || hz > 4000u) {
+        return -1;
+    }
+    uint slice = pwm_gpio_to_slice_num(UDB_PIN_BUZZER_CTRL);
+    uint chan = pwm_gpio_to_channel(UDB_PIN_BUZZER_CTRL);
+    pwm_config cfg = pwm_get_default_config();
+    pwm_config_set_clkdiv(&cfg, (float)clock_get_hz(clk_sys) / ((float)hz * 256.0f));
+    pwm_config_set_wrap(&cfg, 255);
+    gpio_set_function(UDB_PIN_BUZZER_CTRL, GPIO_FUNC_PWM);
+    pwm_init(slice, &cfg, false);
+    pwm_set_chan_level(slice, chan, 128);
+    pwm_set_enabled(slice, true);
+    s.buzzer_on = true;
+    return 0;
+}
+
+static int pico_buzzer_stop(void *ctx) {
+    (void)ctx;
+    uint slice = pwm_gpio_to_slice_num(UDB_PIN_BUZZER_CTRL);
+    uint chan = pwm_gpio_to_channel(UDB_PIN_BUZZER_CTRL);
+    if (s.buzzer_on) {
+        pwm_set_chan_level(slice, chan, 0);
+        pwm_set_enabled(slice, false);
+        s.buzzer_on = false;
+    }
+    gpio_set_function(UDB_PIN_BUZZER_CTRL, GPIO_FUNC_SIO);
+    gpio_put(UDB_PIN_BUZZER_CTRL, 0);
+    return 0;
+}
+
 void hal_pico_init(udb_hal_t *hal) {
     memset(&s, 0, sizeof(s));
     s.target_mv = 3300;
@@ -540,6 +581,10 @@ void hal_pico_init(udb_hal_t *hal) {
     gpio_init(UDB_PIN_TGT_NRESET);
     gpio_put(UDB_PIN_TGT_NRESET, 0);
     gpio_set_dir(UDB_PIN_TGT_NRESET, GPIO_OUT);
+    /* Buzzer switch off before any PWM is configured. */
+    gpio_init(UDB_PIN_BUZZER_CTRL);
+    gpio_put(UDB_PIN_BUZZER_CTRL, 0);
+    gpio_set_dir(UDB_PIN_BUZZER_CTRL, GPIO_OUT);
 
     /* Board-internal sense inputs: pulled down so a missing/undefined signal
      * reads as the safe state. */
@@ -583,4 +628,6 @@ void hal_pico_init(udb_hal_t *hal) {
     hal->boot_set = pico_boot_set;
     hal->reset_assert = pico_reset_assert;
     hal->reset_release = pico_reset_release;
+    hal->buzzer_start = pico_buzzer_start;
+    hal->buzzer_stop = pico_buzzer_stop;
 }

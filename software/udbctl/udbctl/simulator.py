@@ -105,6 +105,9 @@ MEASURE_INTERVAL_DEFAULT = 100
 
 TELEMETRY_INTERVAL_MIN, TELEMETRY_INTERVAL_MAX = 50, 1000
 RESET_PULSE_MIN, RESET_PULSE_MAX = 1, 5000
+BUZZER_MS_MAX = 5000
+BUZZER_HZ_MIN, BUZZER_HZ_MAX = 2000, 4000
+BUZZER_HZ_DEFAULT = 2700
 
 GPIO_PORTS = ("ctrl", "exp")
 GPIO_CHANNELS = 4
@@ -167,6 +170,7 @@ CAPABILITIES = [
     "telemetry.stop",
     "boot.set",
     "reset.pulse",
+    "buzzer.beep",
     # Simulator-only extensions appended after the canonical firmware list:
     "fault.clear",
     "sim.set",
@@ -270,6 +274,10 @@ class Simulator:
         # Last applied target-control straps (BOOT0/BOOT1).
         self.boot0 = False
         self.boot1 = False
+        # Local buzzer beep deadline (transient; not persisted).
+        self.buzzer_active = False
+        self.buzzer_hz = 0
+        self.buzzer_off_ms = 0.0
 
         # --- external supply path -----------------------------------------
         self.ext_on = False
@@ -315,6 +323,7 @@ class Simulator:
             "telemetry.stop": self._cmd_telemetry_stop,
             "boot.set": self._cmd_boot_set,
             "reset.pulse": self._cmd_reset_pulse,
+            "buzzer.beep": self._cmd_buzzer_beep,
             "fault.clear": self._cmd_fault_clear,
             "sim.set": self._cmd_sim_set,
         }
@@ -604,6 +613,7 @@ class Simulator:
             "source": self.source,
             "target": target,
             "boot": {"boot0": self.boot0, "boot1": self.boot1},
+            "buzzer": self._buzzer_view(),
             "ext": ext,
             "telemetry": {
                 "active": self._telemetry["active"],
@@ -968,6 +978,41 @@ class Simulator:
         # the window is emitted, matching the firmware core_wait() behavior.
         self._sleep_and_pump(ms)
         return {"ms": ms}
+
+    # ------------------------------------------------------------------
+    # Local UI buzzer
+    # ------------------------------------------------------------------
+
+    def _buzzer_update(self) -> None:
+        if self.buzzer_active and self._clock_ms() >= self.buzzer_off_ms:
+            self.buzzer_active = False
+            self.buzzer_hz = 0
+            self.buzzer_off_ms = 0.0
+
+    def _buzzer_view(self) -> dict[str, Any]:
+        self._buzzer_update()
+        if not self.buzzer_active:
+            return {"active": False, "hz": 0, "remaining_ms": 0}
+        remaining = int(self.buzzer_off_ms - self._clock_ms())
+        return {
+            "active": True,
+            "hz": self.buzzer_hz,
+            "remaining_ms": max(0, remaining),
+        }
+
+    def _cmd_buzzer_beep(self, args: Mapping[str, Any]) -> dict[str, Any]:
+        ms = require_int(args, "ms", minimum=1, maximum=BUZZER_MS_MAX)
+        hz = require_int(
+            args,
+            "hz",
+            minimum=BUZZER_HZ_MIN,
+            maximum=BUZZER_HZ_MAX,
+            default=BUZZER_HZ_DEFAULT,
+        )
+        self.buzzer_active = True
+        self.buzzer_hz = hz
+        self.buzzer_off_ms = self._clock_ms() + ms
+        return {"ms": ms, "hz": hz}
 
     # ------------------------------------------------------------------
     # Telemetry

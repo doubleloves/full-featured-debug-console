@@ -72,6 +72,8 @@ target_link_libraries(firmware PRIVATE
     pico_unique_id
     hardware_gpio
     hardware_i2c
+    hardware_pwm
+    hardware_clocks
 )
 
 # UDB-CTL runs over USB CDC only; no UART stdio banner/noise on stdout.

@@ -233,6 +233,24 @@ static void core_wait(udb_core_t *core, uint32_t ms, udb_emit_fn emit, void *ctx
     }
 }
 
+/* Stop the local buzzer and clear its non-blocking timer state. */
+static void core_buzzer_stop(udb_core_t *core) {
+    if (core->hal->buzzer_stop != NULL) {
+        (void)core->hal->buzzer_stop(core->hal->ctx);
+    }
+    core->buzzer_active = false;
+    core->buzzer_off_ms = 0;
+    core->buzzer_hz = 0;
+    core->buzzer_ms = 0;
+}
+
+static void core_buzzer_update(udb_core_t *core) {
+    if (core->buzzer_active &&
+        (int32_t)(hal_now(core) - core->buzzer_off_ms) >= 0) {
+        core_buzzer_stop(core);
+    }
+}
+
 /*
  * Apply auto-range hysteresis to one external-channel sample. Returns 1 if
  * the range was changed, 0 if unchanged, -1 if the HAL rejected the switch.
@@ -338,6 +356,7 @@ void udb_core_tick(udb_core_t *core, udb_emit_fn emit, void *ctx) {
         return;
     }
     sync_source(core);
+    core_buzzer_update(core);
     if (core->telemetry_active) {
         uint32_t now = hal_now(core);
         if ((int32_t)(now - core->telemetry_next_ms) >= 0) {
@@ -371,22 +390,32 @@ static bool cmd_info(udb_core_t *core, int args, udb_error_t *err) {
         }
     }
     const char *serial = (core->hal->serial != NULL) ? core->hal->serial : "UDB1-0000";
+    core_buzzer_update(core);
+    uint32_t buzzer_remaining = 0;
+    if (core->buzzer_active) {
+        int32_t remaining = (int32_t)(core->buzzer_off_ms - hal_now(core));
+        if (remaining > 0) {
+            buzzer_remaining = (uint32_t)remaining;
+        }
+    }
 
     (void)snprintf(
         core->result, sizeof(core->result),
         "{\"fw\":\"%s\",\"protocol\":\"%s\",\"hw\":\"UDB-1\",\"serial\":\"%s\","
         "\"source\":\"%s\",\"target\":{\"mv\":%" PRIu32 ",\"ilim_ma\":%" PRIu32 ",\"on\":%s},"
         "\"boot\":{\"boot0\":%s,\"boot1\":%s},"
+        "\"buzzer\":{\"active\":%s,\"hz\":%" PRIu32 ",\"remaining_ms\":%" PRIu32 "},"
         "\"ext\":{\"on\":%s,\"range_mode\":\"%s\",\"range\":\"%s\"},"
         "\"telemetry\":{\"active\":%s,\"interval_ms\":%" PRIu32 ",\"channels\":[%s]},"
         "\"capabilities\":[\"info\",\"power.target.set\",\"power.target.on\","
         "\"power.target.off\",\"power.target.cycle\",\"power.ext.on\",\"power.ext.off\","
         "\"power.ext.cycle\",\"power.ext.range.set\",\"measure.read\",\"gpio.config\","
         "\"gpio.write\",\"gpio.read\",\"telemetry.start\",\"telemetry.stop\","
-        "\"boot.set\",\"reset.pulse\"]}",
+        "\"boot.set\",\"reset.pulse\",\"buzzer.beep\"]}",
         UDB_FW_VERSION, UDB_PROTOCOL_VERSION, serial, source_name(core->source), core->target_mv,
         core->target_ilim_ma, json_bool(core->target_on), json_bool(core->boot0),
-        json_bool(core->boot1), json_bool(core->ext_on), range_mode_name(core->range_mode),
+        json_bool(core->boot1), json_bool(core->buzzer_active), core->buzzer_hz,
+        buzzer_remaining, json_bool(core->ext_on), range_mode_name(core->range_mode),
         range_name(core->ext_range), json_bool(core->telemetry_active),
         core->telemetry_interval_ms, channels);
     return true;
@@ -681,6 +710,41 @@ static bool cmd_reset_pulse(udb_core_t *core, int args, udb_emit_fn emit, void *
         return fail(err, "E_HW", "failed to release target reset");
     }
     (void)snprintf(core->result, sizeof(core->result), "{\"ms\":%" PRId64 "}", ms);
+    return true;
+}
+
+static bool cmd_buzzer_beep(udb_core_t *core, int args, udb_error_t *err) {
+    int64_t ms = 0;
+    int64_t hz = UDB_BUZZER_HZ_DEFAULT;
+    if (udb_json_get_int(&core->doc, args, "ms", &ms) != UDB_JSON_FOUND) {
+        return fail(err, "E_ARG", "ms must be an integer 1..5000");
+    }
+    if (ms < 1 || ms > (int64_t)UDB_BUZZER_MS_MAX) {
+        return fail(err, "E_RANGE", "ms must be 1..5000");
+    }
+    udb_json_status_t hz_status = udb_json_get_int(&core->doc, args, "hz", &hz);
+    if (hz_status == UDB_JSON_WRONG_TYPE) {
+        return fail(err, "E_ARG", "hz must be an integer 2000..4000");
+    }
+    if (hz_status == UDB_JSON_MISSING) {
+        hz = UDB_BUZZER_HZ_DEFAULT;
+    }
+    if (hz < (int64_t)UDB_BUZZER_HZ_MIN || hz > (int64_t)UDB_BUZZER_HZ_MAX) {
+        return fail(err, "E_RANGE", "hz must be 2000..4000");
+    }
+    core_buzzer_update(core);
+    if (core->hal->buzzer_start == NULL || core->hal->buzzer_stop == NULL) {
+        return fail(err, "E_HW", "local buzzer is not available");
+    }
+    if (core->hal->buzzer_start(core->hal->ctx, (uint32_t)hz) != 0) {
+        return fail(err, "E_HW", "failed to start local buzzer");
+    }
+    core->buzzer_active = true;
+    core->buzzer_hz = (uint32_t)hz;
+    core->buzzer_ms = (uint32_t)ms;
+    core->buzzer_off_ms = hal_now(core) + (uint32_t)ms;
+    (void)snprintf(core->result, sizeof(core->result),
+                   "{\"ms\":%" PRId64 ",\"hz\":%" PRId64 "}", ms, hz);
     return true;
 }
 
@@ -1053,6 +1117,9 @@ static bool dispatch(udb_core_t *core, const char *cmd, int args, udb_emit_fn em
     if (strcmp(cmd, "reset.pulse") == 0) {
         return cmd_reset_pulse(core, args, emit, ctx, err);
     }
+    if (strcmp(cmd, "buzzer.beep") == 0) {
+        return cmd_buzzer_beep(core, args, err);
+    }
     if (strcmp(cmd, "measure.read") == 0) {
         return cmd_measure_read(core, args, emit, ctx, err);
     }
@@ -1229,6 +1296,7 @@ void udb_core_init(udb_core_t *core, const udb_hal_t *hal) {
     (void)hal->target_off(hal->ctx);
     (void)hal->ext_off(hal->ctx);
     (void)hal->ext_range_set(hal->ctx, UDB_RANGE_HIGH);
+    core_buzzer_stop(core); /* safe-off the local UI buzzer as well */
     core->target_on = false;
     core->ext_on = false;
 }

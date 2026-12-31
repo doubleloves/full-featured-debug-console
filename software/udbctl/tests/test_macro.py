@@ -143,7 +143,6 @@ class RecipeParsingTests(unittest.TestCase):
             "trigger_out",
             "trigger_wait",
             "run",
-            "buzzer",
         ):
             with self.subTest(action=action):
                 exc = recipe_error(
@@ -172,6 +171,12 @@ class RecipeParsingTests(unittest.TestCase):
             ({"steps": [{"reset": {}}]}, "ms"),
             ({"steps": [{"reset": {"ms": 0}}]}, "ms"),
             ({"steps": [{"reset": {"ms": 5001}}]}, "ms"),
+            ({"steps": [{"buzzer": {}}]}, "ms"),
+            ({"steps": [{"buzzer": {"ms": 0}}]}, "ms"),
+            ({"steps": [{"buzzer": {"ms": 5001}}]}, "ms"),
+            ({"steps": [{"buzzer": {"ms": 100, "hz": 1999}}]}, "hz"),
+            ({"steps": [{"buzzer": {"ms": 100, "hz": 4001}}]}, "hz"),
+            ({"steps": [{"buzzer": {"ms": 100, "hz": "2700"}}]}, "hz"),
             ({"steps": [{"measure": {"channel": "bogus", "duration_ms": 100}}]}, "channel"),
             ({"steps": [{"measure": {"channel": "target", "duration_ms": 5}}]}, "duration_ms"),
             (
@@ -243,6 +248,20 @@ class _ClientCase(unittest.TestCase):
 
 
 class RecipeExecutionTests(_ClientCase):
+    def test_buzzer_step(self) -> None:
+        recipe = parse_recipe(
+            {
+                "steps": [
+                    {"buzzer": {"ms": 120}},
+                    {"buzzer": {"ms": 80, "hz": 3000}},
+                ]
+            }
+        )
+        client = self.make_client()
+        results = RecipeRunner(client, recipe).run()
+        self.assertEqual(results[0].result, {"ms": 120, "hz": 2700})
+        self.assertEqual(results[1].result, {"ms": 80, "hz": 3000})
+
     def test_boot_and_reset_steps(self) -> None:
         recipe = parse_recipe(
             {

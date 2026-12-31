@@ -10,8 +10,8 @@
  * Contract for implementations:
  *   - All functions are non-blocking except delay_ms().
  *   - target_set()/target_on()/target_off()/ext_on()/ext_off()/
- *     ext_range_set()/gpio_*()/boot_set()/reset_*() return 0 on success,
- *     non-zero on hardware failure (surfaced as E_HW).
+ *     ext_range_set()/gpio_*()/boot_set()/reset_*()/buzzer_*() return 0 on
+ *     success, non-zero on hardware failure (surfaced as E_HW).
  *   - measure() returns 0 and fills *out on success, non-zero if the channel
  *     is unavailable (measure.read -> E_HW, telemetry -> null).
  *   - The implementation must power up with target and ext outputs OFF and
@@ -102,6 +102,12 @@ typedef struct udb_hal {
     int (*boot_set)(void *ctx, bool boot0, bool boot1);
     int (*reset_assert)(void *ctx);
     int (*reset_release)(void *ctx);
+
+    /* Local UI buzzer (UI page: GPIO16 BUZZER_CTRL -> Q21 low-side switch).
+     * buzzer_start() emits a square wave at hz; buzzer_stop() silences it and
+     * leaves the switch off. The core times the non-blocking beep. */
+    int (*buzzer_start)(void *ctx, uint32_t hz);
+    int (*buzzer_stop)(void *ctx);
 
     /* J12 "ctrl" (MCP23017) / J14 "exp" (RP2040) GPIO0-3. */
     int (*gpio_config)(void *ctx, udb_port_t port, uint8_t channel, udb_dir_t dir);

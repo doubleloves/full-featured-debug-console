@@ -76,6 +76,17 @@ def render_info(result: Mapping[str, Any]) -> str:
                 b1=1 if boot.get("boot1") else 0,
             )
         )
+    buzzer = result.get("buzzer") if isinstance(result.get("buzzer"), Mapping) else {}
+    if buzzer:
+        if buzzer.get("active"):
+            lines.append(
+                "buzzer: on | {hz} Hz | {rem} ms left".format(
+                    hz=_cell(buzzer.get("hz")),
+                    rem=_cell(buzzer.get("remaining_ms")),
+                )
+            )
+        else:
+            lines.append("buzzer: off")
     ext_text = "ext: {on} | range {rng} ({mode})".format(
         on="on" if ext.get("on") else "off",
         rng=_cell(ext.get("range")),
@@ -172,6 +183,13 @@ def render_boot_set(result: Mapping[str, Any]) -> str:
 
 def render_reset_pulse(result: Mapping[str, Any]) -> str:
     return f"reset pulse: {_cell(result.get('ms'))} ms"
+
+
+def render_buzzer_beep(result: Mapping[str, Any]) -> str:
+    return (
+        f"buzzer: {_cell(result.get('ms'))} ms @ "
+        f"{_cell(result.get('hz'))} Hz"
+    )
 
 
 def render_measure(result: Mapping[str, Any]) -> str:
@@ -327,6 +345,8 @@ def render_action_result(
         text = render_boot_set(result)
     elif action == "reset":
         text = render_reset_pulse(result)
+    elif action == "buzzer":
+        text = render_buzzer_beep(result)
     elif action == "wait":
         text = f"waited {_cell(result.get('waited_ms'))} ms"
     elif action == "measure":

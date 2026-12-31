@@ -58,6 +58,12 @@
 #define UDB_EXT_RANGE_LOW_BELOW_MA 20u  /* HIGH -> LOW when current < 20 mA */
 #define UDB_EXT_RANGE_HIGH_ABOVE_MA 30u /* LOW -> HIGH when current > 30 mA */
 
+/* Local buzzer beep range/default (v0.5 core command). */
+#define UDB_BUZZER_MS_MAX 5000u
+#define UDB_BUZZER_HZ_MIN 2000u
+#define UDB_BUZZER_HZ_MAX 4000u
+#define UDB_BUZZER_HZ_DEFAULT 2700u
+
 /* Reading the external supply has no meaningful semantics while OFF, so auto
  * range only adapts while the external output is ON; it starts on HIGH. */
 
@@ -84,6 +90,13 @@ typedef struct {
     /* Last successfully applied target-control boot straps (BOOT0/BOOT1). */
     bool boot0;
     bool boot1;
+
+    /* Local buzzer: non-blocking beep ends when the clock reaches
+     * buzzer_off_ms (buzzer_ms is the requested duration). */
+    bool buzzer_active;
+    uint32_t buzzer_off_ms;
+    uint32_t buzzer_hz;
+    uint32_t buzzer_ms;
 
     /* External supply state. ext_range is the currently selected shunt. */
     bool ext_on;

@@ -79,6 +79,7 @@ CANONICAL_CAPABILITIES = {
     "telemetry.stop",
     "boot.set",
     "reset.pulse",
+    "buzzer.beep",
 }
 
 
