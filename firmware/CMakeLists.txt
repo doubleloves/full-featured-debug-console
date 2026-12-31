@@ -50,9 +50,11 @@ add_executable(firmware
     src/udb_mcp23017.c
     # Board composition layer: compiles into the RP2040 image, still unwired.
     src/udb_board.c
-    # Hardware-independent UI model, 5x7 font and text rendering (the RP2040
-    # ST7789 display transport is a later milestone).
+    # Local UI: hardware-independent model/font/line renderer plus the
+    # RP2040 ST7789 SPI transport and main-loop dashboard task.
     src/ui.c
+    src/ui_st7789.c
+    src/ui_app.c
 )
 
 target_include_directories(firmware PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src)
@@ -77,6 +79,7 @@ target_link_libraries(firmware PRIVATE
     hardware_i2c
     hardware_pwm
     hardware_clocks
+    hardware_spi
 )
 
 # UDB-CTL runs over USB CDC only; no UART stdio banner/noise on stdout.

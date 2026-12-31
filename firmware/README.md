@@ -9,8 +9,9 @@ This directory contains the UDB-1 firmware groundwork for the **Full-Featured De
 - an RP2040 HAL + minimal USB-CDC main loop;
 - a hardware-independent **UI model** (`ui.c`, `ui.h`, `ui_font.h`): snapshot
   and dashboard line formatting, classic 5x7 font data and RGB565 row text
-  rendering, covered by 6 C cases plus 2 sanity checks. The ST7789/SPI
-  transport and main-loop integration are the next milestone;
+  rendering, covered by 6 C cases plus 2 sanity checks, plus the RP2040
+  **ST7789/SPI transport** (`ui_st7789.c`) and 250 ms **main-loop dashboard
+  task** (`ui_app.c`);
 - **host-testable I2C device drivers** for the INA226 power monitor, the
   INA228 power/energy/charge monitor and the MCP23017 GPIO expander
   (`udb_i2c`, `udb_ina226`, `udb_ina228`, `udb_mcp23017`), plus a
@@ -166,10 +167,16 @@ and builds it inside `firmware/build/_deps/picotool` (needs network access once)
   linked `firmware.elf` without warnings. Nothing references the UI code yet,
   so the linker drops it and the ELF/UF2 sizes are unchanged. No hardware run;
   the ST7789/SPI display transport has not been implemented or validated.
-- `firmware.elf`: 851 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
-  linked with debug info; `firmware.uf2`: 128 KB, 256 blocks, RP2040 family,
-  flash address `0x10000000`. `arm-none-eabi-size`: text 70524, data 0,
-  bss 11952 (the core state is static; no heap use in the core).
+- After wiring the ST7789/SPI transport and UI app (2026-12-31): `make -C
+  firmware test` still passes **174 tests OK** (the UI hardware drivers are not
+  part of the host build); the Pico SDK build compiled `ui_st7789.c` and
+  `ui_app.c`, linked `hardware_spi`, and produced `firmware.elf` without
+  warnings. No hardware run; panel init sequencing, 320×240 orientation,
+  INVON polarity, 40 MHz SPI timing and the backlight have not been validated.
+- `firmware.elf`: 923 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
+  linked with debug info; `firmware.uf2`: 142 KB, 283 blocks, RP2040 family,
+  flash address `0x10000000`. `arm-none-eabi-size`: text 77412, data 0,
+  bss 24168 (the core state plus UI row/screen buffers is static; no heap use).
 - Core 0 stack is raised from the 2 KiB Pico default to 3 KiB
   (`PICO_STACK_SIZE=0xC00`, `UDB_STACK_SIZE` overrides), verified in the map:
   `__StackBottom=0x20041400`, `__StackTop=0x20042000`.
@@ -194,6 +201,8 @@ firmware/
 │   ├── udb_board.{h,c}     caller-configured board layer: init, measure, ctrl GPIO
 │   ├── ui.{h,c}            UI state snapshot, 320×240 dashboard lines, 5x7 text renderer
 │   ├── ui_font.h           classic 5x7 bitmap font (BSD-2-Clause, see NOTICE.md)
+│   ├── ui_st7789.{h,c}     ST7789V SPI1 transport (J16, 320×240 landscape, row-band writes)
+│   ├── ui_app.{h,c}        idle-loop dashboard task (250 ms changed-row refresh)
 │   ├── hal_pico.{h,c}      RP2040 HAL (clock, pins, placeholder power stage)
 │   ├── udb_pins.h          RP2040 pin map — reconciled with the MCU schematic page
 │   └── main.c              RP2040 USB-CDC JSONL transport loop
@@ -243,7 +252,7 @@ core, and no external driver library.
 | Local UI buzzer | **Wired:** `buzzer.beep` starts PWM0A on GPIO16 (256-count wrap, 50% duty, 2–4 kHz) into R146/Q21 low-side switch; core timer stops it after `ms` and leaves GPIO16 low. Mute setting not implemented | Simulated non-blocking timer reflected in `info.buzzer`; `@fail buzzer` injects E_HW; `@advance` expires it |
 | Self-test | **Partial:** quick reads U57 ctrl GPIOs (MCP23017 path), J14 exp GPIOs and U57 keys/IN_C masks; full additionally samples PD/target/ext-high/ext-low INA channels and plays a 20 ms buzzer chirp. No SPI/I²C loopback, eFuse/voltage-select, SWO or macro checks | Protocol tests for quick/full shape, key/IN_C masks, scope validation and HAL failure injection via `@fail gpio/ui/measure/buzzer`; host controls `@keys <mask>` and `@inc <mask>` |
 | Software overcurrent faults | **Wired as a partial eFuse substitute:** every 100 ms while target/ext is on (and on each sampled `measure.read`/telemetry value), target comparator > `ilim_ma` or ext comparator ≥ 5000 mA cuts that output, latches `E_OVERCURRENT` and emits `fault` + `power.state`; `info.target.fault`/`info.ext.fault` appear only while latched; `fault.clear` clears once outputs are off and stops the buzzer | `@load target/ext` over-limit scenarios, periodic and measure-path trips, `E_STATE` interlocks, `fault.clear`, no-fault clear; `info`/event shape |
-| Local display UI | **Model/font only:** `ui.c` captures core/HAL state, formats a 320×240 dashboard text screen and renders 5x7 glyphs into RGB565 rows; ST7789/SPI transport, panel init, backlight control and main-loop refresh are **not wired yet**. No page navigation or key actions | C UI suite (6 cases + 2 sanity): default/active/fault screens, footer clearing, key/IN_C display, A-glyph pixels, 2× scaling, fallback/clipping, state capture from a fake HAL |
+| Local display UI | **Wired:** `ui.c` captures/formats the 320×240 dashboard and renders 5×7 RGB565 text; `ui_st7789.c` drives J16 via SPI1 at 40 MHz (GPIO10 SCK, GPIO11 MOSI, GPIO13 CS, GPIO14 DC, GPIO15 RST) in landscape, with backlight GPIO12 on/off and row-band GRAM writes; `ui_app.c` refreshes changed rows every 250 ms from the idle main loop. No page navigation, key actions, backlight PWM or tearing control; panel init/orientation/INVON and timing are unvalidated | C UI suite (6 cases + 2 sanity): default/active/fault screens, footer clearing, key/IN_C display, A-glyph pixels, 2× scaling, fallback/clipping, state capture from a fake HAL; display transport is compile-checked only |
 | Serial | `"UDB1-" + RP2040 unique board id` | `UDB1-MOCK` |
 | Safety/state rules, protocol, telemetry, auto-range | **The same `udb_core.c`** | **The same `udb_core.c`** |
 
@@ -390,7 +399,8 @@ unavailable rather than trip, ext currents above the 5 A ceiling similarly
 fail the measurement, and hardware eFuse/PD/DFP faults are still absent. No
 hardware validation has been performed.
 
-**Hardware-independent UI model/font groundwork is now present** (2026-12-31):
+**Local TFT UI model, font, ST7789 transport and dashboard task are now wired**
+(2026-12-31):
 `ui.h`/`ui.c` define `ui_state_t`, `ui_screen_t`, `ui_capture_state()`,
 `ui_format_screen()` and `ui_text_draw_row()`. The dashboard is 320×240
 landscape: two 16-pixel header rows at 2× (26 characters), then 26 body rows
@@ -399,11 +409,19 @@ target/ext status and measurements, PD input, key/IN_C masks, boot straps,
 telemetry, buzzer, latched faults, serial and page name. `ui_capture_state()`
 reads PD always and target/ext only while on; it never changes outputs. Text
 rendering uses the classic 5×7 font (ASCII 0x20–0x7E, six-column cells, one
-blank row) and clips to the supplied RGB565 buffer. `src/ui.c` compiles into the
-Pico target but nothing calls it yet; the ST7789/SPI panel transport, main-loop
-refresh, backlight and page/key behavior remain for the next milestone. Host
-tests cover formatting, glyph pixels, scaling/fallback/clipping and state
-capture; the font table attribution/license is in [NOTICE.md](../NOTICE.md).
+blank row) and clips to the supplied RGB565 buffer. `ui_st7789.c` resets and
+initializes the 240×320 panel for 320×240 landscape (MADCTL 0x60, COLMOD 0x55,
+INVON, normal mode, display on) over SPI1 at 40 MHz on GPIO10/11/13/14/15,
+clears GRAM, turns the GPIO12 backlight on, and streams 320×16 RGB565 row
+bands (the only framebuffer is a 10 KiB row buffer). `ui_app.c` is called from
+the idle main loop: it refreshes at most every 250 ms, redraws only changed
+rows, colors fault text red, and pauses while a blocking core command runs.
+There is no page navigation, key action handler, backlight PWM or tearing
+control, and the single SPI bus/refresh can add tens of milliseconds of main
+loop latency on a full redraw. Panel init/orientation/inversion/SPI timing are
+unvalidated on hardware. Host tests cover formatting, glyph pixels,
+scaling/fallback/clipping and state capture; the font table attribution/license
+is in [NOTICE.md](../NOTICE.md).
 
 **U33 INA226 PD/input measurement is now wired** (2026-12-31): the same I2C0
 bus initializes U33 at 0x41 with `udb_ina226_default_config(10 mΩ, 5000 mA)`
@@ -1269,8 +1287,8 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
   BOOT1 default low rather than high-Z (U68 OE tied to +3V3), and the nRESET
   pulse drives both J12 and SWD nRESET because they share `RP_nRESET`.
   PWR_GOOD is not wired, and J12 PWR_EN (GPB7) is only driven low at init —
-  no protocol command controls it. Keys/IN_C are read by `selftest` only; they
-  are not yet consumed by the display UI or key-event handling.
+  no protocol command controls it. Keys/IN_C are read by `selftest` and shown
+  on the dashboard; there are no key actions or page navigation yet.
 - **Local buzzer** is a non-blocking PWM beep with no mute setting yet; the
   actual tone, drive strength and acoustic output have not been measured on
   hardware. The 2700 Hz default is a chosen value, not a measured resonance.
@@ -1286,10 +1304,14 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
   rather than latch a fault. `fault.clear` clears once outputs are off and does
   not probe the load; its simulator model is stricter (it still knows the
   simulated load).
+- **Display UI is a single dashboard.** The ST7789/SPI transport, 320×240
+  orientation, INVON polarity, 40 MHz timing and GPIO12 backlight (on/off only,
+  no PWM) have not been validated on hardware. There are no pages, key actions
+  or tearing control; a full 28-row redraw can add tens of milliseconds of main
+  loop latency, and UI refresh pauses during blocking core commands.
 - No hardware eFuse/PTC or PD/DFP fault handling, PD/5V-only power budgeting,
-  SPI/I²C/trigger, ST7789 display transport/UI pages (model/font groundwork
-  exists),
-  macros, CMSIS-DAP or multiple CDC interfaces. Those remain on the roadmap
+  SPI/I²C/trigger, display pages/navigation and backlight PWM, macros,
+  CMSIS-DAP or multiple CDC interfaces. Those remain on the roadmap
   from the v0.5/v0.8/v0.9 baselines.
 - HAL failure on forced safety shutdowns (`sync_source` target/ext off) is not
   reported as a latched fault event yet; the logical output is marked off.

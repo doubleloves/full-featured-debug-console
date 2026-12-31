@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — ST7789/SPI display transport and main-loop dashboard (2026-12-31)
+
+- Added `firmware/src/ui_st7789.{h,c}`: ST7789V panel transport on SPI1 at 40 MHz with GPIO10 SCK, GPIO11 MOSI, GPIO13 CS, GPIO14 DC, GPIO15 RST and GPIO12 LCD_BL. The panel is initialized for 320×240 landscape (COLMOD 0x55, MADCTL 0x60, INVON, NORON, DISPON), GRAM is cleared at boot, and the backlight is switched on as a plain GPIO (no PWM dimming). Text rows are drawn into a 320×16 RGB565 row buffer and streamed to GRAM through CASET/RASET/RAMWR; there is no full-screen framebuffer.
+- Added `firmware/src/ui_app.{h,c}` and wired it into `main.c`: `ui_app_init()` resets/initializes the panel and draws the first frame after core init; the idle loop calls `ui_app_task()`, which captures/formats the dashboard at most every 250 ms, redraws only changed header/body rows, colors fault text red, and leaves the UI untouched during blocking core commands. No page navigation, key action handling, backlight PWM or tearing control yet; a full 28-row redraw can add tens of milliseconds of main-loop latency.
+- `firmware/CMakeLists.txt` now builds `ui_st7789.c`/`ui_app.c` and links `hardware_spi`. Pico SDK 2.3.1 + Arm GNU Toolchain 15.3.Rel2 compiled and linked without warnings. New sizes: ELF 945,228 bytes / 923 KB (text 77412, data 0, bss 24168), UF2 144,896 bytes / 142 KB / 283 blocks.
+- Verification: `make -C firmware test` still passes **174 tests OK** (the display transport is compile-checked only; no host tests for SPI/Pico hardware), `udbctl` remains **235 tests OK** (218 host-only + 17 interop), and full `make test` passes with S0 spec validation 0 error / 0 warn / 2 info. No hardware run; panel init, orientation, INVON polarity, SPI timing, keys/backlight and visible output are unvalidated.
+- Docs updated: root README, firmware README, hardware UI page, MCU_PLAN and FILES. EasyEDA remains offline because the macOS session is still locked and the connector has no registered window; TARGET_CTRL/19-page final verification, the 7th DRC, and TARGET_POWER/EXT_POWER remain pending.
+
 ## Unreleased — hardware-independent UI model, 5x7 font and text rendering (2026-12-31)
 
 - Added `firmware/src/ui.h` / `ui.c` / `ui_font.h`: a host-testable UI layer with `ui_state_t`, `ui_screen_t`, `ui_capture_state()`, `ui_format_screen()` and `ui_text_draw_row()`. The 320×240 landscape dashboard has two 16-px 2× header rows (26 chars) and 26 1× body rows from y=32 (53 chars, 8 px each). It formats source/VTREF, target/ext status/config/measurements, PD input, key/IN_C masks, boot straps, telemetry, buzzer, latched faults, serial and page name; unused footer rows are cleared.

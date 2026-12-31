@@ -22,6 +22,7 @@
 #include "pico/stdlib.h"
 #include "udb_core.h"
 #include "hal_pico.h"
+#include "ui_app.h"
 
 static udb_core_t g_core;
 static udb_hal_t g_hal;
@@ -40,6 +41,7 @@ int main(void) {
 
     hal_pico_init(&g_hal);
     udb_core_init(&g_core, &g_hal);
+    ui_app_init(&g_core, &g_hal);
 
     for (;;) {
         int ch = getchar_timeout_us(0);
@@ -48,6 +50,7 @@ int main(void) {
              * (roughly once per millisecond; USB CDC receive is interrupt
              * driven). */
             udb_core_tick(&g_core, emit_line, NULL);
+            ui_app_task(&g_core, &g_hal);
             sleep_us(1000);
             continue;
         }
