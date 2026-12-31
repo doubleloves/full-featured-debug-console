@@ -53,7 +53,7 @@ static void defaults_screen(void) {
     check_str("body10", screen.body[10], "BUZZER  : OFF");
     check_str("body11", screen.body[11], "FAULTS  : NONE");
     check_str("body12", screen.body[12], "SERIAL  : UDB1-MOCK");
-    check_str("body13", screen.body[13], "PAGE    : DASHBOARD");
+    check_str("body13", screen.body[13], "PAGE    : DASHBOARD (MENU=NEXT)");
     for (int i = 14; i < UI_BODY_LINES; i++) {
         CHECK(screen.body[i][0] == '\0');
     }
@@ -130,6 +130,76 @@ static void faults_and_inactive_inputs(void) {
     check_str("body11", screen.body[11],
               "FAULTS  : TARGET E_OVERCURRENT, EXT E_OVERCURRENT");
     check_str("body12", screen.body[12], "SERIAL  : UDB1-TEST");
+}
+
+static void keys_page(void) {
+    ui_state_t state;
+    memset(&state, 0, sizeof(state));
+    state.page = UI_PAGE_KEYS;
+    state.inputs_ok = true;
+    state.keys_pressed = 0x15;
+    state.in_c = 0x0A;
+    state.boot0 = true;
+    state.telemetry_active = true;
+    state.telemetry_interval_ms = 100;
+    state.buzzer_active = true;
+    state.buzzer_hz = 2700;
+    state.target_fault = true;
+    (void)snprintf(state.fw, sizeof(state.fw), "0.1.0");
+    (void)snprintf(state.serial, sizeof(state.serial), "UDB1-KEYS");
+
+    ui_screen_t screen;
+    ui_format_screen(&state, &screen);
+    check_str("header0", screen.header[0], "UDB-1 KEYS / INPUTS");
+    check_str("body0", screen.body[0], "KEYS    : PWR=1 RST=0 MENU=1 BOOT=0 AUTO=1");
+    check_str("body1", screen.body[1], "IN_C    : C1=0 C2=1 C3=0 C4=1");
+    check_str("body2", screen.body[2], "BOOT    : BOOT0=1 BOOT1=0");
+    check_str("body3", screen.body[3], "RAW     : keys=0x15 in_c=0x0A");
+    check_str("body5", screen.body[5], "MENU    : next page");
+    check_str("body6", screen.body[6], "PWR/RST/BOOT/AUTO : reserved");
+    check_str("body8", screen.body[8], "TELEMETRY: ON 100 ms");
+    check_str("body9", screen.body[9], "BUZZER  : ON 2700 Hz");
+    check_str("body10", screen.body[10], "FAULTS  : TARGET E_OVERCURRENT");
+    check_str("body11", screen.body[11], "SERIAL  : UDB1-KEYS");
+    check_str("body13", screen.body[13], "PAGE    : KEYS (MENU=NEXT)");
+    CHECK(screen.body[4][0] == '\0' && screen.body[12][0] == '\0');
+}
+
+static void about_page(void) {
+    ui_state_t state;
+    memset(&state, 0, sizeof(state));
+    state.page = UI_PAGE_ABOUT;
+    (void)snprintf(state.fw, sizeof(state.fw), "0.1.0");
+    (void)snprintf(state.serial, sizeof(state.serial), "UDB1-ABOUT");
+
+    ui_screen_t screen;
+    ui_format_screen(&state, &screen);
+    check_str("header0", screen.header[0], "UDB-1 ABOUT");
+    check_str("body0", screen.body[0], "FIRMWARE : 0.1.0");
+    check_str("body1", screen.body[1], "PROTOCOL : UDB-CTL/1");
+    check_str("body2", screen.body[2], "HARDWARE : UDB-1");
+    check_str("body3", screen.body[3], "MCU      : RP2040 QFN-56");
+    check_str("body4", screen.body[4], "FLASH    : W25Q16JV 2MB");
+    check_str("body5", screen.body[5], "DISPLAY  : ST7789V 320x240");
+    check_str("body6", screen.body[6], "I2C      : U57+U33+U11..13");
+    check_str("body7", screen.body[7], "UI       : 3 pages / 5x7 font");
+    check_str("body8", screen.body[8], "SERIAL   : UDB1-ABOUT");
+    check_str("body10", screen.body[10], "MENU    : next page");
+    check_str("body11", screen.body[11], "PWR/RST/BOOT/AUTO : reserved");
+    check_str("body13", screen.body[13], "PAGE    : ABOUT (MENU=NEXT)");
+}
+
+static void page_cycle(void) {
+    ui_page_t page = UI_PAGE_DASHBOARD;
+    check_str("name0", ui_page_name(page), "DASHBOARD");
+    page = ui_page_next(page);
+    check_str("name1", ui_page_name(page), "KEYS");
+    page = ui_page_next(page);
+    check_str("name2", ui_page_name(page), "ABOUT");
+    page = ui_page_next(page);
+    CHECK(page == UI_PAGE_DASHBOARD);
+    check_str("invalid", ui_page_name((ui_page_t)99), "DASHBOARD");
+    CHECK(ui_page_next((ui_page_t)99) == UI_PAGE_DASHBOARD);
 }
 
 static void text_render_a_glyph(void) {
@@ -290,6 +360,9 @@ static const test_case_t g_tests[] = {
     {"defaults_screen", defaults_screen},
     {"active_screen", active_screen},
     {"faults_and_inactive_inputs", faults_and_inactive_inputs},
+    {"keys_page", keys_page},
+    {"about_page", about_page},
+    {"page_cycle", page_cycle},
     {"text_render_a_glyph", text_render_a_glyph},
     {"text_scale_fallback_and_clip", text_scale_fallback_and_clip},
     {"capture_state_from_fakes", capture_state_from_fakes},

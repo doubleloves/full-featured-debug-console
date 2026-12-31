@@ -77,8 +77,8 @@
 |---|---|---|
 | 固件公共核心 / JSON / HAL 接口 | [firmware/src/](firmware/src/) | 与宿主测试共用同一份 `udb_core.c`、`udb_json.c` |
 | RP2040 HAL / USB-CDC 入口 | [firmware/src/hal_pico.c](firmware/src/hal_pico.c)、[firmware/src/main.c](firmware/src/main.c) | `firmware/build/firmware.elf`、`firmware.uf2`（未上板） |
-| 本地 UI（模型/字体/ST7789） | [firmware/src/ui.h](firmware/src/ui.h)、[firmware/src/ui.c](firmware/src/ui.c)、[firmware/src/ui_font.h](firmware/src/ui_font.h)、[firmware/src/ui_st7789.c](firmware/src/ui_st7789.c)、[firmware/src/ui_app.c](firmware/src/ui_app.c) | 6 项 C UI 用例 + 2 项健全性；状态/仪表盘格式化、5×7 字体、RGB565 文本、SPI1 行带写 GRAM 与 250ms 主循环刷新；单页仪表盘，面板未上板验证 |
-| 宿主 mock HAL / 测试 | [firmware/host/](firmware/host/)、[firmware/tests/](firmware/tests/) | 174 tests OK（63 协议 + 4 目标控制 + 4 蜂鸣器 + 5 自检 + 5 故障 + 83 驱动/板级 + 2 驱动健全性 + 6 UI + 2 UI 健全性）；`selftest` 含按键/IN_C 掩码，target/ext 软件过流锁存与 `fault.clear` 通过 |
+| 本地 UI（模型/字体/ST7789） | [firmware/src/ui.h](firmware/src/ui.h)、[firmware/src/ui.c](firmware/src/ui.c)、[firmware/src/ui_font.h](firmware/src/ui_font.h)、[firmware/src/ui_st7789.c](firmware/src/ui_st7789.c)、[firmware/src/ui_app.c](firmware/src/ui_app.c) | 9 项 C UI 用例 + 2 项健全性；状态/三页格式化、5×7 字体、RGB565 文本、SPI1 行带写 GRAM、250ms 刷新与 MENU 键切页；面板未上板验证 |
+| 宿主 mock HAL / 测试 | [firmware/host/](firmware/host/)、[firmware/tests/](firmware/tests/) | 177 tests OK（63 协议 + 4 目标控制 + 4 蜂鸣器 + 5 自检 + 5 故障 + 83 驱动/板级 + 2 驱动健全性 + 9 UI + 2 UI 健全性）；`selftest` 含按键/IN_C 掩码，target/ext 软件过流锁存与 `fault.clear` 通过 |
 | 主机 CLI / 客户端 / 服务器 | [software/udbctl/udbctl/](software/udbctl/udbctl/) | 235 tests OK（含 17 项固件互操作）；`boot set`/`reset pulse`/`buzzer beep` 与 YAML 对应步骤、`selftest`、`fault clear`、`python3 -m udbctl demo` 15 步通过 |
 | 示例配方 | [software/udbctl/examples/](software/udbctl/examples/) | `sequence validate` / 模拟器运行 |
 

@@ -9,7 +9,8 @@ This directory contains the UDB-1 firmware groundwork for the **Full-Featured De
 - an RP2040 HAL + minimal USB-CDC main loop;
 - a hardware-independent **UI model** (`ui.c`, `ui.h`, `ui_font.h`): snapshot
   and dashboard line formatting, classic 5x7 font data and RGB565 row text
-  rendering, covered by 6 C cases plus 2 sanity checks, plus the RP2040
+  rendering, three pages (Dashboard / Keys / About) and MENU-key navigation,
+  covered by 9 C cases plus 2 sanity checks, plus the RP2040
   **ST7789/SPI transport** (`ui_st7789.c`) and 250 ms **main-loop dashboard
   task** (`ui_app.c`);
 - **host-testable I2C device drivers** for the INA226 power monitor, the
@@ -173,10 +174,16 @@ and builds it inside `firmware/build/_deps/picotool` (needs network access once)
   `ui_app.c`, linked `hardware_spi`, and produced `firmware.elf` without
   warnings. No hardware run; panel init sequencing, 320×240 orientation,
   INVON polarity, 40 MHz SPI timing and the backlight have not been validated.
-- `firmware.elf`: 923 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
-  linked with debug info; `firmware.uf2`: 142 KB, 283 blocks, RP2040 family,
-  flash address `0x10000000`. `arm-none-eabi-size`: text 77412, data 0,
-  bss 24168 (the core state plus UI row/screen buffers is static; no heap use).
+- After adding the three UI pages and MENU navigation (2026-12-31): `make -C
+  firmware test` → **177 tests OK** (9 C UI cases: 3 new page/cycle cases, plus
+  2 UI sanity checks; driver/board cases remain 83); the Pico SDK build
+  rebuilt `ui.c`/`ui_app.c` and linked `firmware.elf` without warnings after
+  fixing an enum range warning. No hardware run; MENU polling/debounce and the
+  pages have not been validated on a panel.
+- `firmware.elf`: 928 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
+  linked with debug info; `firmware.uf2`: 145 KB, 289 blocks, RP2040 family,
+  flash address `0x10000000`. `arm-none-eabi-size`: text 78932, data 0,
+  bss 24180 (the core state plus UI row/screen buffers is static; no heap use).
 - Core 0 stack is raised from the 2 KiB Pico default to 3 KiB
   (`PICO_STACK_SIZE=0xC00`, `UDB_STACK_SIZE` overrides), verified in the map:
   `__StackBottom=0x20041400`, `__StackTop=0x20042000`.
@@ -252,7 +259,7 @@ core, and no external driver library.
 | Local UI buzzer | **Wired:** `buzzer.beep` starts PWM0A on GPIO16 (256-count wrap, 50% duty, 2–4 kHz) into R146/Q21 low-side switch; core timer stops it after `ms` and leaves GPIO16 low. Mute setting not implemented | Simulated non-blocking timer reflected in `info.buzzer`; `@fail buzzer` injects E_HW; `@advance` expires it |
 | Self-test | **Partial:** quick reads U57 ctrl GPIOs (MCP23017 path), J14 exp GPIOs and U57 keys/IN_C masks; full additionally samples PD/target/ext-high/ext-low INA channels and plays a 20 ms buzzer chirp. No SPI/I²C loopback, eFuse/voltage-select, SWO or macro checks | Protocol tests for quick/full shape, key/IN_C masks, scope validation and HAL failure injection via `@fail gpio/ui/measure/buzzer`; host controls `@keys <mask>` and `@inc <mask>` |
 | Software overcurrent faults | **Wired as a partial eFuse substitute:** every 100 ms while target/ext is on (and on each sampled `measure.read`/telemetry value), target comparator > `ilim_ma` or ext comparator ≥ 5000 mA cuts that output, latches `E_OVERCURRENT` and emits `fault` + `power.state`; `info.target.fault`/`info.ext.fault` appear only while latched; `fault.clear` clears once outputs are off and stops the buzzer | `@load target/ext` over-limit scenarios, periodic and measure-path trips, `E_STATE` interlocks, `fault.clear`, no-fault clear; `info`/event shape |
-| Local display UI | **Wired:** `ui.c` captures/formats the 320×240 dashboard and renders 5×7 RGB565 text; `ui_st7789.c` drives J16 via SPI1 at 40 MHz (GPIO10 SCK, GPIO11 MOSI, GPIO13 CS, GPIO14 DC, GPIO15 RST) in landscape, with backlight GPIO12 on/off and row-band GRAM writes; `ui_app.c` refreshes changed rows every 250 ms from the idle main loop. No page navigation, key actions, backlight PWM or tearing control; panel init/orientation/INVON and timing are unvalidated | C UI suite (6 cases + 2 sanity): default/active/fault screens, footer clearing, key/IN_C display, A-glyph pixels, 2× scaling, fallback/clipping, state capture from a fake HAL; display transport is compile-checked only |
+| Local display UI | **Wired:** `ui.c` captures/formats the 320×240 dashboard and renders 5×7 RGB565 text; `ui_st7789.c` drives J16 via SPI1 at 40 MHz (GPIO10 SCK, GPIO11 MOSI, GPIO13 CS, GPIO14 DC, GPIO15 RST) in landscape, with backlight GPIO12 on/off and row-band GRAM writes; `ui_app.c` refreshes changed rows every 250 ms from the idle main loop. MENU (polled every 50 ms with two-sample debounce and rising-edge detection) cycles Dashboard -> Keys -> About; PWR/RST/BOOT/AUTO are reserved, and there is no backlight PWM or tearing control; panel init/orientation/INVON and timing are unvalidated | C UI suite (9 cases + 2 sanity): default/active/fault screens, Keys/About pages, page cycle/navigation, footer clearing, key/IN_C display, A-glyph pixels, 2× scaling, fallback/clipping, state capture from a fake HAL; display transport is compile-checked only |
 | Serial | `"UDB1-" + RP2040 unique board id` | `UDB1-MOCK` |
 | Safety/state rules, protocol, telemetry, auto-range | **The same `udb_core.c`** | **The same `udb_core.c`** |
 
@@ -406,7 +413,10 @@ hardware validation has been performed.
 landscape: two 16-pixel header rows at 2× (26 characters), then 26 body rows
 at 1× starting at y=32 (53 characters, 8 px each). The body shows source/VTREF,
 target/ext status and measurements, PD input, key/IN_C masks, boot straps,
-telemetry, buzzer, latched faults, serial and page name. `ui_capture_state()`
+telemetry, buzzer, latched faults, serial and page name. Three pages are
+formatted: Dashboard, Keys (raw key/IN_C/boot/telemetry/buzzer/fault view) and
+About (firmware/protocol/hardware/flash/display/I2C/UI/serial); each footer
+shows `PAGE ... (MENU=NEXT)`. `ui_capture_state()`
 reads PD always and target/ext only while on; it never changes outputs. Text
 rendering uses the classic 5×7 font (ASCII 0x20–0x7E, six-column cells, one
 blank row) and clips to the supplied RGB565 buffer. `ui_st7789.c` resets and
@@ -416,10 +426,12 @@ clears GRAM, turns the GPIO12 backlight on, and streams 320×16 RGB565 row
 bands (the only framebuffer is a 10 KiB row buffer). `ui_app.c` is called from
 the idle main loop: it refreshes at most every 250 ms, redraws only changed
 rows, colors fault text red, and pauses while a blocking core command runs.
-There is no page navigation, key action handler, backlight PWM or tearing
-control, and the single SPI bus/refresh can add tens of milliseconds of main
-loop latency on a full redraw. Panel init/orientation/inversion/SPI timing are
-unvalidated on hardware. Host tests cover formatting, glyph pixels,
+MENU is polled every 50 ms with a two-sample debounce and a rising-edge check;
+each press cycles Dashboard -> Keys -> About. PWR/RST/BOOT/AUTO have no action
+yet, and there is no backlight PWM or tearing control. The single SPI
+bus/refresh can add tens of milliseconds of main-loop latency on a full redraw.
+Panel init/orientation/inversion/SPI timing are unvalidated on hardware. Host
+tests cover formatting, pages/navigation, glyph pixels,
 scaling/fallback/clipping and state capture; the font table attribution/license
 is in [NOTICE.md](../NOTICE.md).
 
@@ -884,7 +896,7 @@ Run them:
 ```bash
 make -C firmware driver-test    # C suite: 83 cases, TAP output
 make -C firmware ui-test        # C UI suite: 6 cases, TAP output
-make -C firmware test           # driver-test + ui-test + Python unittest (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 83 driver/board + 2 driver sanity + 6 UI + 2 UI sanity = 174)
+make -C firmware test           # driver-test + ui-test + Python unittest (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 83 driver/board + 2 driver sanity + 9 UI + 2 UI sanity = 177)
 ```
 
 `tests/test_drivers.py` queries `udb_driver_tests --list` and runs each case via
@@ -1176,7 +1188,7 @@ matches responses by id, collects events around each response, and exposes
 `advance()`, `control()`, and raw-line helpers for malformed-framing tests.
 Everything uses only the Python standard library.
 
-### Test coverage (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 83 driver/board + 2 driver sanity + 6 UI + 2 UI sanity = 174 unittest tests)
+### Test coverage (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 83 driver/board + 2 driver sanity + 9 UI + 2 UI sanity = 177 unittest tests)
 
 - `test_protocol.py` — `info` defaults/capabilities, id echo, unknown command,
   unknown fields ignored, error shape, missing args, malformed JSON corpus
@@ -1229,9 +1241,10 @@ Everything uses only the Python standard library.
 - `test_drivers.py` — 83 per-case driver/board tests plus 2 driver-binary
   sanity checks (binary built, cases discovered), so the Python report is
   extended by 85 tests.
-- `ui_tests.c` / `test_ui.py` — 6 C cases plus 2 UI-binary sanity checks:
-  default/active/fault dashboard formatting, key/IN_C and timestamp display,
-  A-glyph pixels, 2× scaling, fallback/clipping and fake-HAL state capture.
+- `ui_tests.c` / `test_ui.py` — 9 C cases plus 2 UI-binary sanity checks:
+  default/active/fault dashboard formatting, Keys/About pages, page
+  cycle/name, key/IN_C and timestamp display, A-glyph pixels, 2× scaling,
+  fallback/clipping and fake-HAL state capture.
 
 The JSONL tests use a fresh harness process per test so virtual time starts at
 0. Run a single module/test normally with `unittest`, e.g.:
@@ -1304,13 +1317,16 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
   rather than latch a fault. `fault.clear` clears once outputs are off and does
   not probe the load; its simulator model is stricter (it still knows the
   simulated load).
-- **Display UI is a single dashboard.** The ST7789/SPI transport, 320×240
+- **Display UI has three pages but no actions beyond navigation.** The
+  ST7789/SPI transport, 320×240
   orientation, INVON polarity, 40 MHz timing and GPIO12 backlight (on/off only,
-  no PWM) have not been validated on hardware. There are no pages, key actions
-  or tearing control; a full 28-row redraw can add tens of milliseconds of main
-  loop latency, and UI refresh pauses during blocking core commands.
+  no PWM) have not been validated on hardware. MENU cycles Dashboard/Keys/About
+  at 50 ms polling with two-sample debounce; PWR/RST/BOOT/AUTO are reserved.
+  There is no tearing control; a full 28-row redraw can add tens of
+  milliseconds of main-loop latency, and UI refresh pauses during blocking core
+  commands.
 - No hardware eFuse/PTC or PD/DFP fault handling, PD/5V-only power budgeting,
-  SPI/I²C/trigger, display pages/navigation and backlight PWM, macros,
+  SPI/I²C/trigger, local UI action handlers and backlight PWM, macros,
   CMSIS-DAP or multiple CDC interfaces. Those remain on the roadmap
   from the v0.5/v0.8/v0.9 baselines.
 - HAL failure on forced safety shutdowns (`sync_source` target/ext off) is not

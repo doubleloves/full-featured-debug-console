@@ -14,6 +14,8 @@
 #include "ui_st7789.h"
 
 #define UI_REFRESH_MS 250u
+#define UI_KEY_POLL_MS 50u
+#define UI_KEY_MENU 0x04u
 #define UI_COLOR_BG 0x0000u
 #define UI_COLOR_HEADER 0x07FFu
 #define UI_COLOR_HEADER2 0xBDF7u
@@ -24,6 +26,48 @@
 static ui_screen_t s_shown;
 static bool s_shown_valid;
 static uint32_t s_last_refresh_ms;
+static uint32_t s_last_key_ms;
+static ui_page_t s_page = UI_PAGE_DASHBOARD;
+static bool s_page_dirty;
+static bool s_keys_raw_valid;
+static uint8_t s_keys_raw;
+static uint8_t s_keys_stable;
+static uint8_t s_keys_prev;
+
+static void poll_keys(udb_hal_t *hal) {
+    if (hal->ui_inputs == NULL) {
+        s_keys_raw_valid = false;
+        return;
+    }
+    uint8_t keys = 0u;
+    uint8_t in_c = 0u;
+    if (hal->ui_inputs(hal->ctx, &keys, &in_c) != 0) {
+        s_keys_raw_valid = false;
+        s_keys_stable = 0u;
+        s_keys_prev = 0u;
+        return;
+    }
+    (void)in_c;
+    if (!s_keys_raw_valid) {
+        s_keys_raw = keys;
+        s_keys_stable = keys;
+        s_keys_prev = keys;
+        s_keys_raw_valid = true;
+        return;
+    }
+    if (keys == s_keys_raw) {
+        s_keys_stable = keys; /* two stable samples = debounced */
+    } else {
+        s_keys_raw = keys;
+    }
+    bool menu_now = (s_keys_stable & UI_KEY_MENU) != 0u;
+    bool menu_prev = (s_keys_prev & UI_KEY_MENU) != 0u;
+    if (menu_now && !menu_prev) {
+        s_page = ui_page_next(s_page);
+        s_page_dirty = true;
+    }
+    s_keys_prev = s_keys_stable;
+}
 
 static uint16_t body_color(const char *text) {
     if (strstr(text, "FAULT") != NULL || strstr(text, "E_OVERCURRENT") != NULL) {
@@ -59,6 +103,10 @@ static void draw_screen(const ui_screen_t *screen) {
 void ui_app_init(udb_core_t *core, udb_hal_t *hal) {
     s_shown_valid = false;
     s_last_refresh_ms = 0;
+    s_last_key_ms = 0;
+    s_page = UI_PAGE_DASHBOARD;
+    s_page_dirty = false;
+    s_keys_raw_valid = false;
     ui_st7789_init();
     if (core != NULL && hal != NULL) {
         ui_app_task(core, hal);
@@ -70,14 +118,21 @@ void ui_app_task(udb_core_t *core, udb_hal_t *hal) {
         return;
     }
     uint32_t now = (hal->now_ms != NULL) ? hal->now_ms(hal->ctx) : 0u;
-    if (s_shown_valid && (uint32_t)(now - s_last_refresh_ms) < UI_REFRESH_MS) {
+    if ((uint32_t)(now - s_last_key_ms) >= UI_KEY_POLL_MS) {
+        poll_keys(hal);
+        s_last_key_ms = now;
+    }
+    if (s_shown_valid && !s_page_dirty &&
+        (uint32_t)(now - s_last_refresh_ms) < UI_REFRESH_MS) {
         return;
     }
     s_last_refresh_ms = now;
+    s_page_dirty = false;
 
     ui_state_t state;
     ui_screen_t screen;
     ui_capture_state(&state, core, hal);
+    state.page = s_page;
     ui_format_screen(&state, &screen);
     draw_screen(&screen);
 }

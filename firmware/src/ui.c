@@ -127,18 +127,147 @@ void ui_capture_state(ui_state_t *out, const udb_core_t *core,
     }
 }
 
+const char *ui_page_name(ui_page_t page) {
+    switch (page) {
+        case UI_PAGE_KEYS:
+            return "KEYS";
+        case UI_PAGE_ABOUT:
+            return "ABOUT";
+        case UI_PAGE_DASHBOARD:
+        default:
+            return "DASHBOARD";
+    }
+}
+
+ui_page_t ui_page_next(ui_page_t page) {
+    switch (page) {
+        case UI_PAGE_DASHBOARD:
+            return UI_PAGE_KEYS;
+        case UI_PAGE_KEYS:
+            return UI_PAGE_ABOUT;
+        case UI_PAGE_ABOUT:
+        default:
+            return UI_PAGE_DASHBOARD;
+    }
+}
+
+static void write_page_footer(ui_screen_t *screen, ui_page_t page) {
+    (void)snprintf(screen->body[13], sizeof(screen->body[13]),
+                   "PAGE    : %.12s (MENU=NEXT)", ui_page_name(page));
+}
+
+static void format_keys_body(const ui_state_t *state, ui_screen_t *screen) {
+    if (state->inputs_ok) {
+        (void)snprintf(screen->body[0], sizeof(screen->body[0]),
+                       "KEYS    : PWR=%c RST=%c MENU=%c BOOT=%c AUTO=%c",
+                       (state->keys_pressed & 0x01u) ? '1' : '0',
+                       (state->keys_pressed & 0x02u) ? '1' : '0',
+                       (state->keys_pressed & 0x04u) ? '1' : '0',
+                       (state->keys_pressed & 0x08u) ? '1' : '0',
+                       (state->keys_pressed & 0x10u) ? '1' : '0');
+        (void)snprintf(screen->body[1], sizeof(screen->body[1]),
+                       "IN_C    : C1=%c C2=%c C3=%c C4=%c",
+                       (state->in_c & 0x01u) ? '1' : '0',
+                       (state->in_c & 0x02u) ? '1' : '0',
+                       (state->in_c & 0x04u) ? '1' : '0',
+                       (state->in_c & 0x08u) ? '1' : '0');
+        (void)snprintf(screen->body[3], sizeof(screen->body[3]),
+                       "RAW     : keys=0x%02X in_c=0x%02X",
+                       (unsigned)state->keys_pressed, (unsigned)state->in_c);
+    } else {
+        (void)snprintf(screen->body[0], sizeof(screen->body[0]), "KEYS    : n/a");
+        (void)snprintf(screen->body[1], sizeof(screen->body[1]), "IN_C    : n/a");
+        (void)snprintf(screen->body[3], sizeof(screen->body[3]), "RAW     : n/a");
+    }
+    (void)snprintf(screen->body[2], sizeof(screen->body[2]),
+                   "BOOT    : BOOT0=%c BOOT1=%c", state->boot0 ? '1' : '0',
+                   state->boot1 ? '1' : '0');
+    (void)snprintf(screen->body[5], sizeof(screen->body[5]), "MENU    : next page");
+    (void)snprintf(screen->body[6], sizeof(screen->body[6]),
+                   "PWR/RST/BOOT/AUTO : reserved");
+    if (state->telemetry_active) {
+        (void)snprintf(screen->body[8], sizeof(screen->body[8]),
+                       "TELEMETRY: ON %u ms", (unsigned)state->telemetry_interval_ms);
+    } else {
+        (void)snprintf(screen->body[8], sizeof(screen->body[8]), "TELEMETRY: OFF");
+    }
+    if (state->buzzer_active) {
+        (void)snprintf(screen->body[9], sizeof(screen->body[9]),
+                       "BUZZER  : ON %u Hz", (unsigned)state->buzzer_hz);
+    } else {
+        (void)snprintf(screen->body[9], sizeof(screen->body[9]), "BUZZER  : OFF");
+    }
+    if (state->target_fault && state->ext_fault) {
+        (void)snprintf(screen->body[10], sizeof(screen->body[10]),
+                       "FAULTS  : TARGET E_OVERCURRENT, EXT E_OVERCURRENT");
+    } else if (state->target_fault) {
+        (void)snprintf(screen->body[10], sizeof(screen->body[10]),
+                       "FAULTS  : TARGET E_OVERCURRENT");
+    } else if (state->ext_fault) {
+        (void)snprintf(screen->body[10], sizeof(screen->body[10]),
+                       "FAULTS  : EXT E_OVERCURRENT");
+    } else {
+        (void)snprintf(screen->body[10], sizeof(screen->body[10]), "FAULTS  : NONE");
+    }
+    (void)snprintf(screen->body[11], sizeof(screen->body[11]), "SERIAL  : %.20s",
+                   state->serial);
+}
+
+static void format_about_body(const ui_state_t *state, ui_screen_t *screen) {
+    (void)snprintf(screen->body[0], sizeof(screen->body[0]), "FIRMWARE : %.7s",
+                   state->fw);
+    (void)snprintf(screen->body[1], sizeof(screen->body[1]),
+                   "PROTOCOL : UDB-CTL/1");
+    (void)snprintf(screen->body[2], sizeof(screen->body[2]), "HARDWARE : UDB-1");
+    (void)snprintf(screen->body[3], sizeof(screen->body[3]),
+                   "MCU      : RP2040 QFN-56");
+    (void)snprintf(screen->body[4], sizeof(screen->body[4]),
+                   "FLASH    : W25Q16JV 2MB");
+    (void)snprintf(screen->body[5], sizeof(screen->body[5]),
+                   "DISPLAY  : ST7789V 320x240");
+    (void)snprintf(screen->body[6], sizeof(screen->body[6]),
+                   "I2C      : U57+U33+U11..13");
+    (void)snprintf(screen->body[7], sizeof(screen->body[7]),
+                   "UI       : 3 pages / 5x7 font");
+    (void)snprintf(screen->body[8], sizeof(screen->body[8]), "SERIAL   : %.20s",
+                   state->serial);
+    (void)snprintf(screen->body[10], sizeof(screen->body[10]), "MENU    : next page");
+    (void)snprintf(screen->body[11], sizeof(screen->body[11]),
+                   "PWR/RST/BOOT/AUTO : reserved");
+}
+
 void ui_format_screen(const ui_state_t *state, ui_screen_t *screen) {
     if (state == NULL || screen == NULL) {
         return;
     }
     memset(screen, 0, sizeof(*screen));
 
+    ui_page_t page = state->page;
+    if (page >= UI_PAGE_COUNT) {
+        page = UI_PAGE_DASHBOARD;
+    }
     char uptime[9];
     format_uptime(uptime, state->clock_ms);
-    (void)snprintf(screen->header[0], sizeof(screen->header[0]),
-                   "UDB-1 DEBUG CONSOLE");
+    const char *title = "UDB-1 DEBUG CONSOLE";
+    if (page == UI_PAGE_KEYS) {
+        title = "UDB-1 KEYS / INPUTS";
+    } else if (page == UI_PAGE_ABOUT) {
+        title = "UDB-1 ABOUT";
+    }
+    (void)snprintf(screen->header[0], sizeof(screen->header[0]), "%.26s", title);
     (void)snprintf(screen->header[1], sizeof(screen->header[1]),
                    "FW %.7s  T+%s", state->fw, uptime);
+
+    if (page == UI_PAGE_KEYS) {
+        format_keys_body(state, screen);
+        write_page_footer(screen, page);
+        return;
+    }
+    if (page == UI_PAGE_ABOUT) {
+        format_about_body(state, screen);
+        write_page_footer(screen, page);
+        return;
+    }
 
     char target_v[20];
     char target_a[20];
@@ -228,7 +357,7 @@ void ui_format_screen(const ui_state_t *state, ui_screen_t *screen) {
     }
     (void)snprintf(screen->body[12], sizeof(screen->body[12]), "SERIAL  : %.20s",
                    state->serial);
-    (void)snprintf(screen->body[13], sizeof(screen->body[13]), "PAGE    : DASHBOARD");
+    write_page_footer(screen, page);
 }
 
 void ui_text_draw_row(uint16_t *buf, int width, int height, const char *text,

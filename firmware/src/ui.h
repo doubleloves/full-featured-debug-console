@@ -33,7 +33,15 @@
 #define UI_BODY_ROW_HEIGHT 8
 #define UI_BODY_Y0 32
 
+typedef enum {
+    UI_PAGE_DASHBOARD = 0,
+    UI_PAGE_KEYS,
+    UI_PAGE_ABOUT,
+    UI_PAGE_COUNT
+} ui_page_t;
+
 typedef struct {
+    ui_page_t page;
     uint32_t clock_ms;
     udb_source_t source;
     bool vtref;
@@ -84,6 +92,10 @@ void ui_capture_state(ui_state_t *out, const udb_core_t *core,
 
 /* Format header/body text lines. Every output row is initialized. */
 void ui_format_screen(const ui_state_t *state, ui_screen_t *screen);
+
+/* Page navigation (currently driven by the MENU key in ui_app.c). */
+const char *ui_page_name(ui_page_t page);
+ui_page_t ui_page_next(ui_page_t page);
 
 /* Fill a width*height RGB565 buffer with bg and draw one line of text using
  * the 5x7 font at scale 1 or 2. Text is clipped to the buffer; unsupported
