@@ -15,15 +15,19 @@
  *     IN_C2-4 inputs, GPA6/GPA7/GPB7 (BOOT0/BOOT1/PWR_EN) driven low at boot
  *   - PD/input voltage/current/power measurement through U33 INA226 at 0x41
  *     (10 mOhm shunt, total input monitor behind ISO1540; default AVG_16)
+ *   - target and external-supply measurement through the provisional
+ *     TARGET_POWER/EXT_POWER identities: target INA226 U11 at 0x40 (10 mOhm,
+ *     3 A), ext high INA228 U12 at 0x44 (10 mOhm, 5 A) and ext low INA228 U13
+ *     at 0x45 (1 Ohm, 50 mA), probed lazily on first use
  *   - serial number derived from the RP2040 unique board id
  *
  * What is a PLACEHOLDER / NOT YET REAL:
  *   - target voltage selection and current-limit DAC/PWM: tracked only as
  *     configuration state until the power stage is frozen
- *   - target/ext measurements: target INA226 U11 and external INA228 U12/U13
- *     are not placed yet; measure() returns E_HW for those channels. The PD
- *     (input) channel is wired to U33. The host-tested protocol and state
- *     machine are unaffected.
+ *   - TARGET_POWER/EXT_POWER schematic pages are not placed yet, so the U11/
+ *     U12/U13 identities above are provisional; until those parts are present
+ *     measure() returns E_HW for target/ext. The PD (input) channel is wired
+ *     to U33. The host-tested protocol and state machine are unaffected.
  *   - eFuse/PTC/over-current handling, fault latching, discharge timing,
  *     SOURCE=PD/5V-only power budgeting: not part of this milestone.
  *
@@ -39,6 +43,7 @@
 #include "pico/stdlib.h"
 #include "pico/unique_id.h"
 #include "udb_ina226.h"
+#include "udb_ina228.h"
 #include "udb_mcp23017.h"
 #include "udb_pins.h"
 
@@ -56,6 +61,12 @@ typedef struct {
     uint8_t ctrl_olat_b;
     udb_ina226_t input_ina;
     bool input_ina_ready;
+    udb_ina226_t target_ina;
+    bool target_ina_ready;
+    udb_ina228_t ext_high_ina;
+    bool ext_high_ina_ready;
+    udb_ina228_t ext_low_ina;
+    bool ext_low_ina_ready;
 } hal_pico_state_t;
 
 static hal_pico_state_t s;
@@ -231,42 +242,156 @@ static bool pico_input_ina_ensure_ready(void) {
     return pico_input_ina_try_init();
 }
 
+static bool pico_target_ina_try_init(void) {
+    udb_ina226_config_t cfg;
+    if (udb_ina226_default_config(&cfg, UDB_BOARD_INA_TARGET_SHUNT_UOHM,
+                                  UDB_BOARD_INA_TARGET_MAX_MA) != UDB_INA226_OK) {
+        return false;
+    }
+    if (udb_ina226_init(&s.target_ina, &s.i2c_bus, UDB_BOARD_INA_TARGET_ADDR7, &cfg) !=
+        UDB_INA226_OK) {
+        return false;
+    }
+    /* Same AVG_16 x 2 x 1.1 ms budget as U33: let one conversion finish. */
+    sleep_ms(40);
+    s.target_ina_ready = true;
+    return true;
+}
+
+static bool pico_target_ina_ensure_ready(void) {
+    if (s.target_ina_ready) {
+        return true;
+    }
+    return pico_target_ina_try_init();
+}
+
+static bool pico_ext_ina_try_init(udb_ina228_t *dev, bool *ready,
+                                  uint8_t addr7, uint32_t shunt_uohm,
+                                  uint32_t max_ma) {
+    udb_ina228_config_t cfg;
+    if (udb_ina228_default_config(&cfg, shunt_uohm, max_ma) != UDB_INA228_OK) {
+        return false;
+    }
+    if (udb_ina228_init(dev, &s.i2c_bus, addr7, &cfg) != UDB_INA228_OK) {
+        return false;
+    }
+    /* AVG_16 x 2 x 1.052 ms (bus + shunt) = 33.7 ms; wait one full cycle. */
+    sleep_ms(40);
+    *ready = true;
+    return true;
+}
+
+static bool pico_ext_ina_ensure_ready(udb_range_t range) {
+    if (range == UDB_RANGE_HIGH) {
+        if (s.ext_high_ina_ready) {
+            return true;
+        }
+        return pico_ext_ina_try_init(&s.ext_high_ina, &s.ext_high_ina_ready,
+                                     UDB_BOARD_INA_EXT_HIGH_ADDR7,
+                                     UDB_BOARD_INA_EXT_HIGH_SHUNT_UOHM,
+                                     UDB_BOARD_INA_EXT_HIGH_MAX_MA);
+    }
+    if (s.ext_low_ina_ready) {
+        return true;
+    }
+    return pico_ext_ina_try_init(&s.ext_low_ina, &s.ext_low_ina_ready,
+                                 UDB_BOARD_INA_EXT_LOW_ADDR7,
+                                 UDB_BOARD_INA_EXT_LOW_SHUNT_UOHM,
+                                 UDB_BOARD_INA_EXT_LOW_MAX_MA);
+}
+
 /*
- * PD / total-input measurement is wired to U33 (INA226, 0x41) via udb_ina226.
- * Target INA226 U11 and external INA228 U12/U13 are not placed yet, so target
- * and ext still report E_HW. The board composition layer (udb_board) remains
- * for that future wiring; this direct path keeps the current HAL simple.
+ * Measurement routing: PD/input -> U33 INA226; target -> provisional U11
+ * INA226; external -> provisional U12/U13 INA228 selected by the core's
+ * requested range. A read error clears that device's ready flag so a target or
+ * external rail that was off at first use is re-probed lazily. Negative or
+ * over-range current is rejected without clearing readiness. The board
+ * composition layer (udb_board) stays host-tested groundwork; this direct
+ * path keeps the HAL independent of its all-roles init policy.
  */
-static int pico_measure(void *ctx, udb_channel_t channel, udb_range_t range,
-                        udb_sample_t *out) {
-    (void)ctx;
-    (void)range;
-    if (out == NULL || channel != UDB_CHANNEL_PD) {
-        return -1;
-    }
-    if (!pico_input_ina_ensure_ready()) {
-        return -1;
-    }
+static int pico_read_ina226(udb_ina226_t *dev, bool *ready, uint32_t max_ma,
+                            udb_range_t sample_range, udb_sample_t *out) {
     uint32_t mv = 0u;
     uint32_t mw = 0u;
     int32_t ma = 0;
-    if (udb_ina226_read_bus_voltage_mv(&s.input_ina, &mv) != UDB_INA226_OK ||
-        udb_ina226_read_current_ma(&s.input_ina, &ma) != UDB_INA226_OK ||
-        udb_ina226_read_power_mw(&s.input_ina, &mw) != UDB_INA226_OK) {
-        /* Re-probe next time: the target rail may have dropped. */
-        s.input_ina_ready = false;
+    if (udb_ina226_read_bus_voltage_mv(dev, &mv) != UDB_INA226_OK ||
+        udb_ina226_read_current_ma(dev, &ma) != UDB_INA226_OK) {
+        *ready = false;
         return -1;
     }
-    /* HAL samples are unsigned; reject reverse current or an out-of-range
-     * reading so the core returns E_HW rather than wrapping the value. */
-    if (ma < 0 || (uint32_t)ma > UDB_BOARD_INA_INPUT_MAX_MA) {
+    if (ma < 0 || (uint32_t)ma > max_ma) {
+        return -1;
+    }
+    if (udb_ina226_read_power_mw(dev, &mw) != UDB_INA226_OK) {
+        *ready = false;
         return -1;
     }
     out->mv = mv;
     out->ma = (uint32_t)ma;
     out->mw = mw;
-    out->range = UDB_RANGE_HIGH;
+    out->range = sample_range;
     return 0;
+}
+
+static int pico_read_ina228(udb_ina228_t *dev, bool *ready, uint32_t max_ma,
+                            udb_range_t sample_range, udb_sample_t *out) {
+    uint32_t mv = 0u;
+    uint32_t mw = 0u;
+    int32_t ma = 0;
+    if (udb_ina228_read_bus_voltage_mv(dev, &mv) != UDB_INA228_OK ||
+        udb_ina228_read_current_ma(dev, &ma) != UDB_INA228_OK) {
+        *ready = false;
+        return -1;
+    }
+    if (ma < 0 || (uint32_t)ma > max_ma) {
+        return -1;
+    }
+    if (udb_ina228_read_power_mw(dev, &mw) != UDB_INA228_OK) {
+        *ready = false;
+        return -1;
+    }
+    out->mv = mv;
+    out->ma = (uint32_t)ma;
+    out->mw = mw;
+    out->range = sample_range;
+    return 0;
+}
+
+static int pico_measure(void *ctx, udb_channel_t channel, udb_range_t range,
+                        udb_sample_t *out) {
+    (void)ctx;
+    if (out == NULL) {
+        return -1;
+    }
+    switch (channel) {
+        case UDB_CHANNEL_PD:
+            if (!pico_input_ina_ensure_ready()) {
+                return -1;
+            }
+            return pico_read_ina226(&s.input_ina, &s.input_ina_ready,
+                                    UDB_BOARD_INA_INPUT_MAX_MA, UDB_RANGE_HIGH, out);
+        case UDB_CHANNEL_TARGET:
+            if (!pico_target_ina_ensure_ready()) {
+                return -1;
+            }
+            return pico_read_ina226(&s.target_ina, &s.target_ina_ready,
+                                    UDB_BOARD_INA_TARGET_MAX_MA, UDB_RANGE_HIGH, out);
+        case UDB_CHANNEL_EXT:
+            if (range != UDB_RANGE_LOW && range != UDB_RANGE_HIGH) {
+                return -1;
+            }
+            if (!pico_ext_ina_ensure_ready(range)) {
+                return -1;
+            }
+            if (range == UDB_RANGE_HIGH) {
+                return pico_read_ina228(&s.ext_high_ina, &s.ext_high_ina_ready,
+                                        UDB_BOARD_INA_EXT_HIGH_MAX_MA, range, out);
+            }
+            return pico_read_ina228(&s.ext_low_ina, &s.ext_low_ina_ready,
+                                    UDB_BOARD_INA_EXT_LOW_MAX_MA, range, out);
+        default:
+            return -1;
+    }
 }
 
 static int pico_gpio_config(void *ctx, udb_port_t port, uint8_t channel, udb_dir_t dir) {

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — target/external measurement routing (2026-12-31)
+
+- `udb_pins.h` gains provisional TARGET_POWER/EXT_POWER monitor identities from the frozen baseline: target INA226 U11 at 0x40 (10 mΩ, 3000 mA), external high-range INA228 U12 at 0x44 (10 mΩ, 5000 mA) and low-range INA228 U13 at 0x45 (1 Ω, 50 mA). These pages are not placed yet, so the values are explicitly marked provisional and must be kept in sync when the pages are captured.
+- `pico_measure()` now routes all three channels directly over I2C0: target reads U11 through `udb_ina226`, external selects U12 or U13 through `udb_ina228` from the core's requested range, and both report the requested range in the HAL sample. Devices are probed lazily on first use, wait 40 ms for one AVG_16 conversion, and are re-probed after a read error. Reverse or over-maximum current is rejected, and a missing/unpowered target or external monitor produces `E_HW` / `null` telemetry as before. `udb_board` remains unwired; `hal_pico.c` now references `udb_ina228.c` as well, leaving only `udb_board.c` unreferenced by the firmware target.
+- Verified offline: `make -C firmware test` → **148 tests OK** (unchanged suite; HAL code is not part of the host build); Pico SDK 2.3.1 + Arm GNU Toolchain 15.3.Rel2 rebuilt `hal_pico.c` and linked `firmware.elf` with no warnings. New sizes: ELF 825,456 bytes / 806 KB (text 62924, data 0, bss 11776), UF2 115,712 bytes / 113 KB / 226 blocks. No hardware run; the provisional target/ext routes have not been validated on a board and their parts do not exist yet.
+- Docs updated: root `README.md`, `firmware/README.md` (table, integration notes, verification, known limitations, binary sizes), `hardware/README.md` and `hardware/MCU_PLAN.md`.
+- Hardware/schematic status unchanged in Round 15: EasyEDA is still offline because the macOS session remains locked and the connector has no registered window. The pending TARGET_CTRL/19-page final verification, 7th DRC identification, and TARGET_POWER/EXT_POWER pages remain first items once the session is unlocked.
+
 ## Unreleased — U33 INA226 PD/input measurement wired (2026-12-31)
 
 - Wired the placed INPUT_TELEMETRY U33 INA226 (0x41, 10 mΩ shunt, 5000 mA max) into `hal_pico.c` on the existing I2C0 bus. `udb_pins.h` gains `UDB_BOARD_INA_INPUT_ADDR7`, `UDB_BOARD_INA_INPUT_SHUNT_UOHM` and `UDB_BOARD_INA_INPUT_MAX_MA`.

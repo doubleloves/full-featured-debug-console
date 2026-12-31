@@ -94,4 +94,23 @@
 #define UDB_BOARD_INA_INPUT_SHUNT_UOHM 10000u
 #define UDB_BOARD_INA_INPUT_MAX_MA 5000u
 
+/*
+ * TARGET_POWER / EXT_POWER monitors. Those schematic pages are not placed yet,
+ * so these identities are PROVISIONAL and follow the frozen baseline: target
+ * INA226 U11 (10 mOhm, 3 A), external high-range INA228 U12 (10 mOhm, 5 A)
+ * and low-range INA228 U13 (1 Ohm, 50 mA). Keep them in sync when the pages
+ * are captured; unpowered/missing devices are retried lazily and report E_HW.
+ */
+#define UDB_BOARD_INA_TARGET_ADDR7 0x40u
+#define UDB_BOARD_INA_TARGET_SHUNT_UOHM 10000u
+#define UDB_BOARD_INA_TARGET_MAX_MA 3000u
+
+#define UDB_BOARD_INA_EXT_HIGH_ADDR7 0x44u
+#define UDB_BOARD_INA_EXT_HIGH_SHUNT_UOHM 10000u
+#define UDB_BOARD_INA_EXT_HIGH_MAX_MA 5000u
+
+#define UDB_BOARD_INA_EXT_LOW_ADDR7 0x45u
+#define UDB_BOARD_INA_EXT_LOW_SHUNT_UOHM 1000000u
+#define UDB_BOARD_INA_EXT_LOW_MAX_MA 50u
+
 #endif /* UDB_PINS_H */
