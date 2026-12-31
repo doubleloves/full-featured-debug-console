@@ -50,6 +50,9 @@ add_executable(firmware
     src/udb_mcp23017.c
     # Board composition layer: compiles into the RP2040 image, still unwired.
     src/udb_board.c
+    # Hardware-independent UI model, 5x7 font and text rendering (the RP2040
+    # ST7789 display transport is a later milestone).
+    src/ui.c
 )
 
 target_include_directories(firmware PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src)

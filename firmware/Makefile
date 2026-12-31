@@ -3,7 +3,9 @@
 #   make -C firmware host        # build the host JSONL harness (build-host/udb_host)
 #   make -C firmware driver-build # build the C driver unit tests (build-host/udb_driver_tests)
 #   make -C firmware driver-test # build + run the C driver/board unit tests (udb_i2c, INA226, INA228, MCP23017, board)
-#   make -C firmware test        # build harness + driver tests, run C driver tests and Python unittest suite
+#   make -C firmware ui-build    # build the C UI model/text tests (build-host/udb_ui_tests)
+#   make -C firmware ui-test     # build + run the C UI tests
+#   make -C firmware test        # build harness + driver/UI tests, run C tests and Python unittest suite
 #   make -C firmware firmware    # cross-compile firmware.elf/.uf2 (needs Pico SDK)
 #   make -C firmware clean       # remove build artifacts
 #
@@ -26,6 +28,11 @@ DRIVER_TEST_SOURCES := tests/driver_tests.c tests/fake_i2c.c \
 DRIVER_TEST_HEADERS := src/udb_i2c.h src/udb_ina226.h src/udb_ina228.h \
 	src/udb_mcp23017.h src/udb_board.h src/udb_hal.h tests/fake_i2c.h
 
+# C UI model/font tests: hardware-independent formatting and text rendering.
+UI_TEST_CFLAGS := $(CFLAGS) -Isrc -Itests
+UI_TEST_SOURCES := tests/ui_tests.c src/ui.c
+UI_TEST_HEADERS := src/ui.h src/ui_font.h src/udb_core.h src/udb_hal.h
+
 PICO_SDK_PATH ?= $(HOME)/pico-sdk
 PICO_BOARD ?= pico
 # Optional: PICO_TOOLCHAIN_PATH=/path/to/arm-gnu-toolchain (must contain
@@ -33,9 +40,9 @@ PICO_BOARD ?= pico
 PICO_TOOLCHAIN_PATH ?=
 BUILD_FW := build
 
-.PHONY: all host driver-build driver-test test firmware clean
+.PHONY: all host driver-build driver-test ui-build ui-test test firmware clean
 
-all: host driver-build
+all: host driver-build ui-build
 
 host: $(BUILD_HOST)/udb_host
 
@@ -50,13 +57,21 @@ $(BUILD_HOST)/udb_driver_tests: $(DRIVER_TEST_SOURCES) $(DRIVER_TEST_HEADERS) | 
 driver-test: $(BUILD_HOST)/udb_driver_tests
 	./$(BUILD_HOST)/udb_driver_tests
 
+ui-build: $(BUILD_HOST)/udb_ui_tests
+
+$(BUILD_HOST)/udb_ui_tests: $(UI_TEST_SOURCES) $(UI_TEST_HEADERS) | $(BUILD_HOST)
+	$(CC) $(UI_TEST_CFLAGS) -o $@ $(UI_TEST_SOURCES)
+
+ui-test: $(BUILD_HOST)/udb_ui_tests
+	./$(BUILD_HOST)/udb_ui_tests
+
 $(BUILD_HOST):
 	mkdir -p $@
 
 # C driver tests run first (standalone TAP output), then the Python unittest
 # suite runs the JSONL protocol tests plus each C driver case via
 # tests/test_drivers.py.
-test: host driver-test
+test: host driver-test ui-test
 	python3 -m unittest discover -s tests -v
 
 firmware:

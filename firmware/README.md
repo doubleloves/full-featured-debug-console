@@ -7,6 +7,10 @@ This directory contains the UDB-1 firmware groundwork for the **Full-Featured De
   shared verbatim between firmware and host tests, with a deterministic mock
   HAL and 81 Python `unittest` protocol/command tests;
 - an RP2040 HAL + minimal USB-CDC main loop;
+- a hardware-independent **UI model** (`ui.c`, `ui.h`, `ui_font.h`): snapshot
+  and dashboard line formatting, classic 5x7 font data and RGB565 row text
+  rendering, covered by 6 C cases plus 2 sanity checks. The ST7789/SPI
+  transport and main-loop integration are the next milestone;
 - **host-testable I2C device drivers** for the INA226 power monitor, the
   INA228 power/energy/charge monitor and the MCP23017 GPIO expander
   (`udb_i2c`, `udb_ina226`, `udb_ina228`, `udb_mcp23017`), plus a
@@ -156,6 +160,12 @@ and builds it inside `firmware/build/_deps/picotool` (needs network access once)
   driver/board suite remains 83); the Pico SDK build rebuilt `udb_core.c` and
   linked `firmware.elf` without warnings. No hardware run; no physical
   overcurrent injection or eFuse coordination has been tested.
+- After adding the hardware-independent UI model/font (2026-12-31): `make -C
+  firmware test` → **174 tests OK** (6 new C UI cases + 2 UI sanity checks; the
+  driver/board cases remain 83); the Pico SDK build compiled `src/ui.c` and
+  linked `firmware.elf` without warnings. Nothing references the UI code yet,
+  so the linker drops it and the ELF/UF2 sizes are unchanged. No hardware run;
+  the ST7789/SPI display transport has not been implemented or validated.
 - `firmware.elf`: 851 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
   linked with debug info; `firmware.uf2`: 128 KB, 256 blocks, RP2040 family,
   flash address `0x10000000`. `arm-none-eabi-size`: text 70524, data 0,
@@ -182,6 +192,8 @@ firmware/
 │   ├── udb_ina228.{h,c}    INA228 driver: 20-bit V/I/P, temp, energy/charge, IDs
 │   ├── udb_mcp23017.{h,c}  MCP23017 driver: direction, pull-ups, latches, GPIO reads
 │   ├── udb_board.{h,c}     caller-configured board layer: init, measure, ctrl GPIO
+│   ├── ui.{h,c}            UI state snapshot, 320×240 dashboard lines, 5x7 text renderer
+│   ├── ui_font.h           classic 5x7 bitmap font (BSD-2-Clause, see NOTICE.md)
 │   ├── hal_pico.{h,c}      RP2040 HAL (clock, pins, placeholder power stage)
 │   ├── udb_pins.h          RP2040 pin map — reconciled with the MCU schematic page
 │   └── main.c              RP2040 USB-CDC JSONL transport loop
@@ -197,7 +209,9 @@ firmware/
     ├── test_telemetry.py   telemetry validation, scheduling, samples, nulls
     ├── fake_i2c.{h,c}      deterministic fake I2C bus + INA226/INA228/MCP23017 register models + fault injection
     ├── driver_tests.c      C unit tests (TAP-style runner: --list / --run <name> / all)
-    └── test_drivers.py     unittest wrapper exposing each C driver case as its own test
+    ├── test_drivers.py     unittest wrapper exposing each C driver case as its own test
+    ├── ui_tests.c          C UI model/font tests (TAP-style runner)
+    └── test_ui.py          unittest wrapper exposing each C UI case as its own test
 ```
 
 Host build outputs go to `firmware/build-host/udb_host`; the Pico build goes to
@@ -229,6 +243,7 @@ core, and no external driver library.
 | Local UI buzzer | **Wired:** `buzzer.beep` starts PWM0A on GPIO16 (256-count wrap, 50% duty, 2–4 kHz) into R146/Q21 low-side switch; core timer stops it after `ms` and leaves GPIO16 low. Mute setting not implemented | Simulated non-blocking timer reflected in `info.buzzer`; `@fail buzzer` injects E_HW; `@advance` expires it |
 | Self-test | **Partial:** quick reads U57 ctrl GPIOs (MCP23017 path), J14 exp GPIOs and U57 keys/IN_C masks; full additionally samples PD/target/ext-high/ext-low INA channels and plays a 20 ms buzzer chirp. No SPI/I²C loopback, eFuse/voltage-select, SWO or macro checks | Protocol tests for quick/full shape, key/IN_C masks, scope validation and HAL failure injection via `@fail gpio/ui/measure/buzzer`; host controls `@keys <mask>` and `@inc <mask>` |
 | Software overcurrent faults | **Wired as a partial eFuse substitute:** every 100 ms while target/ext is on (and on each sampled `measure.read`/telemetry value), target comparator > `ilim_ma` or ext comparator ≥ 5000 mA cuts that output, latches `E_OVERCURRENT` and emits `fault` + `power.state`; `info.target.fault`/`info.ext.fault` appear only while latched; `fault.clear` clears once outputs are off and stops the buzzer | `@load target/ext` over-limit scenarios, periodic and measure-path trips, `E_STATE` interlocks, `fault.clear`, no-fault clear; `info`/event shape |
+| Local display UI | **Model/font only:** `ui.c` captures core/HAL state, formats a 320×240 dashboard text screen and renders 5x7 glyphs into RGB565 rows; ST7789/SPI transport, panel init, backlight control and main-loop refresh are **not wired yet**. No page navigation or key actions | C UI suite (6 cases + 2 sanity): default/active/fault screens, footer clearing, key/IN_C display, A-glyph pixels, 2× scaling, fallback/clipping, state capture from a fake HAL |
 | Serial | `"UDB1-" + RP2040 unique board id` | `UDB1-MOCK` |
 | Safety/state rules, protocol, telemetry, auto-range | **The same `udb_core.c`** | **The same `udb_core.c`** |
 
@@ -374,6 +389,21 @@ eFuse/PTC: target currents above the 3 A measurement ceiling make the sample
 unavailable rather than trip, ext currents above the 5 A ceiling similarly
 fail the measurement, and hardware eFuse/PD/DFP faults are still absent. No
 hardware validation has been performed.
+
+**Hardware-independent UI model/font groundwork is now present** (2026-12-31):
+`ui.h`/`ui.c` define `ui_state_t`, `ui_screen_t`, `ui_capture_state()`,
+`ui_format_screen()` and `ui_text_draw_row()`. The dashboard is 320×240
+landscape: two 16-pixel header rows at 2× (26 characters), then 26 body rows
+at 1× starting at y=32 (53 characters, 8 px each). The body shows source/VTREF,
+target/ext status and measurements, PD input, key/IN_C masks, boot straps,
+telemetry, buzzer, latched faults, serial and page name. `ui_capture_state()`
+reads PD always and target/ext only while on; it never changes outputs. Text
+rendering uses the classic 5×7 font (ASCII 0x20–0x7E, six-column cells, one
+blank row) and clips to the supplied RGB565 buffer. `src/ui.c` compiles into the
+Pico target but nothing calls it yet; the ST7789/SPI panel transport, main-loop
+refresh, backlight and page/key behavior remain for the next milestone. Host
+tests cover formatting, glyph pixels, scaling/fallback/clipping and state
+capture; the font table attribution/license is in [NOTICE.md](../NOTICE.md).
 
 **U33 INA226 PD/input measurement is now wired** (2026-12-31): the same I2C0
 bus initializes U33 at 0x41 with `udb_ina226_default_config(10 mΩ, 5000 mA)`
@@ -835,7 +865,8 @@ Run them:
 
 ```bash
 make -C firmware driver-test    # C suite: 83 cases, TAP output
-make -C firmware test           # driver-test + Python unittest (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 83 driver/board cases + 2 sanity = 166)
+make -C firmware ui-test        # C UI suite: 6 cases, TAP output
+make -C firmware test           # driver-test + ui-test + Python unittest (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 83 driver/board + 2 driver sanity + 6 UI + 2 UI sanity = 174)
 ```
 
 `tests/test_drivers.py` queries `udb_driver_tests --list` and runs each case via
@@ -1127,7 +1158,7 @@ matches responses by id, collects events around each response, and exposes
 `advance()`, `control()`, and raw-line helpers for malformed-framing tests.
 Everything uses only the Python standard library.
 
-### Test coverage (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 83 driver/board cases + 2 sanity = 166 unittest tests)
+### Test coverage (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 83 driver/board + 2 driver sanity + 6 UI + 2 UI sanity = 174 unittest tests)
 
 - `test_protocol.py` — `info` defaults/capabilities, id echo, unknown command,
   unknown fields ignored, error shape, missing args, malformed JSON corpus
@@ -1179,7 +1210,10 @@ Everything uses only the Python standard library.
   measure routing and current checks/ctrl GPIO semantics/error propagation.
 - `test_drivers.py` — 83 per-case driver/board tests plus 2 driver-binary
   sanity checks (binary built, cases discovered), so the Python report is
-  63 + 4 + 4 + 5 + 5 + 83 + 2 = 166 tests.
+  extended by 85 tests.
+- `ui_tests.c` / `test_ui.py` — 6 C cases plus 2 UI-binary sanity checks:
+  default/active/fault dashboard formatting, key/IN_C and timestamp display,
+  A-glyph pixels, 2× scaling, fallback/clipping and fake-HAL state capture.
 
 The JSONL tests use a fresh harness process per test so virtual time starts at
 0. Run a single module/test normally with `unittest`, e.g.:
@@ -1253,7 +1287,8 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
   not probe the load; its simulator model is stricter (it still knows the
   simulated load).
 - No hardware eFuse/PTC or PD/DFP fault handling, PD/5V-only power budgeting,
-  SPI/I²C/trigger, display UI,
+  SPI/I²C/trigger, ST7789 display transport/UI pages (model/font groundwork
+  exists),
   macros, CMSIS-DAP or multiple CDC interfaces. Those remain on the roadmap
   from the v0.5/v0.8/v0.9 baselines.
 - HAL failure on forced safety shutdowns (`sync_source` target/ext off) is not
