@@ -6,6 +6,7 @@
 #   make -C firmware ui-build    # build the C UI model/text/app tests (build-host/udb_ui_tests)
 #   make -C firmware ui-test     # build + run the C UI tests
 #   make -C firmware test        # build harness + driver/UI tests, run C tests and Python unittest suite
+#   make -C firmware sanitize    # same host tests under ASan/UBSan in build-host-sanitize/
 #   make -C firmware firmware    # cross-compile firmware.elf/.uf2 (needs Pico SDK)
 #   make -C firmware clean       # remove build artifacts
 #
@@ -42,8 +43,10 @@ PICO_BOARD ?= pico
 # bin/arm-none-eabi-gcc with newlib, e.g. the official Arm GNU Toolchain).
 PICO_TOOLCHAIN_PATH ?=
 BUILD_FW := build
+SAN_BUILD := build-host-sanitize
+SAN_ENV := ASAN_OPTIONS=detect_leaks=0:abort_on_error=1 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
 
-.PHONY: all host driver-build driver-test ui-build ui-test test firmware clean
+.PHONY: all host driver-build driver-test ui-build ui-test test sanitize firmware clean
 
 all: host driver-build ui-build
 
@@ -77,6 +80,17 @@ $(BUILD_HOST):
 test: host driver-test ui-test
 	python3 -m unittest discover -s tests -v
 
+# Rebuild the host binaries with ASan/UBSan in a separate directory and run the
+# same 188-test suite. detect_leaks=0 is required on macOS (unsupported there);
+# the timeouts are generous because sanitizer builds are slower.
+sanitize:
+	$(MAKE) host driver-build ui-build BUILD_HOST=$(SAN_BUILD) \
+		CFLAGS="$(CFLAGS) -fsanitize=address,undefined -fno-omit-frame-pointer"
+	$(SAN_ENV) UDB_HOST_BIN="$(CURDIR)/$(SAN_BUILD)/udb_host" \
+		UDB_DRIVER_TEST_BIN="$(CURDIR)/$(SAN_BUILD)/udb_driver_tests" \
+		UDB_UI_TEST_BIN="$(CURDIR)/$(SAN_BUILD)/udb_ui_tests" \
+		python3 -m unittest discover -s tests
+
 firmware:
 	cmake -S . -B $(BUILD_FW) -G Ninja \
 		-DPICO_SDK_PATH="$(PICO_SDK_PATH)" -DPICO_BOARD="$(PICO_BOARD)" \
@@ -84,4 +98,4 @@ firmware:
 	cmake --build $(BUILD_FW)
 
 clean:
-	rm -rf $(BUILD_FW) $(BUILD_HOST) tests/__pycache__
+	rm -rf $(BUILD_FW) $(BUILD_HOST) $(SAN_BUILD) tests/__pycache__

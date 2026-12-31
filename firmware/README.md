@@ -351,13 +351,13 @@ TXU0304PW U68) for J12 BOOT0/BOOT1/PWR_EN and GPB0–3 (via TXU0104 U69) for
 J12 GPIO0–3; J12 GPIO inputs, PWR_GOOD, J14 SPI/I²C and J15 TRIG are not
 implemented in this revision.
 
-Still **not wired** in firmware: `udb_board`, target SWD/UART interfaces
-(TARGET_IO JTAG/SWD and TARGET_UART
-TX/RX level shifters are placed, but no target SWD/UART backend is
-implemented), the full J12/J14 control semantics (TARGET_CTRL is placed with
-BOOT/PWR/GPIO outputs only; PWR_GOOD, J14 SPI/I²C and J15 TRIG are absent),
-UI SPI, key/IN_C UI consumers, MCP23017 interrupts, CMSIS-DAP and the power stage.
-The pin map is recorded so those backends can use the same macros.
+Still **not wired** in firmware: `udb_board` (hal_pico.c drives the I²C devices
+directly), target SWD/UART interfaces (TARGET_IO JTAG/SWD and TARGET_UART TX/RX
+level shifters are placed, but no target SWD/UART backend is implemented), the
+full J12/J14 control semantics (TARGET_CTRL is placed with BOOT/PWR/GPIO
+outputs only; PWR_GOOD, J14 SPI/I²C and J15 TRIG are absent), MCP23017
+interrupt use, CMSIS-DAP, PWR_EN control and the target voltage/current-limit
+power stage. The pin map is recorded so those backends can use the same macros.
 
 ---
 
@@ -373,8 +373,9 @@ lazily. Port A GPA0–4 are key inputs with internal pull-ups, GPA5 is IN_C1,
 GPA6/GPA7 are BOOT0/BOOT1 outputs; port B GPB0–3 are J12 ctrl outputs,
 GPB4–6 are IN_C2–4 inputs, GPB7 is PWR_EN. BOOT0/BOOT1/PWR_EN are driven low at
 init; ctrl GPIO config/write/read go through `udb_mcp23017` and preserve the
-other latch bits. Keys/IN_C are configured but not yet exposed by the UDB-CTL
-protocol.
+other latch bits. Keys/IN_C are consumed by `selftest` and the local UI (Keys
+page and key actions); there is no dedicated live key-event stream in the
+JSONL protocol.
 
 **Target-control boot straps and nRESET are now wired** (2026-12-31):
 `boot.set` reads the U57 port A output latch, updates GPA6 (BOOT0)/GPA7
@@ -940,7 +941,7 @@ Run them:
 
 ```bash
 make -C firmware driver-test    # C suite: 83 cases, TAP output
-make -C firmware ui-test        # C UI suite: 6 cases, TAP output
+make -C firmware ui-test        # C UI suite: 16 cases, TAP output
 make -C firmware test           # driver-test + ui-test + Python unittest (63 protocol + 4 target-control + 4 buzzer + 5 selftest + 5 fault + 4 UI actions + 83 driver/board + 2 driver sanity + 16 UI + 2 UI sanity = 188)
 ```
 
@@ -951,56 +952,61 @@ INA228, one MCP23017) and the provisional baseline addresses only in the test
 configuration — never in `udb_board.c`. There are no hardware-run claims for
 any of this.
 
+Sanitizer audit (2026-12-31): `make -C firmware sanitize` (also available as
+root `make sanitize`) builds the three host binaries into
+`build-host-sanitize/` with `-fsanitize=address,undefined`, then runs the same
+188-test suite against them via `UDB_HOST_BIN`/`UDB_DRIVER_TEST_BIN`/
+`UDB_UI_TEST_BIN`. All 188 tests passed under Apple clang 21.0.0 with no
+ASan/UBSan diagnostics; leak detection is disabled (`detect_leaks=0`) because
+it is not supported on macOS. The sanitizer directory is git-ignored and
+removed by `make -C firmware clean`.
+
 ### I2C driver integration notes
 
-**MCP23017 ctrl GPIO and U33 PD measurement are wired; target/ext measurement
-is not.** `gpio` on port `ctrl` uses U57 over I2C0 and `measure()` on `PD`
-reads U33 (details above); `measure()` on target/ext still returns unavailable
-(`measure.read` → `E_HW`, telemetry `null`). Existing UDB-CTL behaviour and the
-63 protocol tests are unchanged; the driver/board tests still exercise
-`udb_board` on the fake bus.
+**MCP23017 ctrl GPIO, U33 PD and the provisional target/external channels are
+wired.** `hal_pico.c` drives U57 over I2C0, reads U33 for `PD`, U11 for
+`target`, and selects U12/U13 for `ext` by the core's requested range. The
+target and external monitors are probed lazily and read only while their output
+is on; they do not exist on placed schematic pages yet, so on a board without
+those parts `measure.read` returns `E_HW` and those telemetry channels stay
+`null`. The 63 protocol tests are unchanged; `udb_board` remains a host-tested
+composition layer and the driver/board tests exercise it on the fake bus.
 
 The design baseline and current schematic (2026-12-31) are:
 
 | Device | Design-baseline role | 7-bit address / shunt |
 |---|---|---|
 | INA226 U33 | total input monitor at LTC4359 common output, I²C behind ISO1540 (**placed**, INPUT_TELEMETRY) | 0x41, 10 mΩ |
-| INA226 U11 / INA228 U12/U13 | target output / external high-range / low-range monitors (**not placed yet**; TARGET_POWER/EXT_POWER) | 0x40 / 0x44 / 0x45, 10 mΩ / 10 mΩ / 1 Ω — provisional |
+| INA226 U11 / INA228 U12/U13 | target output / external high-range / low-range monitors (**schematic pages not placed yet**; TARGET_POWER/EXT_POWER; firmware already probes these provisional values) | 0x40 / 0x44 / 0x45, 10 mΩ / 10 mΩ / 1 Ω — provisional |
 | MCP23017 U57 | keys, IN_C1–4, J12 `ctrl` GPIO0–3 and BOOT0/BOOT1/PWR_EN outputs (**placed**, MCU + TARGET_CTRL pages) | 0x20, `ctrl_port = PORT_B` (GPB0–3); GPA6/GPA7/GPB7 = BOOT0/BOOT1/PWR_EN |
 
 The MCU page fixes the control bus pins (I2C0 GPIO4/5), MCP23017 U57 address
 0x20 and `ctrl_port = PORT_B`, and puts IN_C1–4 on GPA5/GPB4–6. These I2C0
-pins, address and ctrl port are now wired in `hal_pico.c` for the MCP23017
-path; GPA6/GPA7/GPB7 are BOOT0/BOOT1/PWR_EN outputs used by TARGET_CTRL. The
-INA226 U33 address is fixed by INPUT_TELEMETRY; the remaining INA
-addresses/shunts are still to be confirmed when TARGET_POWER and EXT_POWER are
-placed. The `udb_board` measurement/board path still needs those pages.
+pins, address and ctrl port are wired in `hal_pico.c` for the MCP23017 path;
+GPA6/GPA7/GPB7 are BOOT0/BOOT1/PWR_EN outputs used by TARGET_CTRL. The INA226
+U33 address is fixed by INPUT_TELEMETRY; target/external INA addresses and
+shunts are still provisional and must be reconciled when TARGET_POWER and
+EXT_POWER are placed. `hal_pico.c` drives the I²C devices directly rather than
+through `udb_board`; the target voltage/current-limit power stage, physical
+high-side switches/eFuse/PTC and PD/DFP power budgeting remain unwired.
 
-Suggested integration steps (future milestone):
+Suggested follow-ups (after TARGET_POWER/EXT_POWER are placed):
 
-1. Reuse the existing RP2040 I²C0 backend in `hal_pico.c` (GPIO4/5, 100kHz,
-   `i2c_write_timeout_us`/`i2c_read_timeout_us`) and extend it with any bus
-   recovery needed for the INA226/INA228 devices once their addresses/shunts
-   are frozen.
-2. Build a `udb_board_config_t` from the frozen target/input INA226 and
-   ext-high/ext-low INA228 addresses, shunts, max currents and ADC ranges, plus
-   the MCP23017 U57 address (0x20) and `ctrl_port = UDB_MCP23017_PORT_B`; call
-   `udb_board_init()`. Start with
-   `optional_mask = 0`; mark a role optional only when that device is
-   intentionally absent. Allow the conversion time before the first sample.
-3. Replace `pico_measure()`'s stub with `udb_board_measure(board, channel,
-   range, &sample)` (target/PD/ext-high/ext-low routing and unsigned-sample
-   rules are already implemented). Map board errors to `E_HW` and keep
-   telemetry degradation (`null`) for unavailable channels. The core keeps its
-   existing SOURCE, hysteresis and safety logic; the board layer does not
-   switch power paths or choose the ext range.
-4. The `ctrl` branch of `pico_gpio_config()` and ctrl GPIO read/write paths
-   now drive U57 directly through `udb_mcp23017`; optionally migrate them to
-   `udb_board_ctrl_gpio_*` once `udb_board` is initialized, preserving
-   input/high-Z defaults and latch bits. J14 `exp` GPIO remains direct RP2040
+1. Reconcile U11/U12/U13 addresses, shunts, max currents and ADC ranges with
+   the final schematic/BOM; update `udb_pins.h`/`udb_board.*` constants and
+   tests. Add bus recovery to the I2C0 backend if hardware bring-up needs it.
+2. Optionally migrate `hal_pico.c` to `udb_board_init()`/
+   `udb_board_measure()`/`udb_board_ctrl_gpio_*` once those values are frozen;
+   the direct driver path currently compiled into the HAL covers the wired
+   subset, and `udb_board` remains host-tested groundwork. Preserve
+   input/high-Z defaults and latch bits; J14 `exp` GPIO stays direct RP2040
    GPIO.
-5. Add board-level/hardware bring-up tests; re-run the existing host tests
-   after every change.
+3. Implement real target voltage selection and current-limit DAC/PWM in
+   `target_set()`, plus physical high-side/eFuse/PTC handling and PD/DFP
+   fault/power-budget logic. The core keeps its SOURCE, hysteresis and safety
+   logic; the board layer does not switch power paths or choose the ext range.
+4. Add board-level/hardware bring-up tests; re-run the host tests and Pico
+   build after every change.
 
 Not covered by this milestone: INA226/INA228 Mask/Enable and Alert registers,
 soft reset, RSTACC accumulator clearing, conversion-ready polling, INA228
@@ -1352,8 +1358,10 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
   BOOT1 default low rather than high-Z (U68 OE tied to +3V3), and the nRESET
   pulse drives both J12 and SWD nRESET because they share `RP_nRESET`.
   PWR_GOOD is not wired, and J12 PWR_EN (GPB7) is only driven low at init —
-  no protocol command controls it. Keys/IN_C are read by `selftest` and shown
-  on the dashboard; there are no key actions or page navigation yet.
+  no protocol command controls it. Keys/IN_C are read by `selftest` and the
+  local UI; the five keys drive page navigation and actions (PWR/RST use
+  two-press confirmation), and IN_C is shown on the Keys page. There is no
+  dedicated live key-event stream in the JSONL protocol.
 - **Local buzzer** is a non-blocking PWM beep with no mute setting yet; the
   actual tone, drive strength and acoustic output have not been measured on
   hardware. The 2700 Hz default is a chosen value, not a measured resonance.

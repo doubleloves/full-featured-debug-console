@@ -1,6 +1,7 @@
 # Build artifacts (host harness and Pico SDK firmware)
 build/
 build-host/
+build-host-sanitize/
 # Python bytecode from the unittest suite
 __pycache__/
 *.pyc

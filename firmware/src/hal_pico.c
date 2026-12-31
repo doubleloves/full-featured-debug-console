@@ -30,11 +30,14 @@
  *   - target voltage selection and current-limit DAC/PWM: tracked only as
  *     configuration state until the power stage is frozen
  *   - TARGET_POWER/EXT_POWER schematic pages are not placed yet, so the U11/
- *     U12/U13 identities above are provisional; until those parts are present
- *     measure() returns E_HW for target/ext. The PD (input) channel is wired
- *     to U33. The host-tested protocol and state machine are unaffected.
- *   - eFuse/PTC/over-current handling, fault latching, discharge timing,
- *     SOURCE=PD/5V-only power budgeting: not part of this milestone.
+ *     U12/U13 identities above are provisional. measure() probes them lazily
+ *     at those addresses (target/ext are only read while their output is on);
+ *     when the parts are absent or unpowered the HAL fails and the core
+ *     reports E_HW / null telemetry. Reconcile addresses and shunts once the
+ *     pages exist.
+ *   - physical eFuse/PTC protection, PD/DFP fault handling and SOURCE=PD/
+ *     5V-only power budgeting are not implemented; the core's target/ext
+ *     overcurrent protection is software-only.
  *
  * Everything protocol/state related is shared verbatim with the host build;
  * this file only maps the HAL vtable onto the Pico SDK.

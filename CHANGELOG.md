@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — sanitizer audit and stale-document corrections (2026-12-31)
+
+- Added `make sanitize` (root and `firmware/Makefile`): builds the host JSONL harness, driver tests and UI tests into `firmware/build-host-sanitize/` with `-fsanitize=address,undefined` and runs the full 188-test suite against those binaries via `UDB_HOST_BIN`/`UDB_DRIVER_TEST_BIN`/`UDB_UI_TEST_BIN`. `detect_leaks=0` is used because leak detection is unsupported on macOS; the sanitizer directory is git-ignored and removed by `clean`.
+- Sanitizer audit result: **188 tests OK**, no ASan/UBSan diagnostics (Apple clang 21.0.0). The normal `make test` still reports 188 firmware tests, 235 `udbctl` tests and S0 0 error / 0 warn / 2 info; no functional code changes and no change to the Pico build (ELF 961 KB, UF2 154 KB).
+- Corrected stale firmware documentation discovered during the audit: `ui-test` is 16 cases (not 6); keys/IN_C are consumed by `selftest` and the local UI with page navigation/key actions (not "not exposed" / "no actions yet"); target/external measurement is documented as wired to the provisional U11/U12/U13 routes with `E_HW`/`null` only when those unplaced devices are absent; the obsolete "future I²C integration steps" were replaced with current HAL status and post-power-page follow-ups. Updated the `hal_pico.c` header comment, root README test commands, review-document evidence and R10 mitigation to match. EasyEDA remains offline (macOS session locked, `windows: []`, `NO_CONNECTOR`); no schematic changes this round.
+
 ## Unreleased — design review and traceability snapshot (2026-12-31)
 
 - Added `docs/DESIGN_REVIEW.md` (linked from the root README release table and FILES): a single review package covering the 19-page schematic matrix (17 pages placed, `TARGET_CTRL` partial, `TARGET_POWER`/`EXT_POWER` not started), PCB/mechanical status, firmware and host-tool capabilities, the verification evidence snapshot, v0.9/v0.9.2 must-test traceability, v0.5→v0.9 firmware feature traceability, known deviations, a risk register, a first-board bring-up/acceptance plan, open review decisions and a reproduction checklist.

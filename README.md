@@ -134,6 +134,7 @@ python3 -m udbctl demo
 
 ```bash
 make test      # 固件 188 项测试 + udbctl 235 项测试（含固件互操作）+ S0 spec 校验
+make sanitize  # 固件宿主 188 项测试的 ASan/UBSan 版本（Apple clang；macOS 关闭 leak detection）
 make check     # 再跑一遍 git diff --check
 ```
 

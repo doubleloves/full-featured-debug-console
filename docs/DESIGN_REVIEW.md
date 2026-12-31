@@ -46,6 +46,7 @@ make test
 | 检查 | 结果 |
 |---|---|
 | 固件宿主测试 | **188 tests OK** |
+| Sanitizer（ASan/UBSan） | **188 tests OK**，无 ASan/UBSan 诊断（Apple clang 21.0.0；macOS 关闭 leak detection） |
 | `udbctl` | **235 tests OK**（218 主机 + 17 固件互操作） |
 | S0 方案书 | **0 error / 0 warn / 2 info** |
 
@@ -207,7 +208,7 @@ make -C firmware firmware \
 | R7 | 上板未验证：ST7789 时序/方向/反相、40MHz 刷新、按键去抖、确认/提示、背光 PWM、SWDIO 方向、目标/外供热与保护 | 首板回归不可预期 | 按第 8 节 bring-up 顺序，先低压限流/空载，再逐级加载；记录示波器/温升/读数证据 |
 | R8 | 裸 RP2040 到货步进/B2、QFN 装配与返修 | RP2040-E5 在 Hub 下游拓扑触发，首板失败 | 采购/来料确认 B2；准备 B0/B1 workaround；评估 EPAD 钢网/回流与返修路径 |
 | R9 | 本地宏/TRIG/SPI/I²C/CMSIS-DAP/UART 等固件大项未实现，工作量与时间不确定 | 不能按完整功能宣传；后续排期风险 | 硬件冻结后按“目标接口 > CMSIS-DAP/SWD > UART > selftest > 宏/TRIG/SPI/I²C”排序；先补宏定义与 TRIG 引脚规范 |
-| R10 | 无 CI、以本地测试/文档计数字段为准 | 回归/文档漂移未被自动拦截 | 增加最小 CI（`make test`、构建、`git diff --check`）；沿用本轮文档计数审计；每次提交前跑全量验证 |
+| R10 | 无 CI、以本地测试/文档计数字段为准 | 回归/文档漂移未被自动拦截 | 增加最小 CI（`make test`、`make sanitize`、构建、`git diff --check`）；沿用本轮文档计数审计；每次提交前跑全量验证 |
 
 ## 8. 首板 bring-up 与验收计划
 
@@ -246,6 +247,9 @@ make -C firmware firmware \
 # 1) 全量宿主验证（固件 188 + udbctl 235 + S0 方案书）
 cd /Users/yp/Documents/console
 make test
+
+# 1b) ASan/UBSan 审计（固件宿主 188 项测试，额外构建目录）
+make sanitize
 
 # 2) 固件宿主 C/UI 测试单独运行
 make -C firmware ui-test
