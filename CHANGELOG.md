@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — input power pages and sheet-reference repair (2026-12-31)
+
+- Added three schematic pages replacing the original single `POWER_INPUT` scope, and updated S0 to 14 pages:
+  - `POWER_INPUT` (14 parts / 66 connections): J1 DATA+PD and J2 PD POWER, each with SMBJ18A TVS and 10µF/35V + 100nF; U40/U44 CH224A request 15V via CFG1–56k 1%–GND. CH224K was rejected because its VBUS absolute maximum is 13.5V; CH224A VHV/VBUS/CC are rated 32V. J1 D+/D− go to `USB_UP_DP/DM` and CH224A DP/DM; J2 DP/DN go to U44.
+  - `POWER_ORING` (18 parts / 62 connections): U41+Q40 DATA always-on LTC4359 ideal diode; U45+Q41/Q42 PD back-to-back N-MOS with Q42 as load switch; D40 12V VGS clamp; R157/R158/C212 gate soft-start; R159 100k pull-up to `VBUS_PD`; F1 SC30-400 4A/30V PTC; C208–C211 on `VIN_DIODE`; `VIN_DIODE → F1 → VIN_OR`.
+  - `INPUT_PRIORITY` (30 parts / 75 connections): U42 LM339DR thresholds DATA<8.5V (C1), PD>4.3V (C2), DATA>4.5V (C3), PD>8.5V (C4), 0.708V Vref and 2.2M positive feedback (~0.1V hysteresis); U43 SN74LVC1G09 open-drain AND enables U45 via `PD_SHDN` (open-drain/Ioff allows cold start via R159).
+- All three pages verified by pin-by-pin netlist comparison (0 mismatches), `sch check` 0 electrical findings, non-strict `sch gate` PASS; project-wide DRC dropped from 34 to 28 expected `SHOWDANDLING` cross-page warnings (remaining: UI 12, SERIAL_RS232 8, SERIAL_RS485 2, INPUT_GPIO_ISO 4, USB_ISOLATION 2; pending USB_HUB_BRIDGE). New pages use 20-unit stubs + native net labels; `bridge-check` label-terminated stub warnings are documented as a tool limitation.
+- Identified and repaired the real cause of the recent save failures: CLI `sch titleblock --data` writes had corrupted `Drawing-Symbol_A4` sheet references on 8 pages (`POWER_ORING`, `INPUT_PRIORITY`, UI, SERIAL_RS232, SERIAL_BUS, USB_ISOLATION, INPUT_TELEMETRY, INPUT_GPIO_ISO), producing `$10I1/$13I1/$14I1` property errors and “保存失败”. Deleted each corrupted sheet with `sch prim-delete --allow-sheet` and re-placed `Drawing-Symbol_A4` at (0,0). All 14 sheet references are now healthy; local `.esch2` saving is restored (`POWER_INPUT` save returned `saved:true`; reload verified 66 wires and matching netlist). Titleblock fields are blank on 13 pages (SERIAL_RS485 retains old values) and `missing-titleblock` is a known non-blocking warning; do not use `sch titleblock --data` until the platform write path is fixed.
+- Remaining work: LM5176 5V/8A stage (new `POWER_5V` page), TARGET_POWER, EXT_POWER, USB_HUB_BRIDGE, TARGET_IO, PCB netlist import/placement/pours/routing.
+
 ## Unreleased — PCB stackup layer types applied (2026-12-31)
 
 - Applied the proposed 6-layer stackup to PCB1: Inner1/Inner2/Inner4 changed from SIGNAL to PLANE, Inner3 remains SIGNAL; verified via `pcb layers` after `doc reload`. Board outline 180×120mm and 4×M3 mounting holes unchanged. No netlist import, copper pours, ground/power split or isolation keep-out yet.

@@ -1,0 +1,334 @@
+{
+  "connections": [
+    {
+      "pin": "J1:2",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "J1:7",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "J1:10",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "J1:15",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "J1:1",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "J1:8",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "J1:9",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "J1:16",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "J1:17",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "J1:3",
+      "kind": "netport",
+      "net": "USB1_CC1"
+    },
+    {
+      "pin": "J1:11",
+      "kind": "netport",
+      "net": "USB1_CC2"
+    },
+    {
+      "pin": "J1:4",
+      "kind": "netport",
+      "net": "USB_UP_DP"
+    },
+    {
+      "pin": "J1:12",
+      "kind": "netport",
+      "net": "USB_UP_DP"
+    },
+    {
+      "pin": "J1:5",
+      "kind": "netport",
+      "net": "USB_UP_DM"
+    },
+    {
+      "pin": "J1:13",
+      "kind": "netport",
+      "net": "USB_UP_DM"
+    },
+    {
+      "pin": "J2:2",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "J2:7",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "J2:10",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "J2:15",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "J2:1",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "J2:8",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "J2:9",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "J2:16",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "J2:17",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "J2:3",
+      "kind": "netport",
+      "net": "USB2_CC1"
+    },
+    {
+      "pin": "J2:11",
+      "kind": "netport",
+      "net": "USB2_CC2"
+    },
+    {
+      "pin": "J2:4",
+      "kind": "netport",
+      "net": "USB2_DP"
+    },
+    {
+      "pin": "J2:12",
+      "kind": "netport",
+      "net": "USB2_DP"
+    },
+    {
+      "pin": "J2:5",
+      "kind": "netport",
+      "net": "USB2_DM"
+    },
+    {
+      "pin": "J2:13",
+      "kind": "netport",
+      "net": "USB2_DM"
+    },
+    {
+      "pin": "U40:1",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "U40:8",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "U40:7",
+      "kind": "netport",
+      "net": "USB1_CC1"
+    },
+    {
+      "pin": "U40:6",
+      "kind": "netport",
+      "net": "USB1_CC2"
+    },
+    {
+      "pin": "U40:4",
+      "kind": "netport",
+      "net": "USB_UP_DP"
+    },
+    {
+      "pin": "U40:5",
+      "kind": "netport",
+      "net": "USB_UP_DM"
+    },
+    {
+      "pin": "U40:9",
+      "kind": "netport",
+      "net": "CH1_CFG1"
+    },
+    {
+      "pin": "U40:11",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "R153:1",
+      "kind": "netport",
+      "net": "CH1_CFG1"
+    },
+    {
+      "pin": "R153:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C206:1",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "C206:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U44:1",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "U44:8",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "U44:7",
+      "kind": "netport",
+      "net": "USB2_CC1"
+    },
+    {
+      "pin": "U44:6",
+      "kind": "netport",
+      "net": "USB2_CC2"
+    },
+    {
+      "pin": "U44:4",
+      "kind": "netport",
+      "net": "USB2_DP"
+    },
+    {
+      "pin": "U44:5",
+      "kind": "netport",
+      "net": "USB2_DM"
+    },
+    {
+      "pin": "U44:9",
+      "kind": "netport",
+      "net": "CH2_CFG1"
+    },
+    {
+      "pin": "U44:11",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "R155:1",
+      "kind": "netport",
+      "net": "CH2_CFG1"
+    },
+    {
+      "pin": "R155:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C207:1",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "C207:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "TVS40:1",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "TVS40:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "TVS41:1",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "TVS41:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C202:1",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "C202:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C203:1",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "C203:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C204:1",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "C204:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C205:1",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "C205:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    }
+  ]
+}

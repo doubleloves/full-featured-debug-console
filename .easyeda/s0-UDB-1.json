@@ -3,9 +3,88 @@
     {
       "name": "POWER_INPUT",
       "kind": "POWER",
-      "parts": [],
+      "parts": [
+        "J1",
+        "J2",
+        "U40",
+        "U44",
+        "TVS40",
+        "TVS41",
+        "R153",
+        "R155",
+        "C202",
+        "C203",
+        "C204",
+        "C205",
+        "C206",
+        "C207"
+      ],
       "page": "POWER_INPUT",
       "zone": "left"
+    },
+    {
+      "name": "POWER_ORING",
+      "kind": "POWER",
+      "parts": [
+        "U41",
+        "U45",
+        "Q40",
+        "Q41",
+        "Q42",
+        "D40",
+        "F1",
+        "R154",
+        "R156",
+        "R157",
+        "R158",
+        "R159",
+        "C208",
+        "C209",
+        "C210",
+        "C211",
+        "C212",
+        "C221"
+      ],
+      "page": "POWER_ORING",
+      "zone": "left"
+    },
+    {
+      "name": "INPUT_PRIORITY",
+      "kind": "IO",
+      "parts": [
+        "U42",
+        "U43",
+        "R160",
+        "R161",
+        "R162",
+        "R163",
+        "R164",
+        "R165",
+        "R166",
+        "R167",
+        "R168",
+        "R169",
+        "R170",
+        "R171",
+        "R172",
+        "R173",
+        "R174",
+        "R175",
+        "R176",
+        "R177",
+        "R178",
+        "R179",
+        "C213",
+        "C214",
+        "C215",
+        "C216",
+        "C217",
+        "C218",
+        "C219",
+        "C220"
+      ],
+      "page": "INPUT_PRIORITY",
+      "zone": "left-top"
     },
     {
       "name": "TARGET_POWER",
@@ -186,6 +265,20 @@
       "sheet": "A4",
       "modules": [
         "POWER_INPUT"
+      ]
+    },
+    {
+      "name": "POWER_ORING",
+      "sheet": "A4",
+      "modules": [
+        "POWER_ORING"
+      ]
+    },
+    {
+      "name": "INPUT_PRIORITY",
+      "sheet": "A4",
+      "modules": [
+        "INPUT_PRIORITY"
       ]
     },
     {

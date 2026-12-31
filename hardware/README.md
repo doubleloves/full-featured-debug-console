@@ -4,13 +4,15 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 
 ## 当前状态
 
-- 工程：`UDB-1`，含 A4 原理图 12 页 + PCB1；PCB 已建立 180×120mm 板框、6 层叠层（Inner1/2/4=PLANE、Inner3=SIGNAL）和 4×M3 定位孔（310mil ≈ 7.87mm，由 8mm 目标取整）。
+- 工程：`UDB-1`，含 A4 原理图 14 页 + PCB1；PCB 已建立 180×120mm 板框、6 层叠层（Inner1/2/4=PLANE、Inner3=SIGNAL）和 4×M3 定位孔（310mil ≈ 7.87mm，由 8mm 目标取整）。
 - S0 方案书：[.easyeda/s0-UDB-1.json](../.easyeda/s0-UDB-1.json)（`easyeda spec validate` 0 error）。
-- 原理图页（逐页开发中；UI、三张串口页、USB_ISOLATION、INPUT_TELEMETRY、INPUT_GPIO_ISO 已完成并通过检查，其余页待开发）：
+- 原理图页（逐页开发中；UI、三张串口页、USB_ISOLATION、INPUT_TELEMETRY、INPUT_GPIO_ISO、POWER_INPUT、POWER_ORING、INPUT_PRIORITY 共 10 页已完成并通过检查，其余页待开发；LM5176 5V/8A 预留新增 `POWER_5V` 页）：
 
 | 页 | 功能 | 主要器件/模块 |
 |---|---|---|
-| POWER_INPUT | 主机输入、PD 受电、LTC4359 优先、LM5176 5V/8A | J1/J2、CH224K×2、LTC4359×2、LM339、LM5176 |
+| POWER_INPUT（已完成 v0.1） | 双 USB-C PD 受电与输入保护 | J1/J2、U40/U44 CH224A×2、TVS40/41 SMBJ18A、R153/R155、C202–C207 |
+| POWER_ORING（已完成 v0.1） | LTC4359 理想二极管 ORing 与 PD 路径负载开关 | U41/U45、Q40/Q41/Q42 AO4406、D40、F1 4A/30V PTC、R154/R156–R159、C208–C212/C221 |
+| INPUT_PRIORITY（已完成 v0.1） | LM339 源阈值比较、迟滞与 PD 路径使能 | U42 LM339DR、U43 SN74LVC1G09、R160–R179、C213–C220 |
 | TARGET_POWER | 30W 隔离、3A eFuse、3A 选压、目标测量 | 30W 模块、TPS25947、TPS22975×3、LM66100、INA226 |
 | EXT_POWER | 0–30V/5A 外供、自动量程、分流/保险/香蕉 | 高边开关、INA228×2、1Ω/10mΩ、BT1–BT5 |
 | USB_ISOLATION（已完成 v0.1） | USB 2.0 HS 隔离、主机/目标电源边界 | U34 ISOUSB211 + C180–C191 |
@@ -75,12 +77,39 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 - 主机侧 +3V3_HOST/GND_HOST，目标侧 +3V3/GND；EN2 接 +3V3；NC 脚 7 标 NC。
 - 选择 ISO7740（4 路同向）而非基线文字中的 ISO7741（3 正 1 反），因为 C1–C4 四路都是主机→目标方向。
 
+### POWER_INPUT（2026-12-31，v0.1）
+- 14 个器件、13 个网络、66 个连接；`sch check` 0 finding、逐引脚网表核对 0 mismatch；非严格 `sch gate` PASS（仅 `missing-titleblock` 告警）。
+- J1 为 DATA+PD、J2 为 PD POWER；VBUS 分别进入 `VBUS_DATA`/`VBUS_PD`。两路各接 10µF/35V + 100nF 与 TVS40/41 SMBJ18A（18V standoff / 29.2V clamp）。
+- U40/U44 CH224A 采用单电阻配置：`CFG1 → 56k 1% → GND` 请求 15V（Table 5-1）；CFG2/CFG3 悬空并标 NC，VHV/VBUS 直连 VBUS，VHV 各 1µF 去耦。**选 CH224A 而非 CH224K**：CH224K 的 VBUS 引脚绝对最大仅 13.5V，无法安全请求 15V；CH224A 的 VHV/VBUS/CC 均 32V 耐压且引脚兼容。
+- J1 DP1/DP2、DN1/DN2 并为 `USB_UP_DP/DM`（去 ISOUSB211），同时接 CH224A DP/DM 做 5V 回退；CC1/CC2 接 CH224A。J2 的 DP/DN 并给 U44、CC 给 U44。
+- U40/U44 的 CFG2/CFG3/PG 与连接器 SBU 标 NC。本页采用 20 单位短桩 + 原生 net label，便于在 A4 内清晰排布。
+
+### POWER_ORING（2026-12-31，v0.1）
+- 18 个器件、13 个网络、62 个连接；`sch check` 0 finding、逐引脚网表核对 0 mismatch；非严格 `sch gate` PASS（仅 `missing-titleblock`）。
+- DATA 路：U41 LTC4359 + Q40 AO4406 单 N-MOS 理想二极管；`nSHDN` 接 IN（常开）；IN/SOURCE 接 `VBUS_DATA`，OUT 接 `VIN_DIODE`。
+- PD 路：U45 LTC4359 + Q41（理想二极管）/Q42（负载开关）背靠背 N-MOS；Q42 漏极接 `VBUS_PD`、源极与 Q41 源极共 `PD_MID`、Q41 漏极 `VIN_DIODE`；`nSHDN` 由 `PD_SHDN` 控制。
+- 栅极网络：U45 GATE 与 Q41 栅极共 `PD_GATE`；R157 10Ω 串到 Q42 栅极（`PD_Q2G`）；D40 MMSZ5242B 12V 齐纳跨接 PD_MID→PD_GATE；R158 10k + C212 10nF 到 GND_HOST 提供软启/阻尼；R159 100k 将 `PD_SHDN` 上拉到 `VBUS_PD`（INPUT_PRIORITY 开漏 AND 冷启动高阻时确保 PD 路可先上电）。
+- 输出：U41/U45 OUT 与 Q40/Q41 漏极共 `VIN_DIODE`；C208 1.5µF + C209 100nF + C210/C211 22µF/35V 到 GND_HOST；F1 SC30-400（4A hold/30V PTC）串到 `VIN_OR`，再由 INPUT_TELEMETRY 的 R148 10mΩ 到 `VIN_SYS`。
+- U41/U45 VSS 各经 1k（R154/R156）接地；NC 脚 3/7 标 NC。
+
+### INPUT_PRIORITY（2026-12-31，v0.1）
+- 30 个器件、16 个网络、75 个连接；`sch check` 0 finding、逐引脚网表核对 0 mismatch；非严格 `sch gate` PASS（仅 `missing-titleblock`）。
+- U42 LM339DR 四路比较器（SOIC-14 单符号全 14 脚），VCC=+5V，四路输出经 10k 上拉到 +3V3_HOST；Vref = 0.708V（+3V3_HOST 经 22.1k/2.21k 分压，100nF 去耦），另设 VREF_C1 供 C1 迟滞反馈。
+- 阈值（1% 电阻，约值）：C1 DATA<8.5V（100k/3.65k）；C2 PD>4.3V（100k/7.5k）；C3 DATA>4.5V（100k/7.15k）；C4 PD>8.5V（100k/3.65k）。各输入加 100nF；2.2M 输出→输入正反馈提供约 0.1V 迟滞；15V 输入时最大脚电压约 1.05V（VCC=5V 共模范围内）。阈值 EVT 可调。
+- U43 SN74LVC1G09 开漏双输入 AND：A=`INPUT_C1`、B=`INPUT_C2`、Y=`PD_SHDN`，VCC=+3V3_HOST；U43 在 VCC=0 时具 Ioff/高阻，冷启动期间 R159 将 PD_SHDN 拉高，使 U45 的 PD 路先建立；开漏 AND 替代基线 74LVC1G08，避免冷启动锁死。
+- 所有 U42 引脚均使用，无 NC。C219 为 U42 +5V 去耦；C220 为 U43 去耦。页面采用 20 单位短桩 + 网络标签。
+
 ### 串口页自检记录
 - 三页均通过 `sch check`（0 finding）、`sch bridge-check`（0 bridge）与 `sch gate`（非严格 PASS），`sch clusters` 为 0 重叠/0 出图纸/0 过近。
-- 工程级 `sch drc` 目前共 **34 条 WARN，全部是 `SHOWDANDLING` 跨页单端网络**：UI 页 12 条 + CHC_* 8 条 + CHD_TXD/CHD_RXD 2 条 + USB_UP/ISO 4 条 + INPUT_C1–C4/IN_C1–C4 8 条。它们将分别在 USB_HUB_BRIDGE（FT4232H、GL852G、RP2040）和 POWER_INPUT（J1/比较器）完成后消除；当前 `sch gate --strict` 仍会因工程级 DRC 告警失败，不能宣称严格 gate 已通过。
+- 工程级 `sch drc` 目前共 **28 条 WARN，全部是 `SHOWDANDLING` 跨页单端网络**：UI 页 12 条 + SERIAL_RS232 8 条 + SERIAL_RS485 2 条 + INPUT_GPIO_ISO 4 条 + USB_ISOLATION 2 条；全部待在 USB_HUB_BRIDGE（FT4232H、GL852G、RP2040）完成连接后消除。POWER_INPUT/POWER_ORING 已接上 USB_UP_DP/DM 与 INPUT_C1–C4，较上次减少 6 条；当前 `sch gate --strict` 仍会因这些跨页告警和空白图签失败，不能宣称严格 gate 已通过。
 - 串口页连接清单：[serial-rs232-connect.json](../.easyeda/serial-rs232-connect.json)、[serial-rs485-connect.json](../.easyeda/serial-rs485-connect.json)、[serial-bus-connect.json](../.easyeda/serial-bus-connect.json)。
-- 新页连接清单：[usb-isolation-connect.json](../.easyeda/usb-isolation-connect.json)、[input-telemetry-connect.json](../.easyeda/input-telemetry-connect.json)、[input-gpio-iso-connect.json](../.easyeda/input-gpio-iso-connect.json)。
-- **保存与图签 caveat（已核实）**：本工程为本地 `.eprj3`，EasyEDA 的 `sch save` 返回 `saved:false`，日志伴随 `SQLITE_CANTOPEN`（`branches//thumbs`，本地 branch 为空）及打开时的 “Auto-repaired invalid device/footprint references” 提示；但这**不代表页面未落盘**——新页 `.esch2` 文件的时间戳与内容均已更新。重开后确认：CLI `sch titleblock` 的 `Name`/`Drawed`/`Description` 只保存在当前会话，不写入 `.esch2`；先前直接改图签 ATTR 会破坏图签结构，已回退并从 `d37b798` 恢复四页有效结构。当前 JSON 页文件保留电气内容/分区框/说明；图签字段需要在最终评审会话中用 `sch titleblock` 重新应用（重开后 `sch check` 会报 `missing-titleblock`）。工程元数据重建（消除 `SQLITE_CANTOPEN`）待最终清理。
+- 新页连接清单：[usb-isolation-connect.json](../.easyeda/usb-isolation-connect.json)、[input-telemetry-connect.json](../.easyeda/input-telemetry-connect.json)、[input-gpio-iso-connect.json](../.easyeda/input-gpio-iso-connect.json)、[power-input-connect.json](../.easyeda/power-input-connect.json)、[power-oring-connect.json](../.easyeda/power-oring-connect.json)、[input-priority-connect.json](../.easyeda/input-priority-connect.json)。
+- **保存、图签与 sheet 元数据修复（2026-12-31）**：
+  - 起初 `sch save` 返回 `saved:false`，并伴随 `SQLITE_CANTOPEN`（`branches//thumbs`）；本地 `.eprj3` 未注册进 `~/Documents/LCEDA-Pro/database/web.db` 的 projects/branches 表。但真正的保存阻塞来自另一处：CLI `sch titleblock --data` 写图签损坏了 8 页的 `Drawing-Symbol_A4` sheet 引用（component/symbol 只剩 `{"uuid":"Drawing-Symbol_A4"}`，缺 libraryUuid/device 引用），界面日志持续报 `$10I1/$13I1/$14I1` “器件/符号 属性有误”“保存失败”，09:48 之后的修改只留在内存。
+  - 已逐页用 `sch prim-delete --allow-sheet` 删除损坏 sheet，并在 (0,0) 重放 `Drawing-Symbol_A4`（lib `0819f05c4eef4c71ace90d822a990e87` / device `bc676184ec9748d7b372ad543982403a`）修复 8 页。全工程 14 页 sheet 引用现均健康（逐页回读 comp/sym 均含 libraryUuid/name）；保存恢复：`POWER_INPUT` 重建后 `sch save` 返回 `saved:true`，`doc reload` 后 66 根连线与网表一致。
+  - `branches//thumbs` 的 `SQLITE_CANTOPEN` 仍可能出现，但不再阻塞本地 `.esch2` 写入（文件时间/内容已核对）。
+  - **图签字段**：13 页 `Name/Drawed/Description` 现为空，仅 SERIAL_RS485 保留旧值；`sch check` 报 `missing-titleblock`（非阻塞），`sch gate` 非严格 PASS（`check` 1 warn、`bridge-check` 66/62/75 orphan-stub、`drc` 28 warn），严格 gate 待图签补全与剩余页完成。工具文档明确 `sch titleblock --data` 当前会破坏 sheet 引用，**不要再次使用**；若需图签，应在平台修复后或通过 GUI 填写，并验证 sheet 完整性与重载。
+  - 新页使用 20 单位短桩 + 原生 net label；`bridge-check` 未把 net label 识别为终止符，因此把每个标签短桩计为 `orphan-stub`（已知工具告警，不阻塞）；`sch check` 电气 finding 为 0。
 
 ## PCB 机械基础
 

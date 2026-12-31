@@ -1,0 +1,314 @@
+{
+  "connections": [
+    {
+      "pin": "U41:1",
+      "kind": "netport",
+      "net": "DATA_GATE"
+    },
+    {
+      "pin": "U41:2",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "U41:4",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "U41:5",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "U41:6",
+      "kind": "netport",
+      "net": "LTC1_VSS"
+    },
+    {
+      "pin": "U41:8",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "R154:1",
+      "kind": "netport",
+      "net": "LTC1_VSS"
+    },
+    {
+      "pin": "R154:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "Q40:1",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "Q40:2",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "Q40:3",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "Q40:4",
+      "kind": "netport",
+      "net": "DATA_GATE"
+    },
+    {
+      "pin": "Q40:5",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "Q40:6",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "Q40:7",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "Q40:8",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "U45:1",
+      "kind": "netport",
+      "net": "PD_GATE"
+    },
+    {
+      "pin": "U45:2",
+      "kind": "netport",
+      "net": "PD_MID"
+    },
+    {
+      "pin": "U45:4",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "U45:5",
+      "kind": "netport",
+      "net": "PD_SHDN"
+    },
+    {
+      "pin": "U45:6",
+      "kind": "netport",
+      "net": "LTC2_VSS"
+    },
+    {
+      "pin": "U45:8",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "R156:1",
+      "kind": "netport",
+      "net": "LTC2_VSS"
+    },
+    {
+      "pin": "R156:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "Q41:1",
+      "kind": "netport",
+      "net": "PD_MID"
+    },
+    {
+      "pin": "Q41:2",
+      "kind": "netport",
+      "net": "PD_MID"
+    },
+    {
+      "pin": "Q41:3",
+      "kind": "netport",
+      "net": "PD_MID"
+    },
+    {
+      "pin": "Q41:4",
+      "kind": "netport",
+      "net": "PD_GATE"
+    },
+    {
+      "pin": "Q41:5",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "Q41:6",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "Q41:7",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "Q41:8",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "Q42:1",
+      "kind": "netport",
+      "net": "PD_MID"
+    },
+    {
+      "pin": "Q42:2",
+      "kind": "netport",
+      "net": "PD_MID"
+    },
+    {
+      "pin": "Q42:3",
+      "kind": "netport",
+      "net": "PD_MID"
+    },
+    {
+      "pin": "Q42:4",
+      "kind": "netport",
+      "net": "PD_Q2G"
+    },
+    {
+      "pin": "Q42:5",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "Q42:6",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "Q42:7",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "Q42:8",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "D40:1",
+      "kind": "netport",
+      "net": "PD_GATE"
+    },
+    {
+      "pin": "D40:2",
+      "kind": "netport",
+      "net": "PD_MID"
+    },
+    {
+      "pin": "R157:1",
+      "kind": "netport",
+      "net": "PD_GATE"
+    },
+    {
+      "pin": "R157:2",
+      "kind": "netport",
+      "net": "PD_Q2G"
+    },
+    {
+      "pin": "R158:1",
+      "kind": "netport",
+      "net": "PD_GATE"
+    },
+    {
+      "pin": "R158:2",
+      "kind": "netport",
+      "net": "PD_RC"
+    },
+    {
+      "pin": "C212:1",
+      "kind": "netport",
+      "net": "PD_RC"
+    },
+    {
+      "pin": "C212:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "R159:1",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "R159:2",
+      "kind": "netport",
+      "net": "PD_SHDN"
+    },
+    {
+      "pin": "C208:1",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "C208:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C209:1",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "C209:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C210:1",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "C210:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C211:1",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "C211:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "F1:1",
+      "kind": "netport",
+      "net": "VIN_DIODE"
+    },
+    {
+      "pin": "F1:2",
+      "kind": "netport",
+      "net": "VIN_OR"
+    },
+    {
+      "pin": "C221:1",
+      "kind": "netport",
+      "net": "VIN_OR"
+    },
+    {
+      "pin": "C221:2",
+      "kind": "netport",
+      "net": "GND_HOST"
+    }
+  ]
+}

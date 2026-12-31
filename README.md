@@ -6,7 +6,7 @@
 >
 > [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **状态：硬件开发进行中。** 功能/UI 基线 [v0.9](out/UDB-1_升级基线_v0.9.pdf) 与机械接口 [v0.9.2](out/UDB-1_机械接口_v0.9.2.pdf) 已冻结；EasyEDA Pro 工程已建立，UI、三张串口页及 USB 隔离/输入遥测/比较器隔离三页共七页完成并通过自检，其余原理图页与 PCB 布线仍在开发。RP2040 固件骨架与主机 `udbctl` 模拟器已完成首个可测试里程碑（宿主机测试通过，**尚未上板验证**）。
+> **状态：硬件开发进行中。** 功能/UI 基线 [v0.9](out/UDB-1_升级基线_v0.9.pdf) 与机械接口 [v0.9.2](out/UDB-1_机械接口_v0.9.2.pdf) 已冻结；EasyEDA Pro 工程已建立，UI、三张串口页、USB 隔离/输入遥测/比较器隔离以及输入受电/ORing/优先级控制共十页完成并通过自检，其余原理图页（含 LM5176 5V/8A 的 `POWER_5V`）与 PCB 布线仍在开发。RP2040 固件骨架与主机 `udbctl` 模拟器已完成首个可测试里程碑（宿主机测试通过，**尚未上板验证**）。
 
 ![UDB-1 2.0″ TFT 仪表盘 UI 概念](out/figures/fig9a_ui_dashboard.png)
 
@@ -53,10 +53,11 @@
 ## 硬件开发进展
 
 - **EasyEDA Pro 工程**：`hardware/UDB-1/UDB-1.eprj3`（`hardware/` 目录，git 友好的 eprj3 格式）。
-- **S0 方案书**：`.easyeda/s0-UDB-1.json`（`easyeda spec validate` 通过）；12 个 A4 原理图页已建立，按模块分页，开始逐页开发。
-- 页面：POWER_INPUT / TARGET_POWER / EXT_POWER / USB_ISOLATION / INPUT_TELEMETRY / INPUT_GPIO_ISO / USB_HUB_BRIDGE / SERIAL_RS232 / SERIAL_RS485 / SERIAL_BUS / TARGET_IO / UI。
-- **已完成页面**：UI（13 器件/33 网络）；SERIAL_RS232（10/55）；SERIAL_RS485（15/54）；SERIAL_BUS（15/35）；USB_ISOLATION（ISOUSB211，13/50）；INPUT_TELEMETRY（INA226+ISO1540+LDO，13/41）；INPUT_GPIO_ISO（ISO7740，3/19）。七页 `sch check` 0 finding、bridge 0、`sch gate` 非严格 PASS。
-- **工程级 DRC**：34 条 `SHOWDANDLING` 跨页单端网络告警（UI 12 + 串口 CHC/CHD 10 + USB 4 + 比较器隔离 8），待 USB_HUB_BRIDGE 和 POWER_INPUT 完成后消除；当前 `sch gate --strict` 仍需等这些页完成。
+- **S0 方案书**：`.easyeda/s0-UDB-1.json`（`easyeda spec validate` 通过）；14 个 A4 原理图页已建立，按模块分页，开始逐页开发；LM5176 5V/8A 将新增 `POWER_5V` 页（建成后共 15 页）。
+- 页面：POWER_INPUT / POWER_ORING / INPUT_PRIORITY / TARGET_POWER / EXT_POWER / USB_ISOLATION / INPUT_TELEMETRY / INPUT_GPIO_ISO / USB_HUB_BRIDGE / SERIAL_RS232 / SERIAL_RS485 / SERIAL_BUS / TARGET_IO / UI。
+- **已完成页面**：UI（13 器件/33 网络）；SERIAL_RS232（10/55）；SERIAL_RS485（15/54）；SERIAL_BUS（15/35）；USB_ISOLATION（ISOUSB211，13/50）；INPUT_TELEMETRY（INA226+ISO1540+LDO，13/41）；INPUT_GPIO_ISO（ISO7740，3/19）；POWER_INPUT（双 USB-C PD 受电 + CH224A 15V，14 器件/66 连接）；POWER_ORING（LTC4359 理想二极管 ORing + PD 背靠背开关，18/62）；INPUT_PRIORITY（LM339 阈值/迟滞 + 开漏 AND，30/75）。十页电气/几何自检 0 finding、bridge 0、非严格 `sch gate` PASS。
+- **工程级 DRC**：28 条 `SHOWDANDLING` 跨页单端网络告警（UI 12 + SERIAL_RS232 8 + SERIAL_RS485 2 + INPUT_GPIO_ISO 4 + USB_ISOLATION 2），待 USB_HUB_BRIDGE（FT4232H、GL852G、RP2040）完成后消除；当前 `sch gate --strict` 仍需等这些页和图签完成。
+- **EasyEDA 保存管线修复**：此前 CLI 写图签损坏了 8 页的 `Drawing-Symbol_A4` sheet 引用并导致 “保存失败”；已逐页删除损坏 sheet 并重放标准 A4 图框，14 页 sheet 引用现均健康，本地 `.esch2` 保存恢复。修复后 13 页图签字段为空（仅 SERIAL_RS485 保留旧值），`sch check` 的 `missing-titleblock` 为非阻塞告警；详情与操作禁忌见 [hardware/README.md](hardware/README.md)。
 - **PCB 机械/叠层基础**：180×120mm 板框、6 层（Inner1/2/4=PLANE、Inner3=SIGNAL）、4×M3（310mil≈7.87mm，8mm 目标取整）；尚未铺铜/导入原理图网络。
 - 硬件说明见 [hardware/README.md](hardware/README.md)。当前原理图仍在开发中，未冻结；每次完成一页会运行 `sch gate --strict` 并更新 CHANGELOG。
 
@@ -74,7 +75,7 @@
 ├── CHANGELOG.md            # v0.1 → v0.9.2 版本记录
 ├── FILES.md                # 完整文件索引（当前/历史/源码/图）
 ├── NOTICE.md               # 第三方资料、商标与使用边界
-├── hardware/               # EasyEDA Pro 工程 UDB-1（12 页原理图 + PCB1）
+├── hardware/               # EasyEDA Pro 工程 UDB-1（14 页原理图 + PCB1）
 ├── firmware/               # RP2040 固件（Pico SDK）+ 宿主测试核心 / mock HAL
 ├── software/udbctl/        # 主机 CLI、串口/JSONL 客户端、模拟器、YAML 配方
 ├── docs/                   # 报告源 HTML、BOM/图生成脚本、构建说明

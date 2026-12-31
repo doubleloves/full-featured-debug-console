@@ -1,0 +1,379 @@
+{
+  "connections": [
+    {
+      "pin": "U42:1",
+      "kind": "netport",
+      "net": "INPUT_C1"
+    },
+    {
+      "pin": "U42:2",
+      "kind": "netport",
+      "net": "INPUT_C2"
+    },
+    {
+      "pin": "U42:3",
+      "kind": "power",
+      "net": "+5V"
+    },
+    {
+      "pin": "U42:4",
+      "kind": "netport",
+      "net": "VREF_IN"
+    },
+    {
+      "pin": "U42:5",
+      "kind": "netport",
+      "net": "PD_4V3"
+    },
+    {
+      "pin": "U42:6",
+      "kind": "netport",
+      "net": "DATA_8V5"
+    },
+    {
+      "pin": "U42:7",
+      "kind": "netport",
+      "net": "VREF_C1"
+    },
+    {
+      "pin": "U42:8",
+      "kind": "netport",
+      "net": "VREF_IN"
+    },
+    {
+      "pin": "U42:9",
+      "kind": "netport",
+      "net": "DATA_4V5"
+    },
+    {
+      "pin": "U42:10",
+      "kind": "netport",
+      "net": "VREF_IN"
+    },
+    {
+      "pin": "U42:11",
+      "kind": "netport",
+      "net": "PD_8V5"
+    },
+    {
+      "pin": "U42:12",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U42:13",
+      "kind": "netport",
+      "net": "INPUT_C4"
+    },
+    {
+      "pin": "U42:14",
+      "kind": "netport",
+      "net": "INPUT_C3"
+    },
+    {
+      "pin": "C219:1",
+      "kind": "netport",
+      "net": "+5V"
+    },
+    {
+      "pin": "C219:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U43:1",
+      "kind": "netport",
+      "net": "INPUT_C1"
+    },
+    {
+      "pin": "U43:2",
+      "kind": "netport",
+      "net": "INPUT_C2"
+    },
+    {
+      "pin": "U43:3",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U43:4",
+      "kind": "netport",
+      "net": "PD_SHDN"
+    },
+    {
+      "pin": "U43:5",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "C220:1",
+      "kind": "netport",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "C220:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "R160:1",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "R160:2",
+      "kind": "netport",
+      "net": "DATA_8V5"
+    },
+    {
+      "pin": "R161:1",
+      "kind": "netport",
+      "net": "DATA_8V5"
+    },
+    {
+      "pin": "R161:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "R162:1",
+      "kind": "netport",
+      "net": "VBUS_DATA"
+    },
+    {
+      "pin": "R162:2",
+      "kind": "netport",
+      "net": "DATA_4V5"
+    },
+    {
+      "pin": "R163:1",
+      "kind": "netport",
+      "net": "DATA_4V5"
+    },
+    {
+      "pin": "R163:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "R164:1",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "R164:2",
+      "kind": "netport",
+      "net": "PD_8V5"
+    },
+    {
+      "pin": "R165:1",
+      "kind": "netport",
+      "net": "PD_8V5"
+    },
+    {
+      "pin": "R165:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "R166:1",
+      "kind": "netport",
+      "net": "VBUS_PD"
+    },
+    {
+      "pin": "R166:2",
+      "kind": "netport",
+      "net": "PD_4V3"
+    },
+    {
+      "pin": "R167:1",
+      "kind": "netport",
+      "net": "PD_4V3"
+    },
+    {
+      "pin": "R167:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "R168:1",
+      "kind": "netport",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "R168:2",
+      "kind": "netport",
+      "net": "VREF_IN"
+    },
+    {
+      "pin": "R169:1",
+      "kind": "netport",
+      "net": "VREF_IN"
+    },
+    {
+      "pin": "R169:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "R170:1",
+      "kind": "netport",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "R170:2",
+      "kind": "netport",
+      "net": "VREF_C1"
+    },
+    {
+      "pin": "R171:1",
+      "kind": "netport",
+      "net": "VREF_C1"
+    },
+    {
+      "pin": "R171:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C213:1",
+      "kind": "netport",
+      "net": "DATA_8V5"
+    },
+    {
+      "pin": "C213:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C214:1",
+      "kind": "netport",
+      "net": "DATA_4V5"
+    },
+    {
+      "pin": "C214:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C215:1",
+      "kind": "netport",
+      "net": "PD_8V5"
+    },
+    {
+      "pin": "C215:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C216:1",
+      "kind": "netport",
+      "net": "PD_4V3"
+    },
+    {
+      "pin": "C216:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C217:1",
+      "kind": "netport",
+      "net": "VREF_IN"
+    },
+    {
+      "pin": "C217:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C218:1",
+      "kind": "netport",
+      "net": "VREF_C1"
+    },
+    {
+      "pin": "C218:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "R172:1",
+      "kind": "netport",
+      "net": "INPUT_C1"
+    },
+    {
+      "pin": "R172:2",
+      "kind": "netport",
+      "net": "VREF_C1"
+    },
+    {
+      "pin": "R173:1",
+      "kind": "netport",
+      "net": "INPUT_C2"
+    },
+    {
+      "pin": "R173:2",
+      "kind": "netport",
+      "net": "PD_4V3"
+    },
+    {
+      "pin": "R174:1",
+      "kind": "netport",
+      "net": "INPUT_C3"
+    },
+    {
+      "pin": "R174:2",
+      "kind": "netport",
+      "net": "DATA_4V5"
+    },
+    {
+      "pin": "R175:1",
+      "kind": "netport",
+      "net": "INPUT_C4"
+    },
+    {
+      "pin": "R175:2",
+      "kind": "netport",
+      "net": "PD_8V5"
+    },
+    {
+      "pin": "R176:1",
+      "kind": "netport",
+      "net": "INPUT_C1"
+    },
+    {
+      "pin": "R176:2",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "R177:1",
+      "kind": "netport",
+      "net": "INPUT_C2"
+    },
+    {
+      "pin": "R177:2",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "R178:1",
+      "kind": "netport",
+      "net": "INPUT_C3"
+    },
+    {
+      "pin": "R178:2",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "R179:1",
+      "kind": "netport",
+      "net": "INPUT_C4"
+    },
+    {
+      "pin": "R179:2",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    }
+  ]
+}

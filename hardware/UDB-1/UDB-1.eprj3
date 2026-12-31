@@ -31,8 +31,8 @@
         "name": "Schematic1",
         "board": "0f2643fd524267e4",
         "source": "",
-        "version": "1798679512400",
-        "updateTime": 1798679512400
+        "version": "1798682776182",
+        "updateTime": 1798682776182
       }
     },
     "sheets": {
@@ -51,8 +51,8 @@
         "schematic_uuid": "b1e12d1ba69d8648",
         "zIndex": 1,
         "source": "",
-        "version": "1798650418441",
-        "updateTime": 1798650418441
+        "version": "1798682776182",
+        "updateTime": 1798682776182
       },
       "6ddf0bbe312dc6df": {
         "uuid": "6ddf0bbe312dc6df",
@@ -60,8 +60,8 @@
         "schematic_uuid": "b1e12d1ba69d8648",
         "zIndex": 10,
         "source": "",
-        "version": "1798655024480",
-        "updateTime": 1798655024480
+        "version": "1798682517652",
+        "updateTime": 1798682517652
       },
       "4ed4589e500b6a3e": {
         "uuid": "4ed4589e500b6a3e",
@@ -69,8 +69,8 @@
         "schematic_uuid": "b1e12d1ba69d8648",
         "zIndex": 9,
         "source": "",
-        "version": "1798653826121",
-        "updateTime": 1798653826121
+        "version": "1798682503691",
+        "updateTime": 1798682503691
       },
       "375b931f6703b8db": {
         "uuid": "375b931f6703b8db",
@@ -105,8 +105,8 @@
         "schematic_uuid": "b1e12d1ba69d8648",
         "zIndex": 8,
         "source": "",
-        "version": "1798650947982",
-        "updateTime": 1798650947982
+        "version": "1798682489669",
+        "updateTime": 1798682489669
       },
       "a5ff7e446575eecc": {
         "uuid": "a5ff7e446575eecc",
@@ -123,8 +123,8 @@
         "schematic_uuid": "b1e12d1ba69d8648",
         "zIndex": 4,
         "source": "",
-        "version": "1798679149900",
-        "updateTime": 1798679149900
+        "version": "1798682531649",
+        "updateTime": 1798682531649
       },
       "eef86f83701f9223": {
         "uuid": "eef86f83701f9223",
@@ -132,8 +132,8 @@
         "schematic_uuid": "b1e12d1ba69d8648",
         "zIndex": 11,
         "source": "",
-        "version": "1798679506168",
-        "updateTime": 1798679506168
+        "version": "1798682545954",
+        "updateTime": 1798682545954
       },
       "11759f203a29482a": {
         "uuid": "11759f203a29482a",
@@ -141,8 +141,26 @@
         "schematic_uuid": "b1e12d1ba69d8648",
         "zIndex": 12,
         "source": "",
-        "version": "1798679512400",
-        "updateTime": 1798679512400
+        "version": "1798682560002",
+        "updateTime": 1798682560002
+      },
+      "fef3b4ddce59a6c9": {
+        "uuid": "fef3b4ddce59a6c9",
+        "title": "INPUT_PRIORITY",
+        "schematic_uuid": "b1e12d1ba69d8648",
+        "zIndex": 13,
+        "source": "",
+        "version": "1798682463477",
+        "updateTime": 1798682463477
+      },
+      "0c9c86c272f6961a": {
+        "uuid": "0c9c86c272f6961a",
+        "title": "POWER_ORING",
+        "schematic_uuid": "b1e12d1ba69d8648",
+        "zIndex": 14,
+        "source": "",
+        "version": "1798682426320",
+        "updateTime": 1798682426320
       }
     },
     "pcbs": {
