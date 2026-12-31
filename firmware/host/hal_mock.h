@@ -39,6 +39,8 @@ typedef enum {
     UDB_MOCK_FAIL_EXT_RANGE_SET,
     UDB_MOCK_FAIL_MEASURE,
     UDB_MOCK_FAIL_GPIO,
+    UDB_MOCK_FAIL_BOOT,
+    UDB_MOCK_FAIL_RESET,
     UDB_MOCK_FAIL_COUNT
 } udb_mock_fail_t;
 
@@ -59,6 +61,11 @@ typedef struct {
 
     uint32_t pd_mv;
     uint32_t pd_load_ma;
+
+    /* Target-control straps and open-drain nRESET gate state. */
+    bool boot0;
+    bool boot1;
+    bool reset_asserted;
 
     /* [port][channel]; true dir means output. */
     bool gpio_dir[2][4];

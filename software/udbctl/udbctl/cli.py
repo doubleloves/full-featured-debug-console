@@ -49,6 +49,7 @@ from .protocol import (
 )
 from .render import (
     render_action_result,
+    render_boot_set,
     render_event,
     render_ext,
     render_ext_range,
@@ -58,6 +59,7 @@ from .render import (
     render_gpio_write,
     render_info,
     render_measure,
+    render_reset_pulse,
     render_sim_config,
     render_step_header,
     render_target,
@@ -308,6 +310,29 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "mode", choices=("auto", "high"),
         help="auto = 30/20 mA hysteresis (starts high); high = force 0-5 A range",
+    )
+
+    # -- boot / reset --------------------------------------------------
+    boot = sub.add_parser(
+        "boot", parents=[common], help="J12 target BOOT0/BOOT1 straps"
+    )
+    boot_sub = boot.add_subparsers(dest="boot_action", metavar="ACTION", required=True)
+    p = boot_sub.add_parser(
+        "set", parents=[common], help="drive BOOT0 and BOOT1 to 0 or 1"
+    )
+    p.add_argument("--boot0", type=int, required=True, choices=(0, 1), help="BOOT0 level")
+    p.add_argument("--boot1", type=int, required=True, choices=(0, 1), help="BOOT1 level")
+
+    reset = sub.add_parser(
+        "reset", parents=[common], help="target nRESET pulse"
+    )
+    reset_sub = reset.add_subparsers(dest="reset_action", metavar="ACTION", required=True)
+    p = reset_sub.add_parser(
+        "pulse", parents=[common], help="assert nRESET for MS, then release"
+    )
+    p.add_argument(
+        "--ms", type=int, required=True, metavar="MS",
+        help="nRESET low time 1..5000 ms",
     )
 
     # -- measure -------------------------------------------------------
@@ -1189,6 +1214,32 @@ def _dispatch_with_client(
             print(encode_message(envelope))
         else:
             print(renderer(envelope["result"]))
+        return 0
+
+    if command == "boot":
+        call_args = {"boot0": args.boot0, "boot1": args.boot1}
+        envelope = client.call(
+            "boot.set",
+            call_args,
+            timeout=timeout_for_command("boot.set", call_args, timeout),
+        )
+        if json_mode:
+            print(encode_message(envelope))
+        else:
+            print(render_boot_set(envelope["result"]))
+        return 0
+
+    if command == "reset":
+        call_args = {"ms": args.ms}
+        envelope = client.call(
+            "reset.pulse",
+            call_args,
+            timeout=timeout_for_command("reset.pulse", call_args, timeout),
+        )
+        if json_mode:
+            print(encode_message(envelope))
+        else:
+            print(render_reset_pulse(envelope["result"]))
         return 0
 
     if command == "fault":

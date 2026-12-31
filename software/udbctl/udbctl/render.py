@@ -68,6 +68,14 @@ def render_info(result: Mapping[str, Any]) -> str:
     if target.get("fault"):
         target_text += f" | fault: {_fault_text(target.get('fault'))}"
     lines.append(target_text)
+    boot = result.get("boot") if isinstance(result.get("boot"), Mapping) else {}
+    if boot:
+        lines.append(
+            "boot: BOOT0={b0} BOOT1={b1}".format(
+                b0=1 if boot.get("boot0") else 0,
+                b1=1 if boot.get("boot1") else 0,
+            )
+        )
     ext_text = "ext: {on} | range {rng} ({mode})".format(
         on="on" if ext.get("on") else "off",
         rng=_cell(ext.get("range")),
@@ -153,6 +161,17 @@ def render_gpio_read(result: Mapping[str, Any]) -> str:
     if not lines:
         return json.dumps(dict(result), ensure_ascii=False, sort_keys=True)
     return "\n".join(lines)
+
+
+def render_boot_set(result: Mapping[str, Any]) -> str:
+    return (
+        f"boot: BOOT0={_cell(result.get('boot0'))} "
+        f"BOOT1={_cell(result.get('boot1'))}"
+    )
+
+
+def render_reset_pulse(result: Mapping[str, Any]) -> str:
+    return f"reset pulse: {_cell(result.get('ms'))} ms"
 
 
 def render_measure(result: Mapping[str, Any]) -> str:
@@ -304,6 +323,10 @@ def render_action_result(
             text = render_ext_range(result)
         else:
             text = render_ext(dict(result), cycle=args.get("state") == "cycle")
+    elif action == "boot":
+        text = render_boot_set(result)
+    elif action == "reset":
+        text = render_reset_pulse(result)
     elif action == "wait":
         text = f"waited {_cell(result.get('waited_ms'))} ms"
     elif action == "measure":

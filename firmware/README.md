@@ -5,7 +5,7 @@ This directory contains the UDB-1 firmware groundwork for the **Full-Featured De
 - a Pico SDK project that builds a real RP2040 `firmware.elf` and `firmware.uf2`;
 - a transport-independent, host-testable **UDB-CTL JSONL protocol/state core**
   shared verbatim between firmware and host tests, with a deterministic mock
-  HAL and 63 Python `unittest` protocol tests;
+  HAL and 67 Python `unittest` protocol/command tests;
 - an RP2040 HAL + minimal USB-CDC main loop;
 - **host-testable I2C device drivers** for the INA226 power monitor, the
   INA228 power/energy/charge monitor and the MCP23017 GPIO expander
@@ -17,7 +17,9 @@ This directory contains the UDB-1 firmware groundwork for the **Full-Featured De
   are now wired** to `hal_pico.c` through the I2C0 backend
   (J12 ctrl GPIO0-3, key pull-ups, safe BOOT/PWR defaults, PD/target/ext
   voltage-current-power; target/ext addresses and shunts are provisional until
-  their pages are placed); the `udb_board` composition layer remains unwired
+  their pages are placed). `boot.set` drives J12 BOOT0/BOOT1 through U57 and
+  `reset.pulse` drives the shared open-drain nRESET gate; the `udb_board`
+  composition layer remains unwired
   (see [I2C driver integration notes](#i2c-driver-integration-notes)).
 
 Firmware version reported by `info`: `0.1.0` (protocol tag `UDB-CTL/1`).
@@ -126,10 +128,16 @@ and builds it inside `firmware/build/_deps/picotool` (needs network access once)
   warnings. Only `udb_board.c` remains unreferenced. No hardware run; the
   U11/U12/U13 identities are provisional and those channels have not been
   validated on a board.
-- `firmware.elf`: 806 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
-  linked with debug info; `firmware.uf2`: 113 KB, 226 blocks, RP2040 family,
-  flash address `0x10000000`. `arm-none-eabi-size`: text 62924, data 0,
-  bss 11776 (the core state is static; no heap use in the core).
+- After adding `boot.set`/`reset.pulse` (2026-12-31): `make -C firmware test`
+  → **152 tests OK** (4 new target-control cases; the C driver/board suite
+  remains 83); the Pico SDK build rebuilt `hal_pico.c`/`udb_core.c` and
+  linked `firmware.elf` without warnings. No hardware run; BOOT0/BOOT1 and
+  nRESET pulses have not been validated on a board, and the shared nRESET gate
+  also reaches the SWD target reset net.
+- `firmware.elf`: 810 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
+  linked with debug info; `firmware.uf2`: 116 KB, 231 blocks, RP2040 family,
+  flash address `0x10000000`. `arm-none-eabi-size`: text 64084, data 0,
+  bss 11788 (the core state is static; no heap use in the core).
 - Core 0 stack is raised from the 2 KiB Pico default to 3 KiB
   (`PICO_STACK_SIZE=0xC00`, `UDB_STACK_SIZE` overrides), verified in the map:
   `__StackBottom=0x20041400`, `__StackTop=0x20042000`.
@@ -194,6 +202,8 @@ core, and no external driver library.
 | INA226/INA228 measurements | **All three channels wired.** PD U33 INA226 (0x41, 10mΩ, 5000mA); target U11 INA226 (provisional 0x40, 10mΩ, 3000mA); external high U12 INA228 (provisional 0x44, 10mΩ, 5000mA) and low U13 INA228 (provisional 0x45, 1Ω, 50mA) selected by the core's range. Default AVG_16 config, 40ms first-conversion wait, lazy probe and re-probe, negative/over-range rejected. TARGET_POWER/EXT_POWER pages are not placed yet, so measured hardware does not exist and a missing device yields `E_HW`; the identities are provisional | Protocol tests: simulated target/ext/pd readings (see below); driver/board tests: fake INA226/INA228 register values and calibration-driven scaling |
 | GPIO port `exp` (J14) | **Real RP2040 GPIO23–26**; high-Z inputs at boot, direction/read/write wired | Simulated with `@pin ctrl\|exp <ch> 0\|1` |
 | GPIO port `ctrl` (J12, MCP23017) | **Wired directly via U57 @0x20 port B GPB0–3** (IODIR/OLAT preserves other bits); keys GPA0–4 pull-ups enabled, GPB4–6 IN_C inputs, GPA6/GPA7/GPB7 BOOT0/BOOT1/PWR_EN driven low at init; lazily retried if target rail is off | Protocol tests: simulated; driver/board tests: fake MCP23017 model (IODIR/GPPU/OLAT/GPIO pin semantics) |
+| Target control BOOT0/BOOT1 | **Wired:** U57 GPA6/GPA7 → U68 TXU0304 → J12.4/5; defaults 0/0 at boot; `boot.set` performs a read-modify-write of the port A latch | Simulated via `boot.set`; `@fail boot` injects E_HW |
+| Target nRESET | **Wired:** `reset.pulse` drives RP2040 GPIO7 high for the requested time then low; GPIO7 drives Q52 (SWD) and Q53 (J12) gates, so both target-side nRESET outputs share the pulse; default low (released) | Simulated pulse advances the virtual clock and pumps telemetry; `@fail reset` injects E_HW |
 | Serial | `"UDB1-" + RP2040 unique board id` | `UDB1-MOCK` |
 | Safety/state rules, protocol, telemetry, auto-range | **The same `udb_core.c`** | **The same `udb_core.c`** |
 
@@ -282,6 +292,18 @@ GPB4–6 are IN_C2–4 inputs, GPB7 is PWR_EN. BOOT0/BOOT1/PWR_EN are driven low
 init; ctrl GPIO config/write/read go through `udb_mcp23017` and preserve the
 other latch bits. Keys/IN_C are configured but not yet exposed by the UDB-CTL
 protocol.
+
+**Target-control boot straps and nRESET are now wired** (2026-12-31):
+`boot.set` reads the U57 port A output latch, updates GPA6 (BOOT0)/GPA7
+(BOOT1), and writes it back, preserving the other bits; U68 TXU0304 translates
+to `VTREF_CTRL`. `reset.pulse` drives GPIO7 high for the requested 1–5000 ms
+(pumping telemetry) and then low; Q52/Q53 are open-drain gates, so low means
+released and the pulse reaches both the J12 and SWD nRESET nets. Two
+deviations are intentional and documented: the TARGET_CTRL page has no
+VTREF_CTRL sense, so the commands are not gated with `E_STATE` (outputs are
+power-off isolated through the TXU and target-side pull-ups); and BOOT0/BOOT1
+default low rather than high-Z because U68's OE is tied to +3V3. J12 PWR_EN
+(GPB7) is still driven low at init only; no protocol command controls it.
 
 **U33 INA226 PD/input measurement is now wired** (2026-12-31): the same I2C0
 bus initializes U33 at 0x41 with `udb_ina226_default_config(10 mΩ, 5000 mA)`
@@ -743,7 +765,7 @@ Run them:
 
 ```bash
 make -C firmware driver-test    # C suite: 83 cases, TAP output
-make -C firmware test           # driver-test + Python unittest (63 protocol + 83 driver/board cases + 2 sanity = 148)
+make -C firmware test           # driver-test + Python unittest (63 protocol + 4 target-control + 83 driver/board cases + 2 sanity = 152)
 ```
 
 `tests/test_drivers.py` queries `udb_driver_tests --list` and runs each case via
@@ -831,8 +853,9 @@ requests and unknown event names should be ignored (forward compatibility).
 
 Implemented commands: `info`, `power.target.set/on/off/cycle`,
 `power.ext.on/off/cycle`, `power.ext.range.set`, `measure.read`,
-`gpio.config/write/read`, `telemetry.start/stop`. Other commands listed in the
-v0.5 report (`selftest`, `boot.set`, `reset.pulse`, `spi.*`, `i2c.*`,
+`gpio.config/write/read`, `telemetry.start/stop`, `boot.set`, `reset.pulse`.
+Other commands listed in the
+v0.5 report (`selftest`, `spi.*`, `i2c.*`,
 `trigger.*`, `buzzer.beep`, `macro.*`, `fault.clear`) return `E_UNKNOWN` for now.
 
 ### Framing, ids, errors
@@ -874,6 +897,9 @@ v0.5 report (`selftest`, `boot.set`, `reset.pulse`, `spi.*`, `i2c.*`,
 | telemetry channels | non-empty array from `target`, `ext`, `pd`; duplicates rejected; max 3 |
 | GPIO channel | `0..3`; default direction `in` (high-Z); writes require `out` |
 | GPIO value | `0` or `1` (integer) |
+| boot straps at boot | `boot0=0`, `boot1=0` (driven low; not high-Z) |
+| `boot.set` fields | both `boot0` and `boot1` required, integer `0`/`1` |
+| `reset.pulse` time | `ms` `1..5000`, required and blocking; pumps telemetry |
 | parsing input | `gpio.config`: `{port:"ctrl"\|"exp", channel, dir:"in"\|"out"}`; `gpio.write`: `{port, channel, value}`; `gpio.read`: `{port?}` |
 
 `power.state` event `data` fields: `source` (`off`/`int`/`ext`), `target_on`,
@@ -887,7 +913,7 @@ On success, `ok:true` and `result` is:
 
 | Command | Args | `result` | Notes |
 |---|---|---|---|
-| `info` | — | `fw`, `protocol`, `hw`, `serial`, `source`, `target{mv,ilim_ma,on}`, `ext{on,range_mode,range}`, `telemetry{active,interval_ms,channels}`, `capabilities[]` | `source` comes from the mechanical switch |
+| `info` | — | `fw`, `protocol`, `hw`, `serial`, `source`, `target{mv,ilim_ma,on}`, `boot{boot0,boot1}`, `ext{on,range_mode,range}`, `telemetry{active,interval_ms,channels}`, `capabilities[]` | `source` comes from the mechanical switch; `boot` is the last successfully applied strap state |
 | `power.target.set` | `mv` required, `ilim_ma?` | `{mv, ilim_ma, on:false}` | Refused with `E_STATE` while target output is ON. Configuration only; allowed regardless of SOURCE. Emits `power.state`. |
 | `power.target.on` | — (unknown args ignored) | `{mv, ilim_ma, on}` | Requires **SOURCE=INT** (`E_STATE`); refuses with `E_SAFETY` if external VTREF is present. Idempotent when already ON (no new event). Emits `power.state` on change. |
 | `power.target.off` | — | `{mv, ilim_ma, on:false}` | Always allowed (also while ON); idempotent; emits `power.state` only if it was ON. Calls HAL off/discharge. |
@@ -902,6 +928,8 @@ On success, `ok:true` and `result` is:
 | `gpio.read` | `port?` | with port: `{port, values:[4 ints]}`; without: `{ports:{ctrl:[...], exp:[...]}}` | Outputs read back the pad/latch; inputs read the pin. |
 | `telemetry.start` | `channels[]`, `interval_ms` | `{active:true, channels:[...], interval_ms}` | Restart/replace allowed while active (also resets the schedule). Response echoes requested channel order. No partial commit on invalid args. |
 | `telemetry.stop` | — | `{active:false}` | Idempotent; also clears the stored subscription so `info` shows `active:false, interval_ms:0, channels:[]`. |
+| `boot.set` | `boot0`, `boot1` (required, each `0`/`1`) | `{boot0, boot1}` | Drives U57 GPA6/GPA7 through U68 to J12.4/5. Defaults 0/0. No SOURCE/VTREF_CTRL gate (the TARGET_CTRL page has no VTREF_CTRL sense); safe because U68 is powered from VTREF_CTRL and power-off isolated. HAL failure → `E_HW`, shadow unchanged. |
+| `reset.pulse` | `ms` (required `1..5000`) | `{ms}` | Blocking: asserts the shared J12+SWD open-drain nRESET gate for `ms` (pumping telemetry), then releases it. No VTREF_CTRL gate. HAL failure → `E_HW`. |
 
 `power.target.set`/`power.ext.range.set` results and all echo-style results may
 contain additional fields in later firmware versions; hosts must ignore
@@ -1008,7 +1036,7 @@ matches responses by id, collects events around each response, and exposes
 `advance()`, `control()`, and raw-line helpers for malformed-framing tests.
 Everything uses only the Python standard library.
 
-### Test coverage (63 protocol + 83 driver/board cases + 2 sanity = 148 unittest tests)
+### Test coverage (63 protocol + 4 target-control + 83 driver/board cases + 2 sanity = 152 unittest tests)
 
 - `test_protocol.py` — `info` defaults/capabilities, id echo, unknown command,
   unknown fields ignored, error shape, missing args, malformed JSON corpus
@@ -1031,6 +1059,11 @@ Everything uses only the Python standard library.
   requested channel order, stop/restart scheduling, samples while target is
   on/off, auto-range telemetry + `power.state` ordering, measure-failure nulls,
   and telemetry pumped during blocking `measure.read` and `power.target.cycle`.
+- `test_target_ctrl.py` — `info` boot defaults/capabilities, `boot.set`
+  success/echo/info state, missing/wrong-type/out-of-range args, HAL failure
+  leaving the shadow unchanged, `reset.pulse` validation at 1/5000 ms,
+  virtual-clock timing after a pulse, telemetry pumped during the pulse, and
+  pulse failure without consuming time.
 - `driver_tests.c` — 83 C driver/board cases (run standalone by
   `make driver-test` and individually via `test_drivers.py`); see
   [Fake I2C bus and test coverage](#fake-i2c-bus-and-test-coverage) for the
@@ -1042,7 +1075,7 @@ Everything uses only the Python standard library.
   measure routing and current checks/ctrl GPIO semantics/error propagation.
 - `test_drivers.py` — 83 per-case driver/board tests plus 2 driver-binary
   sanity checks (binary built, cases discovered), so the Python report is
-  63 + 83 + 2 = 148 tests.
+  63 + 4 + 83 + 2 = 152 tests.
 
 The JSONL tests use a fresh harness process per test so virtual time starts at
 0. Run a single module/test normally with `unittest`, e.g.:
@@ -1092,8 +1125,15 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
   referenced by `hal_pico.c` (MCP23017, INA226 and INA228); only
   `udb_board.c` is still unreferenced and garbage-collected from the linked
   image.
+- **Target-control deviations:** the TARGET_CTRL page has no VTREF_CTRL sense,
+  so `boot.set`/`reset.pulse` do not return `E_STATE` when VTREF_CTRL is
+  absent; the outputs are instead power-off isolated by U68/Q52/Q53. BOOT0/
+  BOOT1 default low rather than high-Z (U68 OE tied to +3V3), and the nRESET
+  pulse drives both J12 and SWD nRESET because they share `RP_nRESET`.
+  PWR_GOOD is not wired, and J12 PWR_EN (GPB7) is only driven low at init —
+  no protocol command controls it. Keys/IN_C are configured but not exposed.
 - No `fault`/`fault.clear`, latched faults, eFuse/over-current handling,
-  PD/5V-only power budgeting, `selftest`, boot/reset, SPI/I²C/trigger/buzzer,
+  PD/5V-only power budgeting, `selftest`, SPI/I²C/trigger/buzzer,
   macros, CMSIS-DAP, multiple CDC interfaces, or UI. Those remain on the
   roadmap from the v0.5/v0.8/v0.9 baselines.
 - HAL failure on forced safety shutdowns (`sync_source` target/ext off) is not

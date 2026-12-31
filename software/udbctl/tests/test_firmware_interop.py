@@ -77,6 +77,8 @@ CANONICAL_CAPABILITIES = {
     "gpio.read",
     "telemetry.start",
     "telemetry.stop",
+    "boot.set",
+    "reset.pulse",
 }
 
 

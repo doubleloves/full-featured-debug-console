@@ -136,8 +136,6 @@ class RecipeParsingTests(unittest.TestCase):
 
     def test_unsupported_and_unknown_steps(self) -> None:
         for action in (
-            "boot",
-            "reset",
             "uart",
             "swo",
             "spi",
@@ -168,6 +166,12 @@ class RecipeParsingTests(unittest.TestCase):
             ({"steps": [{"wait": {}}]}, "ms"),
             ({"steps": [{"wait": {"ms": -1}}]}, "ms"),
             ({"steps": [{"wait": {"ms": 600001}}]}, "ms"),
+            ({"steps": [{"boot": {"boot0": 0}}]}, "boot1"),
+            ({"steps": [{"boot": {"boot0": 2, "boot1": 0}}]}, "boot0"),
+            ({"steps": [{"boot": {"boot0": 0, "boot1": "1"}}]}, "boot1"),
+            ({"steps": [{"reset": {}}]}, "ms"),
+            ({"steps": [{"reset": {"ms": 0}}]}, "ms"),
+            ({"steps": [{"reset": {"ms": 5001}}]}, "ms"),
             ({"steps": [{"measure": {"channel": "bogus", "duration_ms": 100}}]}, "channel"),
             ({"steps": [{"measure": {"channel": "target", "duration_ms": 5}}]}, "duration_ms"),
             (
@@ -239,6 +243,23 @@ class _ClientCase(unittest.TestCase):
 
 
 class RecipeExecutionTests(_ClientCase):
+    def test_boot_and_reset_steps(self) -> None:
+        recipe = parse_recipe(
+            {
+                "steps": [
+                    {"boot": {"boot0": 1, "boot1": 0}},
+                    {"reset": {"ms": 50}},
+                    {"boot": {"boot0": 0, "boot1": 1}},
+                ]
+            }
+        )
+        client = self.make_client()
+        results = RecipeRunner(client, recipe).run()
+        self.assertEqual(results[0].result, {"boot0": 1, "boot1": 0})
+        self.assertEqual(results[1].result, {"ms": 50})
+        self.assertEqual(results[2].result, {"boot0": 0, "boot1": 1})
+        self.assertEqual(client.request("info")["boot"], {"boot0": False, "boot1": True})
+
     def test_full_flow(self) -> None:
         measure_csv = os.path.join(self.tmpdir, "target.csv")
         telemetry_csv = os.path.join(self.tmpdir, "telemetry.csv")

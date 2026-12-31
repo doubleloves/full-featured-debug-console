@@ -376,16 +376,19 @@ static bool cmd_info(udb_core_t *core, int args, udb_error_t *err) {
         core->result, sizeof(core->result),
         "{\"fw\":\"%s\",\"protocol\":\"%s\",\"hw\":\"UDB-1\",\"serial\":\"%s\","
         "\"source\":\"%s\",\"target\":{\"mv\":%" PRIu32 ",\"ilim_ma\":%" PRIu32 ",\"on\":%s},"
+        "\"boot\":{\"boot0\":%s,\"boot1\":%s},"
         "\"ext\":{\"on\":%s,\"range_mode\":\"%s\",\"range\":\"%s\"},"
         "\"telemetry\":{\"active\":%s,\"interval_ms\":%" PRIu32 ",\"channels\":[%s]},"
         "\"capabilities\":[\"info\",\"power.target.set\",\"power.target.on\","
         "\"power.target.off\",\"power.target.cycle\",\"power.ext.on\",\"power.ext.off\","
         "\"power.ext.cycle\",\"power.ext.range.set\",\"measure.read\",\"gpio.config\","
-        "\"gpio.write\",\"gpio.read\",\"telemetry.start\",\"telemetry.stop\"]}",
+        "\"gpio.write\",\"gpio.read\",\"telemetry.start\",\"telemetry.stop\","
+        "\"boot.set\",\"reset.pulse\"]}",
         UDB_FW_VERSION, UDB_PROTOCOL_VERSION, serial, source_name(core->source), core->target_mv,
-        core->target_ilim_ma, json_bool(core->target_on), json_bool(core->ext_on),
-        range_mode_name(core->range_mode), range_name(core->ext_range),
-        json_bool(core->telemetry_active), core->telemetry_interval_ms, channels);
+        core->target_ilim_ma, json_bool(core->target_on), json_bool(core->boot0),
+        json_bool(core->boot1), json_bool(core->ext_on), range_mode_name(core->range_mode),
+        range_name(core->ext_range), json_bool(core->telemetry_active),
+        core->telemetry_interval_ms, channels);
     return true;
 }
 
@@ -627,6 +630,57 @@ static bool cmd_power_ext_range_set(udb_core_t *core, int args, udb_error_t *err
     }
     (void)snprintf(core->result, sizeof(core->result), "{\"mode\":\"%s\",\"range\":\"high\"}",
                    range_mode_name(core->range_mode));
+    return true;
+}
+
+static bool cmd_boot_set(udb_core_t *core, int args, udb_error_t *err) {
+    int64_t boot0 = 0;
+    int64_t boot1 = 0;
+    if (udb_json_get_int(&core->doc, args, "boot0", &boot0) != UDB_JSON_FOUND) {
+        return fail(err, "E_ARG", "boot0 must be 0 or 1");
+    }
+    if (boot0 != 0 && boot0 != 1) {
+        return fail(err, "E_RANGE", "boot0 must be 0 or 1");
+    }
+    if (udb_json_get_int(&core->doc, args, "boot1", &boot1) != UDB_JSON_FOUND) {
+        return fail(err, "E_ARG", "boot1 must be 0 or 1");
+    }
+    if (boot1 != 0 && boot1 != 1) {
+        return fail(err, "E_RANGE", "boot1 must be 0 or 1");
+    }
+    if (core->hal->boot_set == NULL ||
+        core->hal->boot_set(core->hal->ctx, boot0 != 0, boot1 != 0) != 0) {
+        return fail(err, "E_HW", "failed to drive BOOT0/BOOT1");
+    }
+    core->boot0 = boot0 != 0;
+    core->boot1 = boot1 != 0;
+    (void)snprintf(core->result, sizeof(core->result),
+                   "{\"boot0\":%d,\"boot1\":%d}", (int)boot0, (int)boot1);
+    return true;
+}
+
+static bool cmd_reset_pulse(udb_core_t *core, int args, udb_emit_fn emit, void *ctx,
+                            udb_error_t *err) {
+    int64_t ms = 0;
+    if (udb_json_get_int(&core->doc, args, "ms", &ms) != UDB_JSON_FOUND) {
+        return fail(err, "E_ARG", "ms must be an integer 1..5000");
+    }
+    if (ms < 1 || ms > 5000) {
+        return fail(err, "E_RANGE", "ms must be 1..5000");
+    }
+    if (core->hal->reset_assert == NULL || core->hal->reset_release == NULL) {
+        return fail(err, "E_HW", "target reset is not available");
+    }
+    if (core->hal->reset_assert(core->hal->ctx) != 0) {
+        return fail(err, "E_HW", "failed to assert target reset");
+    }
+    /* Blocking pulse, like the other timed commands: telemetry keeps being
+     * serviced while nRESET is held low. */
+    core_wait(core, (uint32_t)ms, emit, ctx);
+    if (core->hal->reset_release(core->hal->ctx) != 0) {
+        return fail(err, "E_HW", "failed to release target reset");
+    }
+    (void)snprintf(core->result, sizeof(core->result), "{\"ms\":%" PRId64 "}", ms);
     return true;
 }
 
@@ -992,6 +1046,12 @@ static bool dispatch(udb_core_t *core, const char *cmd, int args, udb_emit_fn em
     }
     if (strcmp(cmd, "power.ext.range.set") == 0) {
         return cmd_power_ext_range_set(core, args, err);
+    }
+    if (strcmp(cmd, "boot.set") == 0) {
+        return cmd_boot_set(core, args, err);
+    }
+    if (strcmp(cmd, "reset.pulse") == 0) {
+        return cmd_reset_pulse(core, args, emit, ctx, err);
     }
     if (strcmp(cmd, "measure.read") == 0) {
         return cmd_measure_read(core, args, emit, ctx, err);

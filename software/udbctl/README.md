@@ -47,7 +47,8 @@ software/udbctl/
 │   └── ext_auto_range.yaml    external-supply auto-range recipe (SOURCE=EXT)
 └── tests/
     ├── test_protocol.py, test_simulator.py, test_server.py,
-    ├── test_client.py, test_macro.py, test_cli.py, test_reporting.py
+    ├── test_client.py, test_macro.py, test_cli.py, test_reporting.py,
+    ├── test_target_ctrl.py
     └── test_firmware_interop.py   optional firmware host-harness interop tests
 ```
 
@@ -98,6 +99,8 @@ python3 -m udbctl target set --mv 3300 --ilim-ma 2000
 python3 -m udbctl target on
 python3 -m udbctl measure --channel target --duration 2s --interval-ms 50 --csv boot_current.csv
 python3 -m udbctl telemetry --channels target,ext,pd --interval-ms 100 --duration 10s --csv telemetry.csv
+python3 -m udbctl boot set --boot0 1 --boot1 0     # J12 target BOOT straps
+python3 -m udbctl reset pulse --ms 50             # shared J12/SWD nRESET pulse
 python3 -m udbctl target off
 
 # Back to factory defaults (SOURCE=OFF, loads 120/100 mA, ext 5000 mV, ...).
@@ -195,7 +198,8 @@ and no `sim.*` commands.
 - Simulator state machine aligned with `udb_core.c` for the shared subset:
   SOURCE gating, limits, cycles/timings, range mode/hysteresis/clamps, sampling
   and aggregation, telemetry schedule/shape, GPIO direction/readback, VTREF
-  guard. Simulator-only fault injection and persistence are additive.
+  guard, BOOT0/BOOT1 shadow state and nRESET pulse timing. Simulator-only fault
+  injection and persistence are additive.
 - Serial transport using pyserial (`--device serial`) — implemented, **not
   tested against hardware**. `--device process` exercises the same
   client/operations/render path against the firmware harness.
@@ -271,7 +275,7 @@ Units: mV, mA, mW, ms. Integers only. Limits from firmware/v0.9.
 
 | Command | Args | Behaviour / result |
 |---|---|---|
-| `info` | — (unknown args ignored) | `fw`, `protocol`, `hw`, `serial`, `source`, `target{mv,ilim_ma,on}`, `ext{on,range_mode,range}`, `telemetry{active,interval_ms,channels}`, `capabilities[]`. Simulator adds `simulated`, `input`, `vtref_mv` and latches `target.fault`/`ext.fault` only when set. |
+| `info` | — (unknown args ignored) | `fw`, `protocol`, `hw`, `serial`, `source`, `target{mv,ilim_ma,on}`, `boot{boot0,boot1}`, `ext{on,range_mode,range}`, `telemetry{active,interval_ms,channels}`, `capabilities[]`. Simulator adds `simulated`, `input`, `vtref_mv` and latches `target.fault`/`ext.fault` only when set. |
 | `power.target.set` | `{mv:1800|3300|5000, ilim_ma?:500..3000}` | Only while target is OFF (`E_STATE` otherwise). `ilim_ma` default **2000** when omitted. Returns `{mv,ilim_ma,on:false}`. Emits `power.state` if the setting changed. |
 | `power.target.on` | — | Requires `SOURCE=INT` (`E_STATE`), no external VTREF (`E_SAFETY`), and (simulator) no latched fault/overcurrent. Idempotent if already on. Returns `{mv,ilim_ma,on:true}`. |
 | `power.target.off` | — | Always allowed, idempotent. Returns `{mv,ilim_ma,on:false}`. |
@@ -285,11 +289,13 @@ Units: mV, mA, mW, ms. Integers only. Limits from firmware/v0.9.
 | `gpio.read` | `{port?}` | With port: `{port,values:[4]}`; without: `{ports:{ctrl:[4],exp:[4]}}`. Outputs read back latch; inputs read pin. |
 | `telemetry.start` | `{channels:["target"|"ext"|"pd",...], interval_ms:50..1000}` | Non-empty array, max 3, duplicates rejected (`E_ARG`); interval required. Restart replaces config/schedule; invalid restart leaves old subscription intact. Returns `{active:true,channels:[...],interval_ms}` echoing requested order. |
 | `telemetry.stop` | — | Idempotent; clears subscription. Returns `{active:false}`. |
+| `boot.set` | `{boot0:0|1, boot1:0|1}` | Both fields required. Stores and returns `{boot0,boot1}`; both start at 0. No SOURCE/VTREF_CTRL gate (firmware TARGET_CTRL has no VTREF_CTRL sense); outputs are power-off isolated. |
+| `reset.pulse` | `{ms:1..5000}` | Blocking open-drain nRESET pulse: assert for `ms`, then release; telemetry pumps during the window. Returns `{ms}`. No VTREF_CTRL gate; the firmware pulse is shared by J12 and SWD nRESET. |
 | `sim.set` | simulator-only | See below. Firmware returns `E_UNKNOWN`. |
 | `fault.clear` | simulator-only extension | Clears latched faults once conditions are gone; firmware returns `E_UNKNOWN`. |
 
-Not implemented in firmware/host core: `selftest`, `boot.set`, `reset.pulse`,
-`spi.*`, `i2c.*`, `trigger.*`, `buzzer.beep`, `macro.*` (firmware returns
+Not implemented in firmware/host core: `selftest`, `spi.*`, `i2c.*`,
+`trigger.*`, `buzzer.beep`, `macro.*` (firmware returns
 `E_UNKNOWN`). Host CLI does not expose them.
 
 ### SOURCE, VTREF, and simulator faults
@@ -497,6 +503,8 @@ returned an error; `2` CLI usage, recipe validation, host transport/CSV errors;
 | `measure --channel {target,ext,pd,input} [--duration 2s] [--interval-ms 50] [--range auto|high] [--csv FILE]` | Optional `power.ext.range.set` (ext only) then `measure.read`; `input` maps to `pd` |
 | `telemetry [--channels target,ext,pd] [--interval-ms 100] [--duration 10s] [--csv FILE]` | `telemetry.start`, collect events, `telemetry.stop` |
 | `gpio config|write|read ...` | `gpio.config/write/read` |
+| `boot set --boot0 {0,1} --boot1 {0,1}` | `boot.set` |
+| `reset pulse --ms N` | `reset.pulse` (blocking; timeout scales with `ms`) |
 | `fault clear` | `fault.clear` (simulator only; firmware returns `E_UNKNOWN`) |
 | `sim set ...`, `sim show`, `sim reset` | Simulator configuration / reset (sim only) |
 | `sequence validate RECIPE.yaml`, `sequence run RECIPE.yaml [--keep-power-on-error]` | Host YAML recipes |
@@ -622,6 +630,8 @@ shell `run` step.
 |---|---|---|
 | `power_target` | `{state: on|off|cycle, mv?:1800|3300|5000, ilim_ma?:500..3000, off_ms?:50..5000, settle_ms?:0..2000}` | If `mv`/`ilim_ma` present, first `power.target.set` (output must already be OFF; ilim-only uses current `info.target.mv`). Then on/off/cycle. `off_ms`/`settle_ms` only with cycle; `mv`/`ilim_ma` invalid with off. |
 | `power_ext` | `{state: on|off|cycle, range?:auto|high, off_ms?:50..5000}` | Optional `power.ext.range.set` first, then ext on/off/cycle. `off_ms` only with cycle. |
+| `boot` | `{boot0:0|1, boot1:0|1}` | `boot.set`; both fields required. Defaults are 0/0. |
+| `reset` | `{ms:1..5000}` | `reset.pulse`; blocking pulse with telemetry pumping. |
 | `wait` | `{ms:0..600000}` | Host sleep. |
 | `measure` | `{channel, duration_ms:10..60000, interval_ms?:10..1000, range?:auto|high, file?:path}` | `measure.read` (ext range first). With `file` writes aggregate CSV (host-flattened). Result is the firmware shape. |
 | `telemetry` | `{channels:[...], interval_ms:50..1000, duration_ms:10..3600000, file?:path}` | Host capture. With file writes CSV, result `{count}`; without file result `{count, samples:[event envelopes]}`. |
@@ -634,8 +644,8 @@ schema validation is stricter than the wire protocol (it rejects unknown step
 fields to catch typos); the firmware ignores unknown request args. `sequence
 validate` validates shape only; state-dependent failures appear at run time.
 
-Unsupported/documented steps: `boot`, `reset`, `uart`, `swo`, `spi`, `i2c`,
-`trigger_out`, `trigger_wait`, `run`, `buzzer` — rejected at validation.
+Unsupported/documented steps: `uart`, `swo`, `spi`, `i2c`, `trigger_out`,
+`trigger_wait`, `run`, `buzzer` — rejected at validation.
 `run` (host shell) is intentionally not implemented. Unsupported `assert`
 fields (`uart_contains`, `pwr_good`, `trigger`) are rejected.
 
@@ -692,7 +702,7 @@ cd software/udbctl
 python3 -m unittest discover -s tests -v
 ```
 
-The suite contains **215 tests**: 203 host-only tests plus 12 firmware-harness
+The suite contains **223 tests**: 210 host-only tests plus 13 firmware-harness
 interop tests. The interop tests run when `firmware/build-host/udb_host` is
 present and skip with a clear build hint otherwise; the full suite takes about
 25 s with the harness (about 1.5 s of that is the interop tests).
@@ -711,9 +721,9 @@ Coverage:
 - `test_client.py` — request/response matching, event buffering before/after
   responses, error/timeout/EOF handling, raw control lines, subprocess
   integration, canonical shapes.
-- `test_macro.py` — recipe validation, YAML on/off coercion, execution against
-  the simulator, safe-off ordering (including reporter failure), assertions,
-  nested measure stats, CSV capture.
+- `test_macro.py` — recipe validation, YAML on/off coercion, boot/reset steps,
+  execution against the simulator, safe-off ordering (including reporter
+  failure), assertions, nested measure stats, CSV capture.
 - `test_cli.py` — help/info, persistence, `--sim-fresh`, GPIO, measure/CSV,
   telemetry/CSV/JSON, raw, sequence examples and failure policy, sim/ext/fault
   flows, serve stdio/state file, demo, process-backend usage.
@@ -724,6 +734,10 @@ Coverage:
   telemetry/GPIO/unknown-args/raw/recipe coverage plus clean `E_UNKNOWN`
   handling for simulator-only extensions. Build prerequisite:
   `make -C firmware host` or `make -C firmware test`.
+- `test_target_ctrl.py` — boot-strap defaults/capabilities, `boot.set`
+  validation and simulator persistence, `reset.pulse` validation/timing and
+  telemetry pumping, CLI human/JSON output, and firmware-harness interop
+  (`boot.set`, `reset.pulse`, `info.boot`, post-pulse measure clock).
 
 Firmware interop specifically:
 
@@ -825,13 +839,16 @@ error envelopes to `UdbError(code, message, request_id, response)`.
 
 ## Known limits and not implemented
 
-- No hardware bring-up; serial backend untested on real CDC; firmware itself
-  still has placeholder target/HAL measurement/ctrl-GPIO behavior.
-- Firmware/host core do not implement: `selftest`, boot/reset, SPI/I²C,
+- No hardware bring-up; serial backend untested on real CDC; firmware target
+  voltage/current-limit hardware, eFuse/fault handling and SWD/UART/UI remain
+  unimplemented or placeholder, while measurements, ctrl GPIO and boot/reset
+  are wired but not board-validated.
+- Firmware/host core do not implement: `selftest`, SPI/I²C,
   trigger, buzzer, on-device macros, UART/SWO data channels, fault latches on
   firmware, SOURCE software control, target 1.2 V supply, PD budgeting.
-- Host CLI/YAML do not implement the same unsupported steps; `run`/UART/etc.
-  are rejected during validation. Local Flash macros are absent.
+- Host CLI and YAML recipes expose `boot` and `reset`; `run`/UART/etc. remain
+  unsupported and are rejected during validation. Local Flash macros are
+  absent.
 - `measure --csv` is aggregate-only; for raw time series use `telemetry --csv`.
 - Simulator is not an electrical/safety model: constant loads, ideal supplies,
   simple overcurrent latch, no noise/transients/thermal behavior; HAL failures

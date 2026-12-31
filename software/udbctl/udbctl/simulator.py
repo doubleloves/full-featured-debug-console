@@ -104,6 +104,7 @@ MEASURE_INTERVAL_MIN, MEASURE_INTERVAL_MAX = 10, 1000
 MEASURE_INTERVAL_DEFAULT = 100
 
 TELEMETRY_INTERVAL_MIN, TELEMETRY_INTERVAL_MAX = 50, 1000
+RESET_PULSE_MIN, RESET_PULSE_MAX = 1, 5000
 
 GPIO_PORTS = ("ctrl", "exp")
 GPIO_CHANNELS = 4
@@ -164,6 +165,8 @@ CAPABILITIES = [
     "gpio.read",
     "telemetry.start",
     "telemetry.stop",
+    "boot.set",
+    "reset.pulse",
     # Simulator-only extensions appended after the canonical firmware list:
     "fault.clear",
     "sim.set",
@@ -264,6 +267,9 @@ class Simulator:
         self.target_ilim_ma = int(target_ilim_ma)
         self.target_on = False
         self.target_fault: str | None = None
+        # Last applied target-control straps (BOOT0/BOOT1).
+        self.boot0 = False
+        self.boot1 = False
 
         # --- external supply path -----------------------------------------
         self.ext_on = False
@@ -307,6 +313,8 @@ class Simulator:
             "gpio.read": self._cmd_gpio_read,
             "telemetry.start": self._cmd_telemetry_start,
             "telemetry.stop": self._cmd_telemetry_stop,
+            "boot.set": self._cmd_boot_set,
+            "reset.pulse": self._cmd_reset_pulse,
             "fault.clear": self._cmd_fault_clear,
             "sim.set": self._cmd_sim_set,
         }
@@ -595,6 +603,7 @@ class Simulator:
             "serial": self.serial,
             "source": self.source,
             "target": target,
+            "boot": {"boot0": self.boot0, "boot1": self.boot1},
             "ext": ext,
             "telemetry": {
                 "active": self._telemetry["active"],
@@ -938,6 +947,29 @@ class Simulator:
         }
 
     # ------------------------------------------------------------------
+    # Target control: boot straps and nRESET pulse
+    # ------------------------------------------------------------------
+
+    def _cmd_boot_set(self, args: Mapping[str, Any]) -> dict[str, Any]:
+        boot0 = require_int(args, "boot0", minimum=0, maximum=1)
+        boot1 = require_int(args, "boot1", minimum=0, maximum=1)
+        self.boot0 = bool(boot0)
+        self.boot1 = bool(boot1)
+        return {"boot0": boot0, "boot1": boot1}
+
+    def _cmd_reset_pulse(self, args: Mapping[str, Any]) -> dict[str, Any]:
+        ms = require_int(
+            args,
+            "ms",
+            minimum=RESET_PULSE_MIN,
+            maximum=RESET_PULSE_MAX,
+        )
+        # Pulse is simulated as a blocking window; telemetry scheduled inside
+        # the window is emitted, matching the firmware core_wait() behavior.
+        self._sleep_and_pump(ms)
+        return {"ms": ms}
+
+    # ------------------------------------------------------------------
     # Telemetry
     # ------------------------------------------------------------------
 
@@ -1198,6 +1230,7 @@ class Simulator:
                 "on": self.target_on,
                 "fault": self.target_fault,
             },
+            "boot": {"boot0": self.boot0, "boot1": self.boot1},
             "ext": {
                 "on": self.ext_on,
                 "range": self.ext_range,
@@ -1305,6 +1338,12 @@ class Simulator:
         if target_fault not in (None, "E_OVERCURRENT"):
             raise bad("target.fault must be null or 'E_OVERCURRENT'")
 
+        boot_data = data.get("boot", {})
+        if not isinstance(boot_data, dict):
+            raise bad("boot must be an object")
+        boot0 = get_bool(boot_data, "boot0", self.boot0, "boot")
+        boot1 = get_bool(boot_data, "boot1", self.boot1, "boot")
+
         ext_data = data.get("ext", {})
         if not isinstance(ext_data, dict):
             raise bad("ext must be an object")
@@ -1392,6 +1431,8 @@ class Simulator:
         self.target_ilim_ma = target_ilim
         self.target_on = target_on
         self.target_fault = target_fault
+        self.boot0 = boot0
+        self.boot1 = boot1
         self.ext_on = ext_on
         self.ext_range = ext_range
         self.ext_range_mode = ext_range_mode

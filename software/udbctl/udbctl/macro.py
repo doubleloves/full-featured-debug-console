@@ -7,14 +7,14 @@ assertions, CSV capture and the simulator-only ``sim_set`` step.
 
 Supported steps
 ---------------
-``power_target``, ``power_ext``, ``wait``, ``measure``, ``telemetry``, ``gpio``,
-``assert``, ``sim_set``.
+``power_target``, ``power_ext``, ``boot``, ``reset``, ``wait``, ``measure``,
+``telemetry``, ``gpio``, ``assert``, ``sim_set``.
 
-Steps documented in v0.5 but not implemented by this milestone (``boot``,
-``reset``, ``uart``, ``swo``, ``spi``, ``i2c``, ``trigger_out``,
-``trigger_wait``, ``run``, ``buzzer``) are rejected during validation, before
-any device command is sent. Notably ``run`` (host shell command) is intentionally
-not implemented; use the CLI ``raw``/shell directly if a recipe needs it.
+Steps documented in v0.5 but not implemented by this milestone (``uart``,
+``swo``, ``spi``, ``i2c``, ``trigger_out``, ``trigger_wait``, ``run``,
+``buzzer``) are rejected during validation, before any device command is sent.
+Notably ``run`` (host shell command) is intentionally not implemented; use the
+CLI ``raw``/shell directly if a recipe needs it.
 
 All steps are validated before the recipe runs. On a runtime failure the runner
 stops at the failing step and, by default, attempts to turn the target and
@@ -75,6 +75,8 @@ from .simulator import (
 SUPPORTED_STEPS = (
     "power_target",
     "power_ext",
+    "boot",
+    "reset",
     "wait",
     "measure",
     "telemetry",
@@ -83,8 +85,6 @@ SUPPORTED_STEPS = (
     "sim_set",
 )
 KNOWN_UNSUPPORTED_STEPS = (
-    "boot",
-    "reset",
     "uart",
     "swo",
     "spi",
@@ -340,6 +340,17 @@ def _validate_step_args(action: str, args: Mapping[str, Any]) -> dict[str, Any]:
                 args, "off_ms", minimum=50, maximum=5000
             )
         return out
+
+    if action == "boot":
+        reject_unknown_keys(args, ("boot0", "boot1"))
+        return {
+            "boot0": require_int(args, "boot0", minimum=0, maximum=1),
+            "boot1": require_int(args, "boot1", minimum=0, maximum=1),
+        }
+
+    if action == "reset":
+        reject_unknown_keys(args, ("ms",))
+        return {"ms": require_int(args, "ms", minimum=1, maximum=5000)}
 
     if action == "wait":
         reject_unknown_keys(args, ("ms",))
@@ -711,6 +722,17 @@ class RecipeRunner:
                 if "off_ms" in args:
                     cycle_args["off_ms"] = args["off_ms"]
                 response = self._call("power.ext.cycle", cycle_args)
+            return response.get("result"), None
+
+        if action == "boot":
+            response = self._call(
+                "boot.set",
+                {"boot0": args["boot0"], "boot1": args["boot1"]},
+            )
+            return response.get("result"), None
+
+        if action == "reset":
+            response = self._call("reset.pulse", {"ms": args["ms"]})
             return response.get("result"), None
 
         if action == "wait":

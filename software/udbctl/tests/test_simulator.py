@@ -83,6 +83,8 @@ class InfoAndDefaultsTests(unittest.TestCase):
             "gpio.read",
             "telemetry.start",
             "telemetry.stop",
+            "boot.set",
+            "reset.pulse",
         }
         self.assertTrue(canonical.issubset(set(capabilities)))
         self.assertIn("fault.clear", capabilities)

@@ -44,6 +44,10 @@ def timeout_for_command(
         off_ms = args.get("off_ms", 200)
         if isinstance(off_ms, int) and not isinstance(off_ms, bool):
             return max(DEFAULT_REQUEST_TIMEOUT, off_ms / 1000.0 + 10.0)
+    elif cmd == "reset.pulse":
+        ms = args.get("ms", 100)
+        if isinstance(ms, int) and not isinstance(ms, bool):
+            return max(DEFAULT_REQUEST_TIMEOUT, ms / 1000.0 + 10.0)
     return DEFAULT_REQUEST_TIMEOUT
 
 

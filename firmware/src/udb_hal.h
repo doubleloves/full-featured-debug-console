@@ -10,8 +10,8 @@
  * Contract for implementations:
  *   - All functions are non-blocking except delay_ms().
  *   - target_set()/target_on()/target_off()/ext_on()/ext_off()/
- *     ext_range_set()/gpio_*() return 0 on success, non-zero on hardware
- *     failure (surfaced as E_HW).
+ *     ext_range_set()/gpio_*()/boot_set()/reset_*() return 0 on success,
+ *     non-zero on hardware failure (surfaced as E_HW).
  *   - measure() returns 0 and fills *out on success, non-zero if the channel
  *     is unavailable (measure.read -> E_HW, telemetry -> null).
  *   - The implementation must power up with target and ext outputs OFF and
@@ -93,6 +93,15 @@ typedef struct udb_hal {
 
     /* INA-style measurement snapshot for one channel. */
     int (*measure)(void *ctx, udb_channel_t channel, udb_range_t range, udb_sample_t *out);
+
+    /* Target control (TARGET_CTRL page): BOOT0/BOOT1 straps and the open-drain
+     * nRESET gate. reset_assert() pulls target nRESET low; reset_release()
+     * turns the gate off so the target-side pull-up releases nRESET. These are
+     * safe when VTREF_CTRL is absent (power-off isolation), and are not gated
+     * on a VTREF_CTRL sense because the current hardware has no such sense. */
+    int (*boot_set)(void *ctx, bool boot0, bool boot1);
+    int (*reset_assert)(void *ctx);
+    int (*reset_release)(void *ctx);
 
     /* J12 "ctrl" (MCP23017) / J14 "exp" (RP2040) GPIO0-3. */
     int (*gpio_config)(void *ctx, udb_port_t port, uint8_t channel, udb_dir_t dir);

@@ -155,6 +155,34 @@ static int mock_gpio_read(void *ctx, udb_port_t port, uint8_t channel, bool *val
     return 0;
 }
 
+static int mock_boot_set(void *ctx, bool boot0, bool boot1) {
+    udb_mock_t *mock = (udb_mock_t *)ctx;
+    if (failing(mock, UDB_MOCK_FAIL_BOOT)) {
+        return -1;
+    }
+    mock->boot0 = boot0;
+    mock->boot1 = boot1;
+    return 0;
+}
+
+static int mock_reset_assert(void *ctx) {
+    udb_mock_t *mock = (udb_mock_t *)ctx;
+    if (failing(mock, UDB_MOCK_FAIL_RESET)) {
+        return -1;
+    }
+    mock->reset_asserted = true;
+    return 0;
+}
+
+static int mock_reset_release(void *ctx) {
+    udb_mock_t *mock = (udb_mock_t *)ctx;
+    if (failing(mock, UDB_MOCK_FAIL_RESET)) {
+        return -1;
+    }
+    mock->reset_asserted = false;
+    return 0;
+}
+
 void udb_mock_init(udb_mock_t *mock) {
     memset(mock, 0, sizeof(*mock));
     mock->now_ms = 0;
@@ -171,6 +199,9 @@ void udb_mock_init(udb_mock_t *mock) {
     mock->pd_mv = 15000;
     mock->pd_load_ma = 500; /* 15 V * 500 mA = 7500 mW */
     mock->fail_mask = 0;
+    mock->boot0 = false;
+    mock->boot1 = false;
+    mock->reset_asserted = false;
     for (int port = 0; port < 2; port++) {
         for (int ch = 0; ch < 4; ch++) {
             mock->gpio_dir[port][ch] = false;
@@ -198,6 +229,9 @@ void udb_mock_hal_init(udb_mock_t *mock, udb_hal_t *hal) {
     hal->gpio_config = mock_gpio_config;
     hal->gpio_write = mock_gpio_write;
     hal->gpio_read = mock_gpio_read;
+    hal->boot_set = mock_boot_set;
+    hal->reset_assert = mock_reset_assert;
+    hal->reset_release = mock_reset_release;
 }
 
 bool udb_mock_set_fail(udb_mock_t *mock, const char *name, bool enabled) {
@@ -213,6 +247,8 @@ bool udb_mock_set_fail(udb_mock_t *mock, const char *name, bool enabled) {
         {"ext_range_set", UDB_MOCK_FAIL_EXT_RANGE_SET},
         {"measure", UDB_MOCK_FAIL_MEASURE},
         {"gpio", UDB_MOCK_FAIL_GPIO},
+        {"boot", UDB_MOCK_FAIL_BOOT},
+        {"reset", UDB_MOCK_FAIL_RESET},
     };
     for (size_t i = 0; i < sizeof(table) / sizeof(table[0]); i++) {
         if (strcmp(table[i].name, name) == 0) {

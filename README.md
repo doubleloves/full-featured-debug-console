@@ -64,10 +64,10 @@
 
 ## 控制固件与主机工具（首个里程碑）
 
-- **RP2040 固件骨架**：[firmware/README.md](firmware/README.md)。Pico SDK 2.3.1 工程可构建 `firmware.elf` / `firmware.uf2`；与主机测试共用同一份 UDB-CTL JSONL 核心（`udb_core.c`），并有 63 项协议测试 + 83 项 C 驱动/板级用例（Python 合计 148 项）。已实现 `info`、目标/外供电源控制、`measure.read`、GPIO 与遥测的核心状态机和安全互锁；**MCP23017 U57、U33 INA226 以及 target/外供 INA226/INA228 测量通道路由已直接接入 `hal_pico.c`**（J12 ctrl GPIO0–3、按键上拉、BOOT/PWR 安全低默认，5ms 超时与目标断电懒重试；PD 0x41/10mΩ、target 0x40/10mΩ、外供高量程 0x44/10mΩ、低量程 0x45/1Ω，AVG_16 + 40ms 首次转换等待；target/ext 地址与分流值在页面落图前为临时值），但**尚未上板验证**；`udb_board` 组合层、真实电源级、目标 SWD/UART 与 CMSIS-DAP 仍未接入。
-- **主机 `udbctl`**：[software/udbctl/README.md](software/udbctl/README.md)。Python 包 + CLI、JSONL 客户端/串口/外部进程传输、内置设备模拟器、CSV 遥测记录和 YAML 配方运行器；215 项 `unittest` 通过（含 12 项直接驱动固件宿主核心的互操作测试）。当前为宿主机/模拟器验证，未在 UDB-1 硬件上运行。
+- **RP2040 固件骨架**：[firmware/README.md](firmware/README.md)。Pico SDK 2.3.1 工程可构建 `firmware.elf` / `firmware.uf2`；与主机测试共用同一份 UDB-CTL JSONL 核心（`udb_core.c`），并有 67 项协议/命令测试 + 83 项 C 驱动/板级用例（Python 合计 152 项）。已实现 `info`、目标/外供电源控制、`measure.read`、GPIO、`boot.set`、`reset.pulse` 与遥测的核心状态机和安全互锁；**MCP23017 U57、U33 INA226 以及 target/外供 INA226/INA228 测量通道路由已直接接入 `hal_pico.c`**（J12 ctrl GPIO0–3、按键上拉、BOOT/PWR 安全低默认，5ms 超时与目标断电懒重试；PD 0x41/10mΩ、target 0x40/10mΩ、外供高量程 0x44/10mΩ、低量程 0x45/1Ω，AVG_16 + 40ms 首次转换等待；target/ext 地址与分流值在页面落图前为临时值），`boot.set` 经 U57 GPA6/GPA7 驱动 BOOT0/1、`reset.pulse` 经 GPIO7 驱动 J12/SWD 共用开漏 nRESET（无 VTREF_CTRL 检测、BOOT 默认低电平），但**尚未上板验证**；`udb_board` 组合层、真实电源级、目标 SWD/UART 与 CMSIS-DAP 仍未接入。
+- **主机 `udbctl`**：[software/udbctl/README.md](software/udbctl/README.md)。Python 包 + CLI、JSONL 客户端/串口/外部进程传输、内置设备模拟器、CSV 遥测记录和 YAML 配方运行器；223 项 `unittest` 通过（含 13 项直接驱动固件宿主核心的互操作测试）。已支持 `boot set` / `reset pulse` CLI、模拟器与 YAML boot/reset 步骤。当前为宿主机/模拟器验证，未在 UDB-1 硬件上运行。
 - **协议对齐**：主机 CLI/模拟器已按固件 `udb_core.c` 校准：`measure.read` 采样数、`pd` 遥测通道、cycle 默认时间、错误帧 `id`、未知参数忽略等；可通过 `udbctl --device process --process-cmd firmware/build-host/udb_host` 直接驱动固件宿主核心。`sim.set`、`fault.clear`、输入源模型等为模拟器扩展；串口硬件链路仍未验证。
-- **MCU/TARGET_IO/TARGET_UART/TARGET_CTRL 落图后的固件对齐**：`firmware/src/udb_pins.h` 已按 MCU 页更新（`TARGET_EN` 17、`EXT_EN` 18、`EXT_RANGE_LOW` 19、`VTREF_SENSE` 20、`SOURCE_INT` 21、`SOURCE_EXT` 22、`GPIO_EXP_BASE` 23、`SWDIO_OE_FWD` 6、`SWDIO_OE_REV` 29，以及 UART/SWD/I2C/UI/MCP_INT 宏）；MCP23017 U57 为 0x20、J12 ctrl 走 `PORT_B`（GPB0–3），GPA6/GPA7/GPB7 现分配为 `CTRL_BOOT0/CTRL_BOOT1/CTRL_PWR_EN`。`hal_pico.c` 已通过 I2C0（GPIO4/5，100kHz）接入 MCP23017 U57：ctrl GPIO0–3 读写、按键 GPA0–4 上拉、GPB4–6 输入、BOOT0/BOOT1/PWR_EN 上电拉低均已实现；并按 INPUT_TELEMETRY 页将 U33 INA226（0x41、10mΩ、5000mA 上限）接入 `PD` 测量，target（U11 INA226 0x40、10mΩ、3A）与外供（高量程 U12 INA228 0x44、10mΩ、5A；低量程 U13 INA228 0x45、1Ω、50mA）按临时基线身份接入并按核心请求量程选择，器件缺失/未上电时仍返回 `E_HW`。`make -C firmware test` 148 项通过，Pico SDK 固件重新编译链接成功（ELF 806KB、UF2 113KB）；UART/BOOT/PWR 控制命令尚未实现；仍无上板验证。
+- **MCU/TARGET_IO/TARGET_UART/TARGET_CTRL 落图后的固件对齐**：`firmware/src/udb_pins.h` 已按 MCU 页更新（`TARGET_EN` 17、`EXT_EN` 18、`EXT_RANGE_LOW` 19、`VTREF_SENSE` 20、`SOURCE_INT` 21、`SOURCE_EXT` 22、`GPIO_EXP_BASE` 23、`SWDIO_OE_FWD` 6、`SWDIO_OE_REV` 29，以及 UART/SWD/I2C/UI/MCP_INT 宏）；MCP23017 U57 为 0x20、J12 ctrl 走 `PORT_B`（GPB0–3），GPA6/GPA7/GPB7 现分配为 `CTRL_BOOT0/CTRL_BOOT1/CTRL_PWR_EN`。`hal_pico.c` 已通过 I2C0（GPIO4/5，100kHz）接入 MCP23017 U57：ctrl GPIO0–3 读写、按键 GPA0–4 上拉、GPB4–6 输入、BOOT0/BOOT1/PWR_EN 上电拉低均已实现；`boot.set` 改写 GPA6/GPA7，`reset.pulse` 驱动 GPIO7（Q52/Q53，J12 与 SWD nRESET 共用）并在脉冲期间继续处理遥测；并按 INPUT_TELEMETRY 页将 U33 INA226（0x41、10mΩ、5000mA 上限）接入 `PD` 测量，target（U11 INA226 0x40、10mΩ、3A）与外供（高量程 U12 INA228 0x44、10mΩ、5A；低量程 U13 INA228 0x45、1Ω、50mA）按临时基线身份接入并按核心请求量程选择，器件缺失/未上电时仍返回 `E_HW`。`make -C firmware test` 152 项通过，Pico SDK 固件重新编译链接成功（ELF 810KB、UF2 116KB）；PWR_EN 控制命令与目标 UART 后端尚未实现；无 VTREF_CTRL 检测、BOOT 默认低电平与 J12/SWD 共用复位为已知偏差；仍无上板验证。
 
 ## 仓库结构
 
@@ -113,7 +113,7 @@ PDF 由 HTML 用 Microsoft Edge headless 打印 A4，再用 PyMuPDF 加页眉/�
 固件与主机工具：
 
 ```bash
-# 固件宿主测试（148 项，含 83 项 INA226/INA228/MCP23017 驱动与板级组合用例；无需 Pico SDK）
+# 固件宿主测试（152 项，含 83 项 INA226/INA228/MCP23017 驱动与板级组合用例；无需 Pico SDK）
 make -C firmware test
 
 # RP2040 构建（需要 Pico SDK 2.3.1 + 带 newlib 的 Arm GNU Toolchain）
@@ -122,7 +122,7 @@ make -C firmware firmware \
     PICO_TOOLCHAIN_PATH=/Users/yp/tools/arm-gcc-expanded/Payload
 # → firmware/build/firmware.elf, firmware/build/firmware.uf2
 
-# 主机 udbctl 测试（215 项，含 12 项固件互操作）与模拟器演示
+# 主机 udbctl 测试（223 项，含 13 项固件互操作）与模拟器演示
 cd software/udbctl && python3 -m unittest discover -s tests
 python3 -m udbctl demo
 ```
@@ -132,7 +132,7 @@ python3 -m udbctl demo
 一键自检（宿主机）：
 
 ```bash
-make test      # 固件 148 项测试 + udbctl 215 项测试（含固件互操作）+ S0 spec 校验
+make test      # 固件 152 项测试 + udbctl 223 项测试（含固件互操作）+ S0 spec 校验
 make check     # 再跑一遍 git diff --check
 ```
 

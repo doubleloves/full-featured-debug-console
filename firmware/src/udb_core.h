@@ -9,9 +9,9 @@
  *   1. the response object, then
  *   2. any events queued while handling the request
  *
- * Blocking commands (measure.read, power.*.cycle) pump tick internally, so
- * asynchronous events may also be emitted before the response; clients must
- * match responses by id and tolerate events at any point.
+ * Blocking commands (measure.read, power.*.cycle, reset.pulse) pump tick
+ * internally, so asynchronous events may also be emitted before the response;
+ * clients must match responses by id and tolerate events at any point.
  *
  * The core owns no dynamic memory and no hardware knowledge beyond udb_hal.h.
  */
@@ -80,6 +80,10 @@ typedef struct {
     uint32_t target_mv;
     uint32_t target_ilim_ma;
     bool target_on;
+
+    /* Last successfully applied target-control boot straps (BOOT0/BOOT1). */
+    bool boot0;
+    bool boot1;
 
     /* External supply state. ext_range is the currently selected shunt. */
     bool ext_on;

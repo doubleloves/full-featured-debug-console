@@ -13,6 +13,9 @@
  *   - J12 "ctrl" GPIO0-3 through MCP23017 U57 at 0x20 on I2C0 (GPIO4/5,
  *     100 kHz): port B GPB0-3 outputs, keys GPA0-4 pull-ups enabled,
  *     IN_C2-4 inputs, GPA6/GPA7/GPB7 (BOOT0/BOOT1/PWR_EN) driven low at boot
+ *   - target-control BOOT0/BOOT1 through U57 GPA6/GPA7 -> U68 TXU0304
+ *     (boot.set) and the shared open-drain nRESET gate on GPIO7 (reset.pulse;
+ *     drives both J12 and SWD nRESET, released low at boot)
  *   - PD/input voltage/current/power measurement through U33 INA226 at 0x41
  *     (10 mOhm shunt, total input monitor behind ISO1540; default AVG_16)
  *   - target and external-supply measurement through the provisional
@@ -465,6 +468,46 @@ static int pico_gpio_read(void *ctx, udb_port_t port, uint8_t channel, bool *val
     return 0;
 }
 
+static int pico_boot_set(void *ctx, bool boot0, bool boot1) {
+    (void)ctx;
+    if (!pico_mcp_ensure_ready()) {
+        return -1;
+    }
+    /* GPA6/GPA7 are outputs on U57; read-modify-write the latch so the other
+     * port A bits (keys/IN_C inputs) stay untouched. */
+    uint8_t latch = 0u;
+    if (udb_mcp23017_read_latch(&s.mcp, UDB_MCP23017_PORT_A, &latch) != UDB_MCP23017_OK) {
+        return -1;
+    }
+    uint8_t boot_mask = (uint8_t)((1u << 6) | (1u << 7));
+    uint8_t boot_bits = 0u;
+    if (boot0) {
+        boot_bits |= (uint8_t)(1u << 6);
+    }
+    if (boot1) {
+        boot_bits |= (uint8_t)(1u << 7);
+    }
+    latch = (uint8_t)((latch & (uint8_t)~boot_mask) | boot_bits);
+    if (udb_mcp23017_write_latch(&s.mcp, UDB_MCP23017_PORT_A, latch) != UDB_MCP23017_OK) {
+        return -1;
+    }
+    return 0;
+}
+
+/* RP2040 GPIO7 drives the gates of Q52 (SWD) and Q53 (J12); both drains are
+ * open-drain outputs with target-side pull-ups, so high = nRESET asserted. */
+static int pico_reset_assert(void *ctx) {
+    (void)ctx;
+    gpio_put(UDB_PIN_TGT_NRESET, 1);
+    return 0;
+}
+
+static int pico_reset_release(void *ctx) {
+    (void)ctx;
+    gpio_put(UDB_PIN_TGT_NRESET, 0);
+    return 0;
+}
+
 void hal_pico_init(udb_hal_t *hal) {
     memset(&s, 0, sizeof(s));
     s.target_mv = 3300;
@@ -493,6 +536,10 @@ void hal_pico_init(udb_hal_t *hal) {
     gpio_init(UDB_PIN_EXT_RANGE_LOW);
     gpio_put(UDB_PIN_EXT_RANGE_LOW, 0); /* HIGH range */
     gpio_set_dir(UDB_PIN_EXT_RANGE_LOW, GPIO_OUT);
+    /* nRESET gate: low keeps Q52/Q53 off (target reset released). */
+    gpio_init(UDB_PIN_TGT_NRESET);
+    gpio_put(UDB_PIN_TGT_NRESET, 0);
+    gpio_set_dir(UDB_PIN_TGT_NRESET, GPIO_OUT);
 
     /* Board-internal sense inputs: pulled down so a missing/undefined signal
      * reads as the safe state. */
@@ -533,4 +580,7 @@ void hal_pico_init(udb_hal_t *hal) {
     hal->gpio_config = pico_gpio_config;
     hal->gpio_write = pico_gpio_write;
     hal->gpio_read = pico_gpio_read;
+    hal->boot_set = pico_boot_set;
+    hal->reset_assert = pico_reset_assert;
+    hal->reset_release = pico_reset_release;
 }
