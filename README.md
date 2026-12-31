@@ -57,7 +57,7 @@
 - 页面：POWER_INPUT / TARGET_POWER / EXT_POWER / USB_ISOLATION / INPUT_TELEMETRY / INPUT_GPIO_ISO / USB_HUB_BRIDGE / SERIAL_RS232 / SERIAL_RS485 / SERIAL_BUS / TARGET_IO / UI。
 - **已完成页面**：UI（13 器件/33 网络）；SERIAL_RS232（10/55）；SERIAL_RS485（15/54）；SERIAL_BUS（15/35）；USB_ISOLATION（ISOUSB211，13/50）；INPUT_TELEMETRY（INA226+ISO1540+LDO，13/41）；INPUT_GPIO_ISO（ISO7740，3/19）。七页 `sch check` 0 finding、bridge 0、`sch gate` 非严格 PASS。
 - **工程级 DRC**：34 条 `SHOWDANDLING` 跨页单端网络告警（UI 12 + 串口 CHC/CHD 10 + USB 4 + 比较器隔离 8），待 USB_HUB_BRIDGE 和 POWER_INPUT 完成后消除；当前 `sch gate --strict` 仍需等这些页完成。
-- **PCB 机械基础**：180×120mm 板框、6 层、4×M3（310mil≈7.87mm，8mm 目标取整）；原理图网络尚未导入。
+- **PCB 机械/叠层基础**：180×120mm 板框、6 层（Inner1/2/4=PLANE、Inner3=SIGNAL）、4×M3（310mil≈7.87mm，8mm 目标取整）；尚未铺铜/导入原理图网络。
 - 硬件说明见 [hardware/README.md](hardware/README.md)。当前原理图仍在开发中，未冻结；每次完成一页会运行 `sch gate --strict` 并更新 CHANGELOG。
 
 ## 控制固件与主机工具（首个里程碑）

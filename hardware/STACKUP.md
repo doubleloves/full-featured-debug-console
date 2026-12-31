@@ -1,6 +1,6 @@
 # UDB-1 PCB stackup、接地分区与隔离计划（提案）
 
-> **状态：设计提案，尚未应用。** 当前 `hardware/UDB-1/pcb/PCB1.epcb2` 仍是 180×120mm 板框、6 层、内层全部 `SIGNAL`、4×M3 定位孔，尚未导入原理图网络或铺铜。本文件先固定层分配、地/电源网络命名和隔离边界规则，供后续原理图页与 PCB 实施使用；最终叠层/阻抗/开槽需板厂与结构/安规评审确认。
+> **状态：部分应用（2026-12-31）。** PCB1 已写入 6 层且 `Inner1/Inner2/Inner4 = PLANE`、`Inner3 = SIGNAL`（`pcb layers` 已复核）；180×120mm 板框、4×M3 定位孔未变。尚未导入原理图网络、尚未铺铜/分割电源地、尚未开隔离带 keep-out/槽。本文件其余层分配、网络命名和隔离规则仍作为后续实施依据；最终叠层/阻抗/开槽需板厂与结构/安规评审确认。
 
 ## 1. 六层叠层分配（对齐 S0 `stackup.innerLayers`）
 
@@ -55,13 +55,13 @@ S0 方案书已定义 6 层、`groundStrategy: split`、内层顺序 `GND_HOST /
 ## 5. 待实施步骤（PCB CLI / EasyEDA）
 
 1. 原理图页完成并冻结后，`pcb import-changes` 导入网络；核对网络名字与第 3 节约定一致，确认 `GND` 与 `GND_HOST` 分离。
-2. 将叠层设置为 6 层并指定内层类型：`Inner1/Inner2/Inner4` 为 PLANE，`Inner3` 为 SIGNAL（对应 `easyeda pcb stackup set --layers 6 --plane 15 --plane 16 --plane 18`）；如果 CLI 只支持整层 PLANE，则用分割铺铜实现某层内的多网络，不把整板地/电源直接短接。
+2. **已完成层型**：叠层为 6 层，`Inner1/Inner2/Inner4` 为 PLANE，`Inner3` 为 SIGNAL（`easyeda pcb stackup set --plane 15 --plane 16 --plane 18` 后 `doc reload` + `pcb layers` 复核）。尚未做层内网络分割/铺铜；需在导入网络后用分割铜区把 GND_HOST/GND_TARGET 与多路电源实现为互不短接的区域，不能把整块 PLANE 直接分配给多个网络。
 3. 在隔离带内为所有层建立无铜 keep-out/route keep-out；绘制主机/目标分割地、电源区域，并完成跨带隔离器件的摆放与净空检查。
 4. 检查：4×M3 孔、180×120mm 板框、隔离带 ≥10mm 无铜、DRC（clearance/creepage）、USB 差分/阻抗、5A/8A 铜宽与热、屏下限高；导出装配/丝印图复核连接器与开窗。
 5. 记录最终板厂叠层参数（铜厚、介质、阻抗、槽/铣加工）与 DFM 结果；本文件在实施完成后由“提案”更新为“已应用/已验证”，并写入 CHANGELOG。
 
 ## 6. 当前明确未做
 
-- 尚未在 PCB1 设置 PLANE 层、铺铜或导入网络；尚未开隔离槽/keep-out。
+- 层型已设（Inner1/2/4=PLANE，Inner3=SIGNAL）；尚未铺铜、分割地/电源、导入网络或开隔离槽/keep-out。
 - 尚未完成板厂叠层/阻抗/铜厚签核；USB HS、30W/8A 热、5A 外供、隔离耐压/爬电仍属 EVT 验证项。
 - 所有层/区域/开槽以最终结构冻结、连接器 MPN 和板厂能力为准；若 180×120mm 放不下，按基线回退评估 190×130mm。

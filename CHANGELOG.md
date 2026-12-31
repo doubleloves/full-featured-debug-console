@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — PCB stackup layer types applied (2026-12-31)
+
+- Applied the proposed 6-layer stackup to PCB1: Inner1/Inner2/Inner4 changed from SIGNAL to PLANE, Inner3 remains SIGNAL; verified via `pcb layers` after `doc reload`. Board outline 180×120mm and 4×M3 mounting holes unchanged. No netlist import, copper pours, ground/power split or isolation keep-out yet.
+- Updated `hardware/STACKUP.md` to "partially applied"; remaining work is network import, split copper regions, isolation keep-out/slot and fab stackup sign-off.
+
 ## Unreleased — USB isolation and input telemetry schematics (2026-12-31)
 
 - Completed `USB_ISOLATION`: ISOUSB211 USB 2.0 HS isolator with host +5V/GND_HOST and target +5V_ISO/GND supplies, V3P3/V1P8/VBUS decoupling, EQ=00, CDP disabled, upstream/downstream USB nets. 13 parts, 50 connections; `sch check` 0, bridge 0, non-strict `sch gate` PASS.
