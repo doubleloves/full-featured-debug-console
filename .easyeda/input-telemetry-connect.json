@@ -1,0 +1,220 @@
+{
+  "connections": [
+    {
+      "pin": "U37:3",
+      "kind": "power",
+      "net": "+5V"
+    },
+    {
+      "pin": "C200:1",
+      "kind": "power",
+      "net": "+5V"
+    },
+    {
+      "pin": "U33:2",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "U33:6",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "U35:1",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "U37:2",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "U37:4",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "C194:1",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "C196:1",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "C201:1",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "R149:2",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "R150:2",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "U35:8",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C197:1",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R151:2",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "R152:2",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U33:1",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U33:7",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U35:4",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U37:1",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C194:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C196:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C200:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C201:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U35:5",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C197:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "R148:1",
+      "kind": "netport",
+      "net": "VIN_OR"
+    },
+    {
+      "pin": "U33:10",
+      "kind": "netport",
+      "net": "VIN_OR"
+    },
+    {
+      "pin": "R148:2",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "U33:9",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "U33:8",
+      "kind": "netport",
+      "net": "VIN_SYS"
+    },
+    {
+      "pin": "U33:4",
+      "kind": "netport",
+      "net": "HOST_SDA"
+    },
+    {
+      "pin": "U35:2",
+      "kind": "netport",
+      "net": "HOST_SDA"
+    },
+    {
+      "pin": "R149:1",
+      "kind": "netport",
+      "net": "HOST_SDA"
+    },
+    {
+      "pin": "U33:5",
+      "kind": "netport",
+      "net": "HOST_SCL"
+    },
+    {
+      "pin": "U35:3",
+      "kind": "netport",
+      "net": "HOST_SCL"
+    },
+    {
+      "pin": "R150:1",
+      "kind": "netport",
+      "net": "HOST_SCL"
+    },
+    {
+      "pin": "U35:6",
+      "kind": "netport",
+      "net": "ISO_I2C_SCL"
+    },
+    {
+      "pin": "R152:1",
+      "kind": "netport",
+      "net": "ISO_I2C_SCL"
+    },
+    {
+      "pin": "U35:7",
+      "kind": "netport",
+      "net": "ISO_I2C_SDA"
+    },
+    {
+      "pin": "R151:1",
+      "kind": "netport",
+      "net": "ISO_I2C_SDA"
+    }
+  ],
+  "rules": {
+    "avoidTitleBlock": true,
+    "avoidPinFanout": true,
+    "staggerLabels": true,
+    "offsetRange": [
+      18,
+      80
+    ],
+    "offsetStep": 6,
+    "minLabelGap": 12
+  }
+}

@@ -24,8 +24,54 @@
     {
       "name": "USB_ISOLATION",
       "kind": "USB",
-      "parts": [],
+      "parts": [
+        "U34",
+        "C180",
+        "C181",
+        "C182",
+        "C183",
+        "C184",
+        "C185",
+        "C186",
+        "C187",
+        "C188",
+        "C189",
+        "C190",
+        "C191"
+      ],
       "page": "USB_ISOLATION",
+      "zone": "left-top"
+    },
+    {
+      "name": "INPUT_TELEMETRY",
+      "kind": "IO",
+      "parts": [
+        "U33",
+        "U35",
+        "U37",
+        "R148",
+        "R149",
+        "R150",
+        "R151",
+        "R152",
+        "C194",
+        "C196",
+        "C197",
+        "C200",
+        "C201"
+      ],
+      "page": "INPUT_TELEMETRY",
+      "zone": "left-top"
+    },
+    {
+      "name": "INPUT_GPIO_ISO",
+      "kind": "IO",
+      "parts": [
+        "U36",
+        "C198",
+        "C199"
+      ],
+      "page": "INPUT_GPIO_ISO",
       "zone": "left-top"
     },
     {
@@ -161,6 +207,20 @@
       "sheet": "A4",
       "modules": [
         "USB_ISOLATION"
+      ]
+    },
+    {
+      "name": "INPUT_TELEMETRY",
+      "sheet": "A4",
+      "modules": [
+        "INPUT_TELEMETRY"
+      ]
+    },
+    {
+      "name": "INPUT_GPIO_ISO",
+      "sheet": "A4",
+      "modules": [
+        "INPUT_GPIO_ISO"
       ]
     },
     {

@@ -4,16 +4,18 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 
 ## 当前状态
 
-- 工程：`UDB-1`，含 A4 原理图 10 页 + PCB1；PCB 已建立 180×120mm 板框、6 层叠层（内层均为 SIGNAL，待分层策略）和 4×M3 定位孔（310mil ≈ 7.87mm，由 8mm 目标取整）。
+- 工程：`UDB-1`，含 A4 原理图 12 页 + PCB1；PCB 已建立 180×120mm 板框、6 层叠层（内层均为 SIGNAL，待分层策略）和 4×M3 定位孔（310mil ≈ 7.87mm，由 8mm 目标取整）。
 - S0 方案书：[.easyeda/s0-UDB-1.json](../.easyeda/s0-UDB-1.json)（`easyeda spec validate` 0 error）。
-- 原理图页（逐页开发中；UI 与三张串口页已完成并通过检查，其余页待开发）：
+- 原理图页（逐页开发中；UI、三张串口页、USB_ISOLATION、INPUT_TELEMETRY、INPUT_GPIO_ISO 已完成并通过检查，其余页待开发）：
 
 | 页 | 功能 | 主要器件/模块 |
 |---|---|---|
 | POWER_INPUT | 主机输入、PD 受电、LTC4359 优先、LM5176 5V/8A | J1/J2、CH224K×2、LTC4359×2、LM339、LM5176 |
 | TARGET_POWER | 30W 隔离、3A eFuse、3A 选压、目标测量 | 30W 模块、TPS25947、TPS22975×3、LM66100、INA226 |
 | EXT_POWER | 0–30V/5A 外供、自动量程、分流/保险/香蕉 | 高边开关、INA228×2、1Ω/10mΩ、BT1–BT5 |
-| USB_ISOLATION | ISOUSB211、隔离遥测、主机/目标电源边界 | ISOUSB211、ISO1540、ISO7741、隔离模块 |
+| USB_ISOLATION（已完成 v0.1） | USB 2.0 HS 隔离、主机/目标电源边界 | U34 ISOUSB211 + C180–C191 |
+| INPUT_TELEMETRY（已完成 v0.1） | 输入 V/I/P 监测、隔离 I²C、主机 3.3V LDO | U33 INA226、R148 10mΩ、U35 ISO1540、R149–R152、U37 AMS1117-3.3、C194/C196/C197/C200/C201 |
+| INPUT_GPIO_ISO（已完成 v0.1） | C1–C4 输入源比较器四路隔离 | U36 ISO7740（4 正向通道）、C198/C199 |
 | USB_HUB_BRIDGE | GL852G、FT4232H、J3/J4、RP2040 Stamp | GL852G、FT4232H、RP2040、93LC56B |
 | SERIAL_RS232（已完成 v0.1） | RS232 全 9 线 DTE、CH C | U30 TRSF3243E、J10 DB9、C170–C175、R133/R134 |
 | SERIAL_RS485（已完成 v0.1） | CH D 双收发器、半/全双工硬件模式选择 | U31 THVD1426、U32 ADM3491、JP10–JP15、R126–R128/R135、C176–C178 |
@@ -53,11 +55,32 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 - 全双工 RX 对加 R131/R132 560Ω 失效安全偏置（RX+ 上拉至 +3V3，RX− 下拉至 GND）；半双工使用 THVD1426 内部 fail-safe。
 - 模式跳线停靠电阻 R129/R130 10k 与 560Ω 偏置均在此页；BUS1–4 / FD_A/B_PARK 回连 SERIAL_RS485 页。
 
+### USB_ISOLATION（2026-12-31，v0.1）
+- 13 个器件、50 个连接；`sch check` 0、bridge 0、非严格 `sch gate` PASS。
+- U34 ISOUSB211DPR：上游侧 `+5V/GND_HOST`（VBUS1/VCC1 同接 +5V），下游侧 `+5V_ISO/GND`（VBUS2/VCC2）；`V3P3V1/V3P3V2` 内部 LDO 各 0.1µF，`V1P8V1/V1P8V2` 各 2.2µF + 0.1µF + 10nF，VBUS 各 1µF；VCC 侧各 0.1µF。
+- 信号：`USB_UP_DP/DM`（J1 上游 C 口数据）→ UD+/UD−；DD+/DD− → `USB_ISO_DP/DM`（去 USB_HUB_BRIDGE 的 GL852G 上游）。
+- `EQ10/11` 接 GND_HOST、`EQ20/21` 接 GND（EQ=00）；`CDPENZ1/2` 接本地 V3P3 禁用 CDP；`V1OK/V2OK` 输出标记 NC（未用）；引脚 14/15 NC 按手册接 V3P3V1/V3P3V2。
+- 120µF VBUS 大电容与 ESD/TVS 由电源/连接器页及 EVT 统一补足；本页为隔离器本地去耦。
+
+### INPUT_TELEMETRY（2026-12-31，v0.1）
+- 13 个器件、41 个连接；`sch check` 0、bridge 0、非严格 `sch gate` PASS。
+- U33 INA226（地址 0x41：A1=GND_HOST、A0=+3V3_HOST）跨接 R148 10mΩ 输入分流：`VIN_OR` 为 LTC4359 公共输出侧、`VIN_SYS` 为 LM5176 输入侧；U33 的 IN+=VIN_OR、IN−/VBUS=VIN_SYS。
+- U35 ISO1540 隔离 I²C：主机侧 `HOST_SDA/SCL`（+3V3_HOST）与目标侧 `ISO_I2C_SDA/SCL`（+3V3，去 RP2040 I²C0）；两侧各 2.2k 上拉（R149–R152）。
+- U37 AMS1117-3.3 从 `+5V` 产生 `+3V3_HOST`，供 U33、ISO1540/ISO7740 主机侧与 I²C 上拉；主机地 `GND_HOST` 与目标地 `GND` 在本页严格分开。
+- U36 ISO7740（4 正向通道）单独放在 INPUT_GPIO_ISO，避免数字隔离与电源/模拟测量互相挤压。
+
+### INPUT_GPIO_ISO（2026-12-31，v0.1）
+- 3 个器件、19 个连接；`sch check` 0、bridge 0、非严格 `sch gate` PASS。
+- U36 ISO7740：主机侧输入 `INPUT_C1..C4`（来自 POWER_INPUT 的 LM339 比较器输出）对应目标侧输出 `IN_C1..C4`（去 RP2040），通道顺序 INA→OUTA、INB→OUTB、INC→OUTC、IND→OUTD。
+- 主机侧 +3V3_HOST/GND_HOST，目标侧 +3V3/GND；EN2 接 +3V3；NC 脚 7 标 NC。
+- 选择 ISO7740（4 路同向）而非基线文字中的 ISO7741（3 正 1 反），因为 C1–C4 四路都是主机→目标方向。
+
 ### 串口页自检记录
 - 三页均通过 `sch check`（0 finding）、`sch bridge-check`（0 bridge）与 `sch gate`（非严格 PASS），`sch clusters` 为 0 重叠/0 出图纸/0 过近。
-- 工程级 `sch drc` 目前共 **22 条 WARN，全部是 `SHOWDANDLING` 跨页单端网络**：UI 页 12 条 + CHC_* 8 条 + CHD_TXD/CHD_RXD 2 条。它们在 USB_HUB_BRIDGE 页接上 FT4232H 后消除；因此当前 `sch gate --strict` 仍会因这些工程级 DRC 告警失败，不能宣称严格 gate 已通过。
+- 工程级 `sch drc` 目前共 **34 条 WARN，全部是 `SHOWDANDLING` 跨页单端网络**：UI 页 12 条 + CHC_* 8 条 + CHD_TXD/CHD_RXD 2 条 + USB_UP/ISO 4 条 + INPUT_C1–C4/IN_C1–C4 8 条。它们将分别在 USB_HUB_BRIDGE（FT4232H、GL852G、RP2040）和 POWER_INPUT（J1/比较器）完成后消除；当前 `sch gate --strict` 仍会因工程级 DRC 告警失败，不能宣称严格 gate 已通过。
 - 串口页连接清单：[serial-rs232-connect.json](../.easyeda/serial-rs232-connect.json)、[serial-rs485-connect.json](../.easyeda/serial-rs485-connect.json)、[serial-bus-connect.json](../.easyeda/serial-bus-connect.json)。
-- **图签持久化**：CLI `sch titleblock` 写入只在当前会话生效，磁盘 `.esch2` 的字段原为空；现已直接把四个已完成页（UI 与三张串口页）的 `Name`/`Drawed`/`Description` 回填到各自图签 ATTR（每页 3 条，共 12 条；见 `git show` 中对应 `.esch2` 的 6 行 diff）。分区框、说明、网络与页面本身此前已落盘。**待 EasyEDA 窗口恢复后重开工程验证图签读取；如被平台覆盖，需重放 `sch titleblock`。** 当前 EasyEDA 连接窗口异常断开且桌面锁屏，重开后的 `sch check` 复核尚未完成。
+- 新页连接清单：[usb-isolation-connect.json](../.easyeda/usb-isolation-connect.json)、[input-telemetry-connect.json](../.easyeda/input-telemetry-connect.json)、[input-gpio-iso-connect.json](../.easyeda/input-gpio-iso-connect.json)。
+- **保存与图签 caveat（已核实）**：本工程为本地 `.eprj3`，EasyEDA 的 `sch save` 返回 `saved:false`，日志伴随 `SQLITE_CANTOPEN`（`branches//thumbs`，本地 branch 为空）及打开时的 “Auto-repaired invalid device/footprint references” 提示；但这**不代表页面未落盘**——新页 `.esch2` 文件的时间戳与内容均已更新。重开后确认：CLI `sch titleblock` 的 `Name`/`Drawed`/`Description` 只保存在当前会话，不写入 `.esch2`；先前直接改图签 ATTR 会破坏图签结构，已回退并从 `d37b798` 恢复四页有效结构。当前 JSON 页文件保留电气内容/分区框/说明；图签字段需要在最终评审会话中用 `sch titleblock` 重新应用（重开后 `sch check` 会报 `missing-titleblock`）。工程元数据重建（消除 `SQLITE_CANTOPEN`）待最终清理。
 
 ## PCB 机械基础
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — USB isolation and input telemetry schematics (2026-12-31)
+
+- Completed `USB_ISOLATION`: ISOUSB211 USB 2.0 HS isolator with host +5V/GND_HOST and target +5V_ISO/GND supplies, V3P3/V1P8/VBUS decoupling, EQ=00, CDP disabled, upstream/downstream USB nets. 13 parts, 50 connections; `sch check` 0, bridge 0, non-strict `sch gate` PASS.
+- Split input telemetry into `INPUT_TELEMETRY` (INA226 U33 @0x41 across R148 10mΩ VIN_OR/VIN_SYS, ISO1540 I²C isolation with 2.2k pull-ups both sides, AMS1117-3.3 host LDO from +5V; 13 parts/41 connections) and `INPUT_GPIO_ISO` (ISO7740 4-forward-channel isolator for C1–C4 → IN_C1–C4; 3 parts/19 connections).
+- Hardware page count is now 12 (S0 spec updated, 0 error/0 warn); seven pages pass check/bridge/non-strict gate. Project-wide DRC is 34 `SHOWDANDLING` cross-page warnings pending USB_HUB_BRIDGE and POWER_INPUT.
+- Verified after reopen: restored valid titleblock structure from d37b798 after an earlier direct-file titleblock edit broke it; CLI titleblock values remain session-only. EasyEDA `sch save` returns saved:false with local SQLITE_CANTOPEN (branches//thumbs) and invalid-reference auto-repair warnings, but page files are written to disk (timestamps and readbacks confirmed). Titleblock re-application and project-metadata cleanup remain.
+
 ## Unreleased — Host-testable board composition layer (2026-12-31)
 
 - Added `udb_board.{h,c}` composing the INA226 (target, input/PD), INA228 (external high/low range) and MCP23017 (J12 ctrl GPIO) drivers behind a caller-supplied configuration (bus, addresses, shunts, max currents, ADC ranges, ctrl port); no pins/addresses are hardcoded and nothing is wired into `hal_pico.c`.

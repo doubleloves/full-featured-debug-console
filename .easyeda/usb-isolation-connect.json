@@ -1,0 +1,265 @@
+{
+  "connections": [
+    {
+      "pin": "U34:1",
+      "kind": "power",
+      "net": "+5V"
+    },
+    {
+      "pin": "U34:5",
+      "kind": "power",
+      "net": "+5V"
+    },
+    {
+      "pin": "C181:1",
+      "kind": "power",
+      "net": "+5V"
+    },
+    {
+      "pin": "C190:1",
+      "kind": "power",
+      "net": "+5V"
+    },
+    {
+      "pin": "U34:24",
+      "kind": "power",
+      "net": "+5V_ISO"
+    },
+    {
+      "pin": "U34:28",
+      "kind": "power",
+      "net": "+5V_ISO"
+    },
+    {
+      "pin": "C186:1",
+      "kind": "power",
+      "net": "+5V_ISO"
+    },
+    {
+      "pin": "C191:1",
+      "kind": "power",
+      "net": "+5V_ISO"
+    },
+    {
+      "pin": "U34:3",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U34:12",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C180:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C181:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C182:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C183:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C184:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C190:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U34:17",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "U34:26",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C185:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C186:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C187:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C188:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C189:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C191:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "U34:2",
+      "kind": "netport",
+      "net": "USB_V3P3_1"
+    },
+    {
+      "pin": "C180:1",
+      "kind": "netport",
+      "net": "USB_V3P3_1"
+    },
+    {
+      "pin": "U34:13",
+      "kind": "netport",
+      "net": "USB_V3P3_1"
+    },
+    {
+      "pin": "U34:14",
+      "kind": "netport",
+      "net": "USB_V3P3_1"
+    },
+    {
+      "pin": "U34:4",
+      "kind": "netport",
+      "net": "USB_V1P8_1"
+    },
+    {
+      "pin": "U34:11",
+      "kind": "netport",
+      "net": "USB_V1P8_1"
+    },
+    {
+      "pin": "C182:1",
+      "kind": "netport",
+      "net": "USB_V1P8_1"
+    },
+    {
+      "pin": "C183:1",
+      "kind": "netport",
+      "net": "USB_V1P8_1"
+    },
+    {
+      "pin": "C184:1",
+      "kind": "netport",
+      "net": "USB_V1P8_1"
+    },
+    {
+      "pin": "U34:27",
+      "kind": "netport",
+      "net": "USB_V3P3_2"
+    },
+    {
+      "pin": "C185:1",
+      "kind": "netport",
+      "net": "USB_V3P3_2"
+    },
+    {
+      "pin": "U34:16",
+      "kind": "netport",
+      "net": "USB_V3P3_2"
+    },
+    {
+      "pin": "U34:15",
+      "kind": "netport",
+      "net": "USB_V3P3_2"
+    },
+    {
+      "pin": "U34:18",
+      "kind": "netport",
+      "net": "USB_V1P8_2"
+    },
+    {
+      "pin": "U34:25",
+      "kind": "netport",
+      "net": "USB_V1P8_2"
+    },
+    {
+      "pin": "C187:1",
+      "kind": "netport",
+      "net": "USB_V1P8_2"
+    },
+    {
+      "pin": "C188:1",
+      "kind": "netport",
+      "net": "USB_V1P8_2"
+    },
+    {
+      "pin": "C189:1",
+      "kind": "netport",
+      "net": "USB_V1P8_2"
+    },
+    {
+      "pin": "U34:7",
+      "kind": "netport",
+      "net": "USB_UP_DM"
+    },
+    {
+      "pin": "U34:8",
+      "kind": "netport",
+      "net": "USB_UP_DP"
+    },
+    {
+      "pin": "U34:21",
+      "kind": "netport",
+      "net": "USB_ISO_DP"
+    },
+    {
+      "pin": "U34:22",
+      "kind": "netport",
+      "net": "USB_ISO_DM"
+    },
+    {
+      "pin": "U34:9",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U34:10",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U34:19",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "U34:20",
+      "kind": "gnd",
+      "net": "GND"
+    }
+  ],
+  "rules": {
+    "avoidTitleBlock": true,
+    "avoidPinFanout": true,
+    "staggerLabels": true,
+    "offsetRange": [
+      18,
+      80
+    ],
+    "offsetStep": 6,
+    "minLabelGap": 12
+  }
+}

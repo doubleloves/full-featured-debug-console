@@ -31,29 +31,11 @@
         "name": "Schematic1",
         "board": "0f2643fd524267e4",
         "source": "",
-        "version": "1798655024480",
-        "updateTime": 1798655024480
+        "version": "1798679512400",
+        "updateTime": 1798679512400
       }
     },
     "sheets": {
-      "d217eb43ffe6b3fb": {
-        "uuid": "d217eb43ffe6b3fb",
-        "title": "POWER_INPUT",
-        "schematic_uuid": "b1e12d1ba69d8648",
-        "zIndex": 1,
-        "source": "",
-        "version": "1798650418441",
-        "updateTime": 1798650418441
-      },
-      "03958d4255859c37": {
-        "uuid": "03958d4255859c37",
-        "title": "TARGET_POWER",
-        "schematic_uuid": "b1e12d1ba69d8648",
-        "zIndex": 2,
-        "source": "",
-        "version": "1798650419078",
-        "updateTime": 1798650419078
-      },
       "34020f51fde0c6ad": {
         "uuid": "34020f51fde0c6ad",
         "title": "EXT_POWER",
@@ -63,23 +45,32 @@
         "version": "1798650144270",
         "updateTime": 1798650144270
       },
-      "e031a94015756a27": {
-        "uuid": "e031a94015756a27",
-        "title": "USB_ISOLATION",
+      "d217eb43ffe6b3fb": {
+        "uuid": "d217eb43ffe6b3fb",
+        "title": "POWER_INPUT",
         "schematic_uuid": "b1e12d1ba69d8648",
-        "zIndex": 4,
+        "zIndex": 1,
         "source": "",
-        "version": "1798650144976",
-        "updateTime": 1798650144976
+        "version": "1798650418441",
+        "updateTime": 1798650418441
       },
-      "a5ff7e446575eecc": {
-        "uuid": "a5ff7e446575eecc",
-        "title": "USB_HUB_BRIDGE",
+      "6ddf0bbe312dc6df": {
+        "uuid": "6ddf0bbe312dc6df",
+        "title": "SERIAL_BUS",
         "schematic_uuid": "b1e12d1ba69d8648",
-        "zIndex": 5,
+        "zIndex": 10,
         "source": "",
-        "version": "1798650145245",
-        "updateTime": 1798650145245
+        "version": "1798655024480",
+        "updateTime": 1798655024480
+      },
+      "4ed4589e500b6a3e": {
+        "uuid": "4ed4589e500b6a3e",
+        "title": "SERIAL_RS232",
+        "schematic_uuid": "b1e12d1ba69d8648",
+        "zIndex": 9,
+        "source": "",
+        "version": "1798653826121",
+        "updateTime": 1798653826121
       },
       "375b931f6703b8db": {
         "uuid": "375b931f6703b8db",
@@ -99,6 +90,15 @@
         "version": "1798650146223",
         "updateTime": 1798650146223
       },
+      "03958d4255859c37": {
+        "uuid": "03958d4255859c37",
+        "title": "TARGET_POWER",
+        "schematic_uuid": "b1e12d1ba69d8648",
+        "zIndex": 2,
+        "source": "",
+        "version": "1798650419078",
+        "updateTime": 1798650419078
+      },
       "6eac6cf4c5e99065": {
         "uuid": "6eac6cf4c5e99065",
         "title": "UI",
@@ -108,23 +108,41 @@
         "version": "1798650947982",
         "updateTime": 1798650947982
       },
-      "4ed4589e500b6a3e": {
-        "uuid": "4ed4589e500b6a3e",
-        "title": "SERIAL_RS232",
+      "a5ff7e446575eecc": {
+        "uuid": "a5ff7e446575eecc",
+        "title": "USB_HUB_BRIDGE",
         "schematic_uuid": "b1e12d1ba69d8648",
-        "zIndex": 9,
+        "zIndex": 5,
         "source": "",
-        "version": "1798653826121",
-        "updateTime": 1798653826121
+        "version": "1798650145245",
+        "updateTime": 1798650145245
       },
-      "6ddf0bbe312dc6df": {
-        "uuid": "6ddf0bbe312dc6df",
-        "title": "SERIAL_BUS",
+      "e031a94015756a27": {
+        "uuid": "e031a94015756a27",
+        "title": "USB_ISOLATION",
         "schematic_uuid": "b1e12d1ba69d8648",
-        "zIndex": 10,
+        "zIndex": 4,
         "source": "",
-        "version": "1798655024480",
-        "updateTime": 1798655024480
+        "version": "1798679149900",
+        "updateTime": 1798679149900
+      },
+      "eef86f83701f9223": {
+        "uuid": "eef86f83701f9223",
+        "title": "INPUT_TELEMETRY",
+        "schematic_uuid": "b1e12d1ba69d8648",
+        "zIndex": 11,
+        "source": "",
+        "version": "1798679506168",
+        "updateTime": 1798679506168
+      },
+      "11759f203a29482a": {
+        "uuid": "11759f203a29482a",
+        "title": "INPUT_GPIO_ISO",
+        "schematic_uuid": "b1e12d1ba69d8648",
+        "zIndex": 12,
+        "source": "",
+        "version": "1798679512400",
+        "updateTime": 1798679512400
       }
     },
     "pcbs": {

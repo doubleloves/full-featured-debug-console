@@ -1,0 +1,110 @@
+{
+  "connections": [
+    {
+      "pin": "U36:1",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "C198:1",
+      "kind": "power",
+      "net": "+3V3_HOST"
+    },
+    {
+      "pin": "U36:10",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U36:16",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "C199:1",
+      "kind": "power",
+      "net": "+3V3"
+    },
+    {
+      "pin": "U36:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U36:8",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "C198:2",
+      "kind": "gnd",
+      "net": "GND_HOST"
+    },
+    {
+      "pin": "U36:9",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "U36:15",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "C199:2",
+      "kind": "gnd",
+      "net": "GND"
+    },
+    {
+      "pin": "U36:3",
+      "kind": "netport",
+      "net": "INPUT_C1"
+    },
+    {
+      "pin": "U36:4",
+      "kind": "netport",
+      "net": "INPUT_C2"
+    },
+    {
+      "pin": "U36:5",
+      "kind": "netport",
+      "net": "INPUT_C3"
+    },
+    {
+      "pin": "U36:6",
+      "kind": "netport",
+      "net": "INPUT_C4"
+    },
+    {
+      "pin": "U36:14",
+      "kind": "netport",
+      "net": "IN_C1"
+    },
+    {
+      "pin": "U36:13",
+      "kind": "netport",
+      "net": "IN_C2"
+    },
+    {
+      "pin": "U36:12",
+      "kind": "netport",
+      "net": "IN_C3"
+    },
+    {
+      "pin": "U36:11",
+      "kind": "netport",
+      "net": "IN_C4"
+    }
+  ],
+  "rules": {
+    "avoidTitleBlock": true,
+    "avoidPinFanout": true,
+    "staggerLabels": true,
+    "offsetRange": [
+      18,
+      80
+    ],
+    "offsetStep": 6,
+    "minLabelGap": 12
+  }
+}

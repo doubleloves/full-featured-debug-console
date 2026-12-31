@@ -23,6 +23,7 @@
 | 硬件开发说明 | [hardware/README.md](hardware/README.md) |
 | PCB 叠层/隔离计划（提案） | [hardware/STACKUP.md](hardware/STACKUP.md) |
 | 串口页连接清单 | [serial-rs232-connect.json](.easyeda/serial-rs232-connect.json) · [serial-rs485-connect.json](.easyeda/serial-rs485-connect.json) · [serial-bus-connect.json](.easyeda/serial-bus-connect.json) |
+| USB/输入隔离连接清单 | [usb-isolation-connect.json](.easyeda/usb-isolation-connect.json) · [input-telemetry-connect.json](.easyeda/input-telemetry-connect.json) · [input-gpio-iso-connect.json](.easyeda/input-gpio-iso-connect.json) |
 | RP2040 固件与宿主测试 | [firmware/](firmware/) · [README](firmware/README.md) |
 | 主机 CLI / 模拟器 | [software/udbctl/](software/udbctl/) · [README](software/udbctl/README.md) |
 | v0.9 报告源 | [docs/report_v0.9.html](docs/report_v0.9.html) |
