@@ -61,6 +61,7 @@ from .render import (
     render_info,
     render_measure,
     render_reset_pulse,
+    render_selftest,
     render_sim_config,
     render_step_header,
     render_target,
@@ -242,6 +243,17 @@ def build_parser() -> argparse.ArgumentParser:
         "info",
         parents=[common],
         help="query firmware/hardware info, SOURCE, target/ext/pd state",
+    )
+
+    # -- selftest ------------------------------------------------------
+    p = sub.add_parser(
+        "selftest",
+        parents=[common],
+        help="partial hardware self-test (expander/GPIO, INA paths, buzzer)",
+    )
+    p.add_argument(
+        "--scope", choices=("quick", "full"), default=None,
+        help="quick (expander/GPIO) or full (also INA channels + buzzer chirp); device default quick",
     )
 
     # -- target --------------------------------------------------------
@@ -1154,6 +1166,21 @@ def _dispatch_with_client(
             print(encode_message(envelope))
         else:
             print(render_info(envelope["result"]))
+        return 0
+
+    if command == "selftest":
+        call_args: dict[str, Any] = {}
+        if args.scope is not None:
+            call_args["scope"] = args.scope
+        envelope = client.call(
+            "selftest",
+            call_args,
+            timeout=timeout_for_command("selftest", call_args, timeout),
+        )
+        if json_mode:
+            print(encode_message(envelope))
+        else:
+            print(render_selftest(envelope["result"]))
         return 0
 
     if command == "target":

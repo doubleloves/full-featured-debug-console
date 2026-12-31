@@ -5,7 +5,7 @@ This directory contains the UDB-1 firmware groundwork for the **Full-Featured De
 - a Pico SDK project that builds a real RP2040 `firmware.elf` and `firmware.uf2`;
 - a transport-independent, host-testable **UDB-CTL JSONL protocol/state core**
   shared verbatim between firmware and host tests, with a deterministic mock
-  HAL and 71 Python `unittest` protocol/command tests;
+  HAL and 75 Python `unittest` protocol/command tests;
 - an RP2040 HAL + minimal USB-CDC main loop;
 - **host-testable I2C device drivers** for the INA226 power monitor, the
   INA228 power/energy/charge monitor and the MCP23017 GPIO expander
@@ -19,7 +19,8 @@ This directory contains the UDB-1 firmware groundwork for the **Full-Featured De
   voltage-current-power; target/ext addresses and shunts are provisional until
   their pages are placed). `boot.set` drives J12 BOOT0/BOOT1 through U57,
   `reset.pulse` drives the shared open-drain nRESET gate, and `buzzer.beep`
-  drives the local UI buzzer on GPIO16 PWM0A non-blockingly; the `udb_board`
+  drives the local UI buzzer on GPIO16 PWM0A non-blockingly; `selftest`
+  provides a partial quick/full hardware check; the `udb_board`
   composition layer remains unwired
   (see [I2C driver integration notes](#i2c-driver-integration-notes)).
 
@@ -140,9 +141,14 @@ and builds it inside `firmware/build/_deps/picotool` (needs network access once)
   Pico SDK build linked `hardware_pwm` and rebuilt `firmware.elf` without
   warnings. No hardware run; the buzzer PWM path and real acoustic output have
   not been validated on a board.
-- `firmware.elf`: 826 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
-  linked with debug info; `firmware.uf2`: 119 KB, 238 blocks, RP2040 family,
-  flash address `0x10000000`. `arm-none-eabi-size`: text 65836, data 0,
+- After adding the partial `selftest` command (2026-12-31): `make -C
+  firmware test` → **160 tests OK** (4 new selftest cases; the C driver/board
+  suite remains 83); the Pico SDK build rebuilt `udb_core.c` and linked
+  `firmware.elf` without warnings. No hardware run; the full scope is expected
+  to fail on the current board until TARGET_POWER/EXT_POWER monitors exist.
+- `firmware.elf`: 832 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
+  linked with debug info; `firmware.uf2`: 122 KB, 243 blocks, RP2040 family,
+  flash address `0x10000000`. `arm-none-eabi-size`: text 67204, data 0,
   bss 11804 (the core state is static; no heap use in the core).
 - Core 0 stack is raised from the 2 KiB Pico default to 3 KiB
   (`PICO_STACK_SIZE=0xC00`, `UDB_STACK_SIZE` overrides), verified in the map:
@@ -211,6 +217,7 @@ core, and no external driver library.
 | Target control BOOT0/BOOT1 | **Wired:** U57 GPA6/GPA7 → U68 TXU0304 → J12.4/5; defaults 0/0 at boot; `boot.set` performs a read-modify-write of the port A latch | Simulated via `boot.set`; `@fail boot` injects E_HW |
 | Target nRESET | **Wired:** `reset.pulse` drives RP2040 GPIO7 high for the requested time then low; GPIO7 drives Q52 (SWD) and Q53 (J12) gates, so both target-side nRESET outputs share the pulse; default low (released) | Simulated pulse advances the virtual clock and pumps telemetry; `@fail reset` injects E_HW |
 | Local UI buzzer | **Wired:** `buzzer.beep` starts PWM0A on GPIO16 (256-count wrap, 50% duty, 2–4 kHz) into R146/Q21 low-side switch; core timer stops it after `ms` and leaves GPIO16 low. Mute setting not implemented | Simulated non-blocking timer reflected in `info.buzzer`; `@fail buzzer` injects E_HW; `@advance` expires it |
+| Self-test | **Partial:** quick reads U57 ctrl GPIOs (MCP23017 path) and J14 exp GPIOs; full additionally samples PD/target/ext-high/ext-low INA channels and plays a 20 ms buzzer chirp. No SPI/I²C loopback, eFuse/voltage-select, SWO, keys or macro checks | Protocol tests for quick/full shape, scope validation and HAL failure injection via `@fail gpio/measure/buzzer` |
 | Serial | `"UDB1-" + RP2040 unique board id` | `UDB1-MOCK` |
 | Safety/state rules, protocol, telemetry, auto-range | **The same `udb_core.c`** | **The same `udb_core.c`** |
 
@@ -321,6 +328,21 @@ records `buzzer_off_ms = now + ms`, and `udb_core_tick()` (plus `info` and
 blocking-command `core_wait()` loops) stops it when due. `info.buzzer` reports
 `{active,hz,remaining_ms}`. There is no mute setting yet. No hardware
 validation has been performed.
+
+**Partial selftest is now implemented** (2026-12-31): `selftest` defaults to
+`scope:"quick"`, which reads all four `ctrl` channels (`mcp23017` item) and
+all four `exp` channels (`gpio_exp` item), then reports `ok`, `source` and
+`vtref`. `scope:"full"` additionally samples PD U33, target U11, external high
+U12 and external low U13 into `ina_pd`/`ina_target`/`ina_ext_high`/
+`ina_ext_low` items, and performs a 20 ms 2700 Hz buzzer chirp (`buzzer`
+item). A failed read/measure/start makes that item and the overall `ok`
+false; measurement items carry `{mv,ma,mw}`. The full test does not change
+target/ext output state and leaves the buzzer off. SPI/I²C loopback,
+eFuse/voltage-select, SWO loopback, keys and other v0.5 selftest items are not
+implemented yet. Full scope reads the INA paths directly, so an item can fail
+when its rail is unpowered or the monitor pages are not placed; `ina_ext_low`
+uses the 50 mA range and may fail while external current is above 50 mA. No
+hardware validation has been performed.
 
 **U33 INA226 PD/input measurement is now wired** (2026-12-31): the same I2C0
 bus initializes U33 at 0x41 with `udb_ina226_default_config(10 mΩ, 5000 mA)`
@@ -782,7 +804,7 @@ Run them:
 
 ```bash
 make -C firmware driver-test    # C suite: 83 cases, TAP output
-make -C firmware test           # driver-test + Python unittest (63 protocol + 4 target-control + 4 buzzer + 83 driver/board cases + 2 sanity = 156)
+make -C firmware test           # driver-test + Python unittest (63 protocol + 4 target-control + 4 buzzer + 4 selftest + 83 driver/board cases + 2 sanity = 160)
 ```
 
 `tests/test_drivers.py` queries `udb_driver_tests --list` and runs each case via
@@ -871,10 +893,10 @@ requests and unknown event names should be ignored (forward compatibility).
 Implemented commands: `info`, `power.target.set/on/off/cycle`,
 `power.ext.on/off/cycle`, `power.ext.range.set`, `measure.read`,
 `gpio.config/write/read`, `telemetry.start/stop`, `boot.set`, `reset.pulse`,
-`buzzer.beep`.
+`buzzer.beep`, `selftest`.
 Other commands listed in the
-v0.5 report (`selftest`, `spi.*`, `i2c.*`,
-`trigger.*`, `macro.*`, `fault.clear`) return `E_UNKNOWN` for now.
+v0.5 report (`spi.*`, `i2c.*`, `trigger.*`, `macro.*`, `fault.clear`) return
+`E_UNKNOWN` for now.
 
 ### Framing, ids, errors
 
@@ -920,6 +942,7 @@ v0.5 report (`selftest`, `spi.*`, `i2c.*`,
 | `reset.pulse` time | `ms` `1..5000`, required and blocking; pumps telemetry |
 | `buzzer.beep` time | `ms` `1..5000`, required; non-blocking |
 | `buzzer.beep` tone | `hz` `2000..4000` optional, default **2700** |
+| `selftest` scope | `"quick"` (default) or `"full"` |
 | parsing input | `gpio.config`: `{port:"ctrl"\|"exp", channel, dir:"in"\|"out"}`; `gpio.write`: `{port, channel, value}`; `gpio.read`: `{port?}` |
 
 `power.state` event `data` fields: `source` (`off`/`int`/`ext`), `target_on`,
@@ -951,6 +974,7 @@ On success, `ok:true` and `result` is:
 | `boot.set` | `boot0`, `boot1` (required, each `0`/`1`) | `{boot0, boot1}` | Drives U57 GPA6/GPA7 through U68 to J12.4/5. Defaults 0/0. No SOURCE/VTREF_CTRL gate (the TARGET_CTRL page has no VTREF_CTRL sense); safe because U68 is powered from VTREF_CTRL and power-off isolated. HAL failure → `E_HW`, shadow unchanged. |
 | `reset.pulse` | `ms` (required `1..5000`) | `{ms}` | Blocking: asserts the shared J12+SWD open-drain nRESET gate for `ms` (pumping telemetry), then releases it. No VTREF_CTRL gate. HAL failure → `E_HW`. |
 | `buzzer.beep` | `ms` (required `1..5000`), `hz?` (`2000..4000`, default `2700`) | `{ms, hz}` | Non-blocking local UI beep. Starts GPIO16 PWM0A; the core stops it after `ms` (serviced by `udb_core_tick()` and during blocking commands). A new beep restarts the timer/tone. HAL failure → `E_HW`, previous timer/state unchanged. |
+| `selftest` | `scope?:"quick"\|"full"` (default `"quick"`) | `{scope, ok, source, vtref, items[]}`; items are `{"name","ok"}` and full-scope INA items add `{mv,ma,mw}` | Partial check of the wired subset. Quick: `mcp23017` (ctrl GPIO read), `gpio_exp` (J14 read). Full adds `ina_pd`, `ina_target`, `ina_ext_high`, `ina_ext_low`, and a 20 ms 2700 Hz `buzzer` chirp. Any failed item makes `ok` false. Does not switch target/ext outputs. Unknown args ignored. |
 
 `power.target.set`/`power.ext.range.set` results and all echo-style results may
 contain additional fields in later firmware versions; hosts must ignore
@@ -1057,7 +1081,7 @@ matches responses by id, collects events around each response, and exposes
 `advance()`, `control()`, and raw-line helpers for malformed-framing tests.
 Everything uses only the Python standard library.
 
-### Test coverage (63 protocol + 4 target-control + 4 buzzer + 83 driver/board cases + 2 sanity = 156 unittest tests)
+### Test coverage (63 protocol + 4 target-control + 4 buzzer + 4 selftest + 83 driver/board cases + 2 sanity = 160 unittest tests)
 
 - `test_protocol.py` — `info` defaults/capabilities, id echo, unknown command,
   unknown fields ignored, error shape, missing args, malformed JSON corpus
@@ -1089,6 +1113,10 @@ Everything uses only the Python standard library.
   non-blocking measurement while a beep is active, exact auto-stop on idle
   ticks, custom frequency/restart, expiry during `reset.pulse`, argument
   validation and HAL failure leaving the state unchanged.
+- `test_selftest.py` — quick/default shape and capabilities, full INA
+  measurements and 20 ms buzzer chirp, `source`/`vtref` reporting, scope
+  validation, GPIO/measure/buzzer failure injection marking individual items
+  and overall `ok`, and state left unchanged after failure.
 - `driver_tests.c` — 83 C driver/board cases (run standalone by
   `make driver-test` and individually via `test_drivers.py`); see
   [Fake I2C bus and test coverage](#fake-i2c-bus-and-test-coverage) for the
@@ -1100,7 +1128,7 @@ Everything uses only the Python standard library.
   measure routing and current checks/ctrl GPIO semantics/error propagation.
 - `test_drivers.py` — 83 per-case driver/board tests plus 2 driver-binary
   sanity checks (binary built, cases discovered), so the Python report is
-  63 + 4 + 4 + 83 + 2 = 156 tests.
+  63 + 4 + 4 + 4 + 83 + 2 = 160 tests.
 
 The JSONL tests use a fresh harness process per test so virtual time starts at
 0. Run a single module/test normally with `unittest`, e.g.:
@@ -1160,8 +1188,13 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
 - **Local buzzer** is a non-blocking PWM beep with no mute setting yet; the
   actual tone, drive strength and acoustic output have not been measured on
   hardware. The 2700 Hz default is a chosen value, not a measured resonance.
+- **Selftest is partial.** It covers the expander/GPIO reads, the four INA
+  channels and the buzzer chirp. v0.5's SPI/I²C loopback, eFuse/voltage-select
+  and SWO-loopback checks, key scanning and macro checks are not implemented.
+  Full scope will report failures until TARGET_POWER/EXT_POWER monitors are
+  placed, and it briefly sounds the buzzer.
 - No `fault`/`fault.clear`, latched faults, eFuse/over-current handling,
-  PD/5V-only power budgeting, `selftest`, SPI/I²C/trigger, display UI,
+  PD/5V-only power budgeting, SPI/I²C/trigger, display UI,
   macros, CMSIS-DAP or multiple CDC interfaces. Those remain on the roadmap
   from the v0.5/v0.8/v0.9 baselines.
 - HAL failure on forced safety shutdowns (`sync_source` target/ext off) is not

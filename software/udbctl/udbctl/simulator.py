@@ -171,6 +171,7 @@ CAPABILITIES = [
     "boot.set",
     "reset.pulse",
     "buzzer.beep",
+    "selftest",
     # Simulator-only extensions appended after the canonical firmware list:
     "fault.clear",
     "sim.set",
@@ -324,6 +325,7 @@ class Simulator:
             "boot.set": self._cmd_boot_set,
             "reset.pulse": self._cmd_reset_pulse,
             "buzzer.beep": self._cmd_buzzer_beep,
+            "selftest": self._cmd_selftest,
             "fault.clear": self._cmd_fault_clear,
             "sim.set": self._cmd_sim_set,
         }
@@ -440,6 +442,23 @@ class Simulator:
             "ma": ma,
             "mw": milliwatts(self.ext_supply_mv, ma),
             "range": self.ext_range,
+        }
+
+    def _ext_range_sample(self, range_name: str) -> dict[str, int]:
+        """Ext sample on an explicitly named range without changing state."""
+
+        if not self.ext_on:
+            return {"mv": 0, "ma": 0, "mw": 0}
+        limit = (
+            EXT_RANGE_LOW_LIMIT_MA
+            if range_name == "low"
+            else EXT_RANGE_HIGH_LIMIT_MA
+        )
+        ma = min(self.ext_load_ma, limit)
+        return {
+            "mv": self.ext_supply_mv,
+            "ma": ma,
+            "mw": milliwatts(self.ext_supply_mv, ma),
         }
 
     def _auto_range_step(self, sample: Mapping[str, Any]) -> bool:
@@ -1013,6 +1032,44 @@ class Simulator:
         self.buzzer_hz = hz
         self.buzzer_off_ms = self._clock_ms() + ms
         return {"ms": ms, "hz": hz}
+
+    # ------------------------------------------------------------------
+    # Partial self-test (mirrors firmware selftest)
+    # ------------------------------------------------------------------
+
+    def _cmd_selftest(self, args: Mapping[str, Any]) -> dict[str, Any]:
+        scope = require_enum(args, "scope", ("quick", "full"), default="quick")
+        items: list[dict[str, Any]] = [
+            {"name": "mcp23017", "ok": True},
+            {"name": "gpio_exp", "ok": True},
+        ]
+        if scope == "full":
+            items.append({"name": "ina_pd", "ok": True, **self._sample_pd()})
+            items.append({"name": "ina_target", "ok": True, **self._sample_target()})
+            items.append(
+                {
+                    "name": "ina_ext_high",
+                    "ok": True,
+                    **self._ext_range_sample("high"),
+                }
+            )
+            items.append(
+                {
+                    "name": "ina_ext_low",
+                    "ok": True,
+                    **self._ext_range_sample("low"),
+                }
+            )
+            # Firmware's full selftest plays a 20 ms diagnostic chirp.
+            self._sleep_and_pump(20)
+            items.append({"name": "buzzer", "ok": True})
+        return {
+            "scope": scope,
+            "ok": True,
+            "source": self.source,
+            "vtref": self.external_vtref_mv > 0,
+            "items": items,
+        }
 
     # ------------------------------------------------------------------
     # Telemetry

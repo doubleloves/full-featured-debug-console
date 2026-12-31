@@ -48,7 +48,7 @@ software/udbctl/
 └── tests/
     ├── test_protocol.py, test_simulator.py, test_server.py,
     ├── test_client.py, test_macro.py, test_cli.py, test_reporting.py,
-    ├── test_target_ctrl.py, test_buzzer.py
+    ├── test_target_ctrl.py, test_buzzer.py, test_selftest.py
     └── test_firmware_interop.py   optional firmware host-harness interop tests
 ```
 
@@ -102,6 +102,7 @@ python3 -m udbctl telemetry --channels target,ext,pd --interval-ms 100 --duratio
 python3 -m udbctl boot set --boot0 1 --boot1 0     # J12 target BOOT straps
 python3 -m udbctl reset pulse --ms 50             # shared J12/SWD nRESET pulse
 python3 -m udbctl buzzer beep --ms 150            # local UI buzzer (2700 Hz default)
+python3 -m udbctl selftest --scope quick          # partial expander/GPIO self-test
 python3 -m udbctl target off
 
 # Back to factory defaults (SOURCE=OFF, loads 120/100 mA, ext 5000 mV, ...).
@@ -199,9 +200,9 @@ and no `sim.*` commands.
 - Simulator state machine aligned with `udb_core.c` for the shared subset:
   SOURCE gating, limits, cycles/timings, range mode/hysteresis/clamps, sampling
   and aggregation, telemetry schedule/shape, GPIO direction/readback, VTREF
-  guard, BOOT0/BOOT1 shadow state, nRESET pulse timing and non-blocking
-  buzzer deadlines. Simulator-only fault injection and persistence are
-  additive.
+  guard, BOOT0/BOOT1 shadow state, nRESET pulse timing, non-blocking buzzer
+  deadlines and partial selftest shapes. Simulator-only fault injection and
+  persistence are additive.
 - Serial transport using pyserial (`--device serial`) — implemented, **not
   tested against hardware**. `--device process` exercises the same
   client/operations/render path against the firmware harness.
@@ -294,11 +295,12 @@ Units: mV, mA, mW, ms. Integers only. Limits from firmware/v0.9.
 | `boot.set` | `{boot0:0|1, boot1:0|1}` | Both fields required. Stores and returns `{boot0,boot1}`; both start at 0. No SOURCE/VTREF_CTRL gate (firmware TARGET_CTRL has no VTREF_CTRL sense); outputs are power-off isolated. |
 | `reset.pulse` | `{ms:1..5000}` | Blocking open-drain nRESET pulse: assert for `ms`, then release; telemetry pumps during the window. Returns `{ms}`. No VTREF_CTRL gate; the firmware pulse is shared by J12 and SWD nRESET. |
 | `buzzer.beep` | `{ms:1..5000, hz?:2000..4000}` | Non-blocking local UI beep; default tone **2700 Hz**. Returns `{ms,hz}` and expires after `ms`; a new beep restarts the timer/tone. |
+| `selftest` | `{scope?:"quick"\|"full"}` | Default **quick**. Returns `{scope,ok,source,vtref,items[]}`. Quick items: `mcp23017`, `gpio_exp`. Full adds `ina_pd`, `ina_target`, `ina_ext_high`, `ina_ext_low` (with `mv/ma/mw`) and `buzzer` (20 ms chirp). Simulator always reports all items ok; full advances the fake/real clock by 20 ms. |
 | `sim.set` | simulator-only | See below. Firmware returns `E_UNKNOWN`. |
 | `fault.clear` | simulator-only extension | Clears latched faults once conditions are gone; firmware returns `E_UNKNOWN`. |
 
-Not implemented in firmware/host core: `selftest`, `spi.*`, `i2c.*`,
-`trigger.*`, `macro.*` (firmware returns
+Not implemented in firmware/host core: `spi.*`, `i2c.*`, `trigger.*`,
+`macro.*` (firmware returns
 `E_UNKNOWN`). Host CLI does not expose them.
 
 ### SOURCE, VTREF, and simulator faults
@@ -500,6 +502,7 @@ returned an error; `2` CLI usage, recipe validation, host transport/CSV errors;
 | CLI | Protocol / behaviour |
 |---|---|
 | `info` | `info` (human renderer handles both firmware and simulator info) |
+| `selftest [--scope {quick,full}]` | `selftest` (partial: expander/GPIO; full adds INA channels and a 20 ms buzzer chirp) |
 | `target set --mv {1800,3300,5000} [--ilim-ma N]` | `power.target.set` |
 | `target on` / `off` / `cycle [--off-ms N] [--settle-ms N]` | `power.target.on/off/cycle` |
 | `ext on` / `off` / `cycle [--off-ms N]` / `range {auto,high}` | `power.ext.*` |
@@ -707,7 +710,7 @@ cd software/udbctl
 python3 -m unittest discover -s tests -v
 ```
 
-The suite contains **229 tests**: 215 host-only tests plus 14 firmware-harness
+The suite contains **234 tests**: 218 host-only tests plus 16 firmware-harness
 interop tests. The interop tests run when `firmware/build-host/udb_host` is
 present and skip with a clear build hint otherwise; the full suite takes about
 25 s with the harness (about 1.5 s of that is the interop tests).
@@ -746,6 +749,9 @@ Coverage:
 - `test_buzzer.py` — `info.buzzer` defaults/capability, non-blocking beep
   timing/expiry and restart, tone boundaries, validation, CLI human/JSON
   output, and firmware-harness virtual-time expiry.
+- `test_selftest.py` — quick/full simulator shapes and measurements,
+  source/vtref/scope validation, CLI human/JSON output, firmware-harness full
+  scope and post-full virtual clock.
 
 Firmware interop specifically:
 
@@ -851,7 +857,7 @@ error envelopes to `UdbError(code, message, request_id, response)`.
   voltage/current-limit hardware, eFuse/fault handling and SWD/UART/UI remain
   unimplemented or placeholder, while measurements, ctrl GPIO and boot/reset
   are wired but not board-validated.
-- Firmware/host core do not implement: `selftest`, SPI/I²C,
+- Firmware/host core do not implement: SPI/I²C,
   trigger, on-device macros, UART/SWO data channels, fault latches on
   firmware, SOURCE software control, target 1.2 V supply, PD budgeting.
 - Host CLI and YAML recipes expose `boot` and `reset`; `run`/UART/etc. remain
@@ -859,6 +865,11 @@ error envelopes to `UdbError(code, message, request_id, response)`.
   absent.
 - `buzzer.beep` is non-blocking with no mute setting; the simulator models the
   timer but does not persist an active beep across process restarts.
+- `selftest` is partial: SPI/I²C loopback, eFuse/voltage-select, SWO loopback,
+  key scanning and macro checks are not implemented. The simulator cannot
+  inject selftest item failures; firmware full scope fails its INA items until
+  TARGET_POWER/EXT_POWER monitors exist and their rails are powered;
+  `ina_ext_low` uses the 50 mA range.
 - `measure --csv` is aggregate-only; for raw time series use `telemetry --csv`.
 - Simulator is not an electrical/safety model: constant loads, ideal supplies,
   simple overcurrent latch, no noise/transients/thermal behavior; HAL failures

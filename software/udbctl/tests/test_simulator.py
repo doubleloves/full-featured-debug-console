@@ -86,6 +86,7 @@ class InfoAndDefaultsTests(unittest.TestCase):
             "boot.set",
             "reset.pulse",
             "buzzer.beep",
+            "selftest",
         }
         self.assertTrue(canonical.issubset(set(capabilities)))
         self.assertIn("fault.clear", capabilities)

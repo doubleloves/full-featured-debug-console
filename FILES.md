@@ -77,8 +77,8 @@
 |---|---|---|
 | 固件公共核心 / JSON / HAL 接口 | [firmware/src/](firmware/src/) | 与宿主测试共用同一份 `udb_core.c`、`udb_json.c` |
 | RP2040 HAL / USB-CDC 入口 | [firmware/src/hal_pico.c](firmware/src/hal_pico.c)、[firmware/src/main.c](firmware/src/main.c) | `firmware/build/firmware.elf`、`firmware.uf2`（未上板） |
-| 宿主 mock HAL / 测试 | [firmware/host/](firmware/host/)、[firmware/tests/](firmware/tests/) | 156 tests OK（63 协议 + 4 目标控制 + 4 蜂鸣器 + 83 驱动/板级 + 2 健全性）；`boot.set`/`reset.pulse`/`buzzer.beep` 与假总线用例通过 |
-| 主机 CLI / 客户端 / 服务器 | [software/udbctl/udbctl/](software/udbctl/udbctl/) | 229 tests OK（含 14 项固件互操作）；`boot set`/`reset pulse`/`buzzer beep`、YAML 对应步骤、`python3 -m udbctl demo` 15 步通过 |
+| 宿主 mock HAL / 测试 | [firmware/host/](firmware/host/)、[firmware/tests/](firmware/tests/) | 160 tests OK（63 协议 + 4 目标控制 + 4 蜂鸣器 + 4 自检 + 83 驱动/板级 + 2 健全性）；`boot.set`/`reset.pulse`/`buzzer.beep`/`selftest` 与假总线用例通过 |
+| 主机 CLI / 客户端 / 服务器 | [software/udbctl/udbctl/](software/udbctl/udbctl/) | 234 tests OK（含 16 项固件互操作）；`boot set`/`reset pulse`/`buzzer beep` 与 YAML 对应步骤、`selftest`、`python3 -m udbctl demo` 15 步通过 |
 | 示例配方 | [software/udbctl/examples/](software/udbctl/examples/) | `sequence validate` / 模拟器运行 |
 
 > 尚未在 UDB-1 硬件上验证；主机工具已按固件核心对齐共享协议，模拟器扩展与真实/模拟范围见各自 README。

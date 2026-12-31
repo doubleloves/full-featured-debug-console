@@ -411,7 +411,7 @@ static bool cmd_info(udb_core_t *core, int args, udb_error_t *err) {
         "\"power.target.off\",\"power.target.cycle\",\"power.ext.on\",\"power.ext.off\","
         "\"power.ext.cycle\",\"power.ext.range.set\",\"measure.read\",\"gpio.config\","
         "\"gpio.write\",\"gpio.read\",\"telemetry.start\",\"telemetry.stop\","
-        "\"boot.set\",\"reset.pulse\",\"buzzer.beep\"]}",
+        "\"boot.set\",\"reset.pulse\",\"buzzer.beep\",\"selftest\"]}",
         UDB_FW_VERSION, UDB_PROTOCOL_VERSION, serial, source_name(core->source), core->target_mv,
         core->target_ilim_ma, json_bool(core->target_on), json_bool(core->boot0),
         json_bool(core->boot1), json_bool(core->buzzer_active), core->buzzer_hz,
@@ -745,6 +745,145 @@ static bool cmd_buzzer_beep(udb_core_t *core, int args, udb_error_t *err) {
     core->buzzer_off_ms = hal_now(core) + (uint32_t)ms;
     (void)snprintf(core->result, sizeof(core->result),
                    "{\"ms\":%" PRId64 ",\"hz\":%" PRId64 "}", ms, hz);
+    return true;
+}
+
+static bool selftest_append_item(char *items, size_t cap, size_t *used,
+                                 const char *item) {
+    int n = snprintf(items + *used, cap - *used, "%s%s",
+                     (*used > 0) ? "," : "", item);
+    if (n < 0 || (size_t)n >= cap - *used) {
+        return false;
+    }
+    *used += (size_t)n;
+    return true;
+}
+
+static bool selftest_append_simple(char *items, size_t cap, size_t *used,
+                                   const char *name, bool ok) {
+    char item[96];
+    int n = snprintf(item, sizeof(item), "{\"name\":\"%s\",\"ok\":%s}",
+                     name, json_bool(ok));
+    if (n < 0 || (size_t)n >= sizeof(item)) {
+        return false;
+    }
+    return selftest_append_item(items, cap, used, item);
+}
+
+static bool selftest_append_measure(char *items, size_t cap, size_t *used,
+                                    const char *name, bool ok,
+                                    const udb_sample_t *sample) {
+    char item[128];
+    int n;
+    if (ok) {
+        n = snprintf(item, sizeof(item),
+                     "{\"name\":\"%s\",\"ok\":true,\"mv\":%" PRIu32
+                     ",\"ma\":%" PRIu32 ",\"mw\":%" PRIu32 "}",
+                     name, sample->mv, sample->ma, sample->mw);
+    } else {
+        n = snprintf(item, sizeof(item), "{\"name\":\"%s\",\"ok\":false}", name);
+    }
+    if (n < 0 || (size_t)n >= sizeof(item)) {
+        return false;
+    }
+    return selftest_append_item(items, cap, used, item);
+}
+
+/*
+ * Partial self-test covering the paths that are wired in this milestone.
+ * Quick: expander/GPIO readback. Full additionally samples all INA channels
+ * and briefly chirps the buzzer. SPI/I2C loopback, eFuse/voltage-select and
+ * SWO loopback tests from v0.5 are not implemented yet.
+ */
+static bool cmd_selftest(udb_core_t *core, int args, udb_emit_fn emit, void *ctx,
+                         udb_error_t *err) {
+    const char *scope_text = "quick";
+    bool full = false;
+    udb_json_status_t scope_status =
+        udb_json_get_string(&core->doc, args, "scope", &scope_text);
+    if (scope_status == UDB_JSON_WRONG_TYPE) {
+        return fail(err, "E_ARG", "scope must be \"quick\" or \"full\"");
+    }
+    if (scope_status == UDB_JSON_FOUND) {
+        if (strcmp(scope_text, "quick") == 0) {
+            full = false;
+        } else if (strcmp(scope_text, "full") == 0) {
+            full = true;
+        } else {
+            return fail(err, "E_ARG", "scope must be \"quick\" or \"full\"");
+        }
+    }
+
+    char items[512];
+    size_t used = 0;
+    bool all_ok = true;
+
+    /* Expander path (port ctrl) and direct RP2040 GPIO path (port exp). */
+    for (int port_index = 0; port_index < 2; port_index++) {
+        udb_port_t port = (port_index == 0) ? UDB_PORT_CTRL : UDB_PORT_EXP;
+        bool port_ok = true;
+        for (uint8_t channel = 0; channel < 4; channel++) {
+            bool value = false;
+            if (core->hal->gpio_read(core->hal->ctx, port, channel, &value) != 0) {
+                port_ok = false;
+            }
+        }
+        if (!selftest_append_simple(items, sizeof(items), &used,
+                                    (port == UDB_PORT_CTRL) ? "mcp23017" : "gpio_exp",
+                                    port_ok)) {
+            return fail(err, "E_HW", "selftest result too large");
+        }
+        all_ok = all_ok && port_ok;
+    }
+
+    if (full) {
+        static const struct {
+            const char *name;
+            udb_channel_t channel;
+            udb_range_t range;
+        } checks[] = {
+            {"ina_pd", UDB_CHANNEL_PD, UDB_RANGE_HIGH},
+            {"ina_target", UDB_CHANNEL_TARGET, UDB_RANGE_HIGH},
+            {"ina_ext_high", UDB_CHANNEL_EXT, UDB_RANGE_HIGH},
+            {"ina_ext_low", UDB_CHANNEL_EXT, UDB_RANGE_LOW},
+        };
+        for (size_t i = 0; i < sizeof(checks) / sizeof(checks[0]); i++) {
+            udb_sample_t sample = {0};
+            bool ok = core->hal->measure(core->hal->ctx, checks[i].channel,
+                                         checks[i].range, &sample) == 0;
+            if (!selftest_append_measure(items, sizeof(items), &used,
+                                         checks[i].name, ok, &sample)) {
+                return fail(err, "E_HW", "selftest result too large");
+            }
+            all_ok = all_ok && ok;
+        }
+
+        /* Short diagnostic chirp; stop any prior beep first so the selftest
+         * leaves the buzzer in a known off state. */
+        core_buzzer_stop(core);
+        bool buzzer_ok = false;
+        if (core->hal->buzzer_start != NULL && core->hal->buzzer_stop != NULL &&
+            core->hal->buzzer_start(core->hal->ctx, UDB_BUZZER_HZ_DEFAULT) == 0) {
+            core_wait(core, 20, emit, ctx);
+            buzzer_ok = core->hal->buzzer_stop(core->hal->ctx) == 0;
+        }
+        if (!selftest_append_simple(items, sizeof(items), &used, "buzzer",
+                                    buzzer_ok)) {
+            return fail(err, "E_HW", "selftest result too large");
+        }
+        all_ok = all_ok && buzzer_ok;
+    }
+
+    int written = snprintf(core->result, sizeof(core->result),
+                           "{\"scope\":\"%s\",\"ok\":%s,\"source\":\"%s\","
+                           "\"vtref\":%s,\"items\":[%s]}",
+                           full ? "full" : "quick", json_bool(all_ok),
+                           source_name(core->source),
+                           json_bool(core->hal->vtref_present(core->hal->ctx)),
+                           items);
+    if (written < 0 || (size_t)written >= sizeof(core->result)) {
+        return fail(err, "E_HW", "selftest result too large");
+    }
     return true;
 }
 
@@ -1119,6 +1258,9 @@ static bool dispatch(udb_core_t *core, const char *cmd, int args, udb_emit_fn em
     }
     if (strcmp(cmd, "buzzer.beep") == 0) {
         return cmd_buzzer_beep(core, args, err);
+    }
+    if (strcmp(cmd, "selftest") == 0) {
+        return cmd_selftest(core, args, emit, ctx, err);
     }
     if (strcmp(cmd, "measure.read") == 0) {
         return cmd_measure_read(core, args, emit, ctx, err);

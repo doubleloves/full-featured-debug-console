@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — partial selftest command (2026-12-31)
+
+- Implemented the v0.5 `selftest` core command with an explicitly partial scope. `scope` defaults to `"quick"` and accepts `"quick"`/`"full"`; result shape is `{scope, ok, source, vtref, items[]}`. Quick reads all four `ctrl` GPIOs through U57 (`mcp23017` item) and all four J14 `exp` GPIOs (`gpio_exp`). Full additionally samples all four INA paths (`ina_pd`, `ina_target`, `ina_ext_high`, `ina_ext_low`, each with `mv/ma/mw`) and plays a 20 ms 2700 Hz buzzer chirp (`buzzer`). Any failed GPIO read, measurement or buzzer start/stop marks that item and overall `ok` false; target/ext output state is not changed and the buzzer is left off. `selftest` is advertised in `capabilities`.
+- Not implemented in selftest yet: SPI/I²C loopback, eFuse/voltage-select, SWO loopback, key scanning and macro checks from v0.5. Full scope is expected to fail its INA items on the current board until TARGET_POWER/EXT_POWER monitors are placed; quick scope exercises the placed expander/GPIO paths.
+- Firmware tests: added `firmware/tests/test_selftest.py` (4 cases) → **160 tests OK** (63 protocol + 4 target-control + 4 buzzer + 4 selftest + 83 driver/board + 2 sanity); C driver/board suite unchanged at 83. Pico SDK 2.3.1 + Arm GNU Toolchain 15.3.Rel2 rebuilt `udb_core.c` and linked `firmware.elf` without warnings. New sizes: ELF 851,996 bytes / 832 KB (text 67204, data 0, bss 11804), UF2 124,416 bytes / 122 KB / 243 blocks.
+- `udbctl` aligned: simulator implements `selftest` quick/full with the current measurement model (full advances the clock by 20 ms for the chirp), CLI adds `selftest [--scope {quick,full}]` with human/JSON rendering. Added 5 selftest tests (simulator/CLI/interop) → **234 tests OK** (218 host-only + 16 firmware interop; was 229).
+- Full repository `make test` passed: 160 firmware tests, 234 `udbctl` tests, S0 spec validation 0 error / 0 warn / 2 informational empty-module notices. Docs updated: root README, firmware README, udbctl README, hardware README, MCU_PLAN and FILES.
+- EasyEDA remains offline because the macOS session is still locked and the connector has no registered window. No schematic changes this round; the TARGET_CTRL/19-page final verification, 7th-DRC identification, and TARGET_POWER/EXT_POWER pages remain first items once the session is unlocked.
+
 ## Unreleased — buzzer.beep local UI buzzer (2026-12-31)
 
 - Implemented the v0.5 core command `buzzer.beep` (`ms` required 1..5000, `hz` optional 2000..4000, default 2700). It is non-blocking, returns `{ms,hz}`, and a new beep restarts the timer/tone. `info` now carries `buzzer:{active,hz,remaining_ms}` and the command is advertised in `capabilities`.

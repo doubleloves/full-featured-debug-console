@@ -192,6 +192,34 @@ def render_buzzer_beep(result: Mapping[str, Any]) -> str:
     )
 
 
+def render_selftest(result: Mapping[str, Any]) -> str:
+    lines = [
+        "selftest {scope}: {status} | source {source} | vtref {vtref}".format(
+            scope=result.get("scope", "quick"),
+            status="PASS" if result.get("ok") else "FAIL",
+            source=str(result.get("source", "-")).upper(),
+            vtref=_cell(result.get("vtref")),
+        )
+    ]
+    items = result.get("items")
+    if isinstance(items, list):
+        for item in items:
+            if not isinstance(item, Mapping):
+                continue
+            text = "  {status} {name}".format(
+                status="ok" if item.get("ok") else "FAIL",
+                name=_cell(item.get("name")),
+            )
+            if "mv" in item or "ma" in item or "mw" in item:
+                text += " | {mv} mV | {ma} mA | {mw} mW".format(
+                    mv=_cell(item.get("mv")),
+                    ma=_cell(item.get("ma")),
+                    mw=_cell(item.get("mw")),
+                )
+            lines.append(text)
+    return "\n".join(lines)
+
+
 def render_measure(result: Mapping[str, Any]) -> str:
     flat = flatten_measure_result(result)
     lines = [

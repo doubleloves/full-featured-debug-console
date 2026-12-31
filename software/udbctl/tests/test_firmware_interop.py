@@ -80,6 +80,7 @@ CANONICAL_CAPABILITIES = {
     "boot.set",
     "reset.pulse",
     "buzzer.beep",
+    "selftest",
 }
 
 
