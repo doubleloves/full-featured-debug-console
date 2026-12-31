@@ -59,7 +59,7 @@
 - **工程级 DRC**：28 条 `SHOWDANDLING` 跨页单端网络告警（UI 12 + SERIAL_RS232 8 + SERIAL_RS485 2 + INPUT_GPIO_ISO 4 + USB_ISOLATION 2），待 USB_HUB_BRIDGE（FT4232H、GL852G、RP2040）完成后消除；当前 `sch gate --strict` 仍需等这些页和图签完成。
 - **EasyEDA 保存管线修复**：此前 CLI 写图签损坏了 8 页的 `Drawing-Symbol_A4` sheet 引用并导致 “保存失败”；已逐页删除损坏 sheet 并重放标准 A4 图框，15 页 sheet 引用现均健康，本地 `.esch2` 保存恢复（`saved:true`）。修复后 14 页图签字段为空（仅 SERIAL_RS485 保留旧值），`sch check` 的 `missing-titleblock` 为非阻塞告警；详情与操作禁忌见 [hardware/README.md](hardware/README.md)。
 - **PCB 机械/叠层基础**：180×120mm 板框、6 层（Inner1/2/4=PLANE、Inner3=SIGNAL）、4×M3（310mil≈7.87mm，8mm 目标取整）；尚未铺铜/导入原理图网络。
-- 硬件说明见 [hardware/README.md](hardware/README.md)。当前原理图仍在开发中，未冻结；每次完成一页会运行 `sch gate --strict` 并更新 CHANGELOG。
+- 硬件说明见 [hardware/README.md](hardware/README.md)。当前原理图仍在开发中，未冻结；每完成一页运行 `sch gate`（非严格）并记录 `--strict` 剩余告警，同时更新 CHANGELOG。
 
 ## 控制固件与主机工具（首个里程碑）
 
