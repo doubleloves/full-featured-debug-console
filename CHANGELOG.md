@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — U33 INA226 PD/input measurement wired (2026-12-31)
+
+- Wired the placed INPUT_TELEMETRY U33 INA226 (0x41, 10 mΩ shunt, 5000 mA max) into `hal_pico.c` on the existing I2C0 bus. `udb_pins.h` gains `UDB_BOARD_INA_INPUT_ADDR7`, `UDB_BOARD_INA_INPUT_SHUNT_UOHM` and `UDB_BOARD_INA_INPUT_MAX_MA`.
+- `pico_measure()` now serves `UDB_CHANNEL_PD`: it initializes U33 with `udb_ina226_default_config` (AVG_16, 1.1 ms conversions), waits 40 ms for the first conversion, and reads bus voltage/current/power. Reverse current and current above 5000 mA are rejected, read errors clear readiness for a lazy re-probe, and PD samples report `range = HIGH`. Target (`UDB_CHANNEL_TARGET`) and external (`UDB_CHANNEL_EXT`) channels still return `E_HW` because target INA226 U11 and external INA228 U12/U13 are not placed yet. `udb_board` remains unwired; `udb_ina228.c` and `udb_board.c` are still dropped by the linker.
+- Verified offline: `make -C firmware test` → **148 tests OK** (unchanged suite; no new host tests, since `hal_pico.c` is not part of the host build); Pico SDK 2.3.1 + Arm GNU Toolchain 15.3.Rel2 rebuilt `hal_pico.c` and linked `firmware.elf` with no warnings. New sizes: ELF 802,648 bytes / 784 KB (text 60972, data 0, bss 11684), UF2 112,128 bytes / 110 KB / 219 blocks. No hardware run; neither the U33 PD path nor the MCP23017 ctrl path has been validated on a board.
+- Docs updated: root `README.md`, `firmware/README.md` (real-vs-mocked table, integration notes, verification, known limitations, binary sizes), `hardware/README.md` and `hardware/MCU_PLAN.md`.
+- Hardware/schematic status unchanged: EasyEDA remained offline for the third consecutive round because the macOS session is locked and the connector has no registered window. The pending TARGET_CTRL/19-page final verification, 7th DRC identification, and TARGET_POWER/EXT_POWER pages remain first items when the session is unlocked.
+
 ## Unreleased — RP2040 I2C0 backend and MCP23017 J12 ctrl wiring (2026-12-31)
 
 - Implemented the RP2040 I2C0 bus backend in `firmware/src/hal_pico.c`: `hardware_i2c` at 100 kHz on GPIO4/5, `i2c_write_timeout_us`/`i2c_read_timeout_us` with 5 ms per-transaction timeout and NACK/TIMEOUT/BUS classification. The bus is retried lazily if U57 is unreachable because the target rail is off.

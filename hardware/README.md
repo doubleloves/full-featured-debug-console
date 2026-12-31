@@ -186,7 +186,7 @@ EasyEDA Pro 工程：[hardware/UDB-1/UDB-1.eprj3](UDB-1/UDB-1.eprj3)（git 友�
 - 参考/去耦：J12 的 `VTREF_CTRL` 只来自 J12.2，供 U68.14/U69.14、R260、C316/C318；J14 的 `VIO_EXP` 只来自 J14.19，供 U70.14/C320；两者不互连、不接 +3V3。C315/C317/C319 为 +3V3 去耦。1.2–5.5V 目标由 TXU 支持；目标未上电时输出高阻。
 - 跨页/DRC：TARGET_CTRL 使 MCU 页 U57 GPB7/GPA6/GPA7 从 NC 变为 `CTRL_PWR_EN/CTRL_BOOT0/CTRL_BOOT1`（MCU 连接数 153→156、网络 64→67、NC 5→2；保存成功、`sch check` 通过，最终 reload/网表复核待 EasyEDA 会话恢复）。工程 DRC 由 14 降至 **7 条**：本页闭合 `CTRL_GPIO0–3` 4 条与 `EXP_GPIO0–3` 4 条；预期剩余 6 条为 `TARGET_EN/EXT_EN/EXT_RANGE_LOW` 3 与 `VTREF_SENSE/SOURCE_INT/SOURCE_EXT` 3，另 1 条待连接器恢复后定位（可能为 U57 高密度标签区归属或新增预留网）。
 - 范围偏离：**J12 PWR_GOOD 未实现（pin7 NC）；J14 SPI/I²C 未实现（pin1/3/5/7/9/11/13 NC）；J15 TRIG 未落图；J12/J14 GPIO 仅输出、不支持输入；J12 BOOT0/BOOT1/PWR_EN 经 MCP23017 I²C 输出而非 RP2040 直驱（自动下载时序需 EVT 实测）；J12/VIO 无板载 1.2/1.8/2.5/3.3/5V 选择，全部由目标参考供电**。这些是与 30/30 GPIO 冻结和单颗 MCP23017 方案对应的部分实现，完整 J14/J12 需增加 GPIO 或第二颗 MCP/前端重排。
-- 验证边界：本页保存后 EasyEDA 窗口连接器因 macOS 会话锁定离线，工程级最终网表、19 页 sheet 健康检查、`TARGET_CTRL` 二次 reload 与第 7 条 DRC 定位未完成；下一轮恢复后第一项补验。固件随后已在 `hal_pico.c` 接入 MCP23017 U57 的 I2C0 后端与 ctrl GPIO0–3 读写（148 测试通过、Pico SDK 构建成功；见 firmware README）；BOOT/PWR_EN 控制命令、PWR_GOOD 读取与 GPIO 输入路径仍未实现，且无上板验证。
+- 验证边界：本页保存后 EasyEDA 窗口连接器因 macOS 会话锁定离线，工程级最终网表、19 页 sheet 健康检查、`TARGET_CTRL` 二次 reload 与第 7 条 DRC 定位未完成；下一轮恢复后第一项补验。固件随后已在 `hal_pico.c` 接入 MCP23017 U57 的 I2C0 后端与 ctrl GPIO0–3 读写，并按 INPUT_TELEMETRY 页接入 U33 INA226（0x41、10mΩ）的 `PD` 测量（148 测试通过、Pico SDK 构建成功；见 firmware README）；BOOT/PWR_EN 控制命令、PWR_GOOD 读取与 GPIO 输入路径仍未实现，且无上板验证。
 
 ### 串口页自检记录
 - 三页均通过 `sch check`（0 finding）、`sch bridge-check`（0 bridge）与 `sch gate`（非严格 PASS），`sch clusters` 为 0 重叠/0 出图纸/0 过近。

@@ -13,15 +13,17 @@
  *   - J12 "ctrl" GPIO0-3 through MCP23017 U57 at 0x20 on I2C0 (GPIO4/5,
  *     100 kHz): port B GPB0-3 outputs, keys GPA0-4 pull-ups enabled,
  *     IN_C2-4 inputs, GPA6/GPA7/GPB7 (BOOT0/BOOT1/PWR_EN) driven low at boot
+ *   - PD/input voltage/current/power measurement through U33 INA226 at 0x41
+ *     (10 mOhm shunt, total input monitor behind ISO1540; default AVG_16)
  *   - serial number derived from the RP2040 unique board id
  *
  * What is a PLACEHOLDER / NOT YET REAL:
  *   - target voltage selection and current-limit DAC/PWM: tracked only as
  *     configuration state until the power stage is frozen
- *   - current/voltage measurements: no INA226/INA228 or ADC driver yet, so
- *     measure() always fails. measure.read therefore returns E_HW on hardware,
- *     and telemetry channels are reported as null. The host-tested protocol
- *     and state machine are unaffected.
+ *   - target/ext measurements: target INA226 U11 and external INA228 U12/U13
+ *     are not placed yet; measure() returns E_HW for those channels. The PD
+ *     (input) channel is wired to U33. The host-tested protocol and state
+ *     machine are unaffected.
  *   - eFuse/PTC/over-current handling, fault latching, discharge timing,
  *     SOURCE=PD/5V-only power budgeting: not part of this milestone.
  *
@@ -36,6 +38,7 @@
 #include "hardware/i2c.h"
 #include "pico/stdlib.h"
 #include "pico/unique_id.h"
+#include "udb_ina226.h"
 #include "udb_mcp23017.h"
 #include "udb_pins.h"
 
@@ -51,6 +54,8 @@ typedef struct {
     bool mcp_ready;
     uint8_t ctrl_iodir_b;
     uint8_t ctrl_olat_b;
+    udb_ina226_t input_ina;
+    bool input_ina_ready;
 } hal_pico_state_t;
 
 static hal_pico_state_t s;
@@ -202,21 +207,66 @@ static bool pico_mcp_ensure_ready(void) {
     return pico_mcp_try_init();
 }
 
+static bool pico_input_ina_try_init(void) {
+    udb_ina226_config_t cfg;
+    if (udb_ina226_default_config(&cfg, UDB_BOARD_INA_INPUT_SHUNT_UOHM,
+                                  UDB_BOARD_INA_INPUT_MAX_MA) != UDB_INA226_OK) {
+        return false;
+    }
+    if (udb_ina226_init(&s.input_ina, &s.i2c_bus, UDB_BOARD_INA_INPUT_ADDR7, &cfg) !=
+        UDB_INA226_OK) {
+        return false;
+    }
+    /* AVG_16 x (1.1 ms bus + 1.1 ms shunt) = 35.2 ms; allow one full
+     * conversion before the first read. */
+    sleep_ms(40);
+    s.input_ina_ready = true;
+    return true;
+}
+
+static bool pico_input_ina_ensure_ready(void) {
+    if (s.input_ina_ready) {
+        return true;
+    }
+    return pico_input_ina_try_init();
+}
+
 /*
- * TODO(integration, not wired): INA226/INA228 measurement routing. The I2C0
- * backend above is now live for U57, but the target/ext power pages and U33
- * INA226-board mapping still need to be frozen before pico_measure() can wire
- * udb_ina226/udb_ina228/udb_board. Until then this stub reports every channel
- * unavailable so the core returns E_HW / null telemetry rather than fake
- * readings.
+ * PD / total-input measurement is wired to U33 (INA226, 0x41) via udb_ina226.
+ * Target INA226 U11 and external INA228 U12/U13 are not placed yet, so target
+ * and ext still report E_HW. The board composition layer (udb_board) remains
+ * for that future wiring; this direct path keeps the current HAL simple.
  */
 static int pico_measure(void *ctx, udb_channel_t channel, udb_range_t range,
                         udb_sample_t *out) {
     (void)ctx;
-    (void)channel;
     (void)range;
-    (void)out;
-    return -1;
+    if (out == NULL || channel != UDB_CHANNEL_PD) {
+        return -1;
+    }
+    if (!pico_input_ina_ensure_ready()) {
+        return -1;
+    }
+    uint32_t mv = 0u;
+    uint32_t mw = 0u;
+    int32_t ma = 0;
+    if (udb_ina226_read_bus_voltage_mv(&s.input_ina, &mv) != UDB_INA226_OK ||
+        udb_ina226_read_current_ma(&s.input_ina, &ma) != UDB_INA226_OK ||
+        udb_ina226_read_power_mw(&s.input_ina, &mw) != UDB_INA226_OK) {
+        /* Re-probe next time: the target rail may have dropped. */
+        s.input_ina_ready = false;
+        return -1;
+    }
+    /* HAL samples are unsigned; reject reverse current or an out-of-range
+     * reading so the core returns E_HW rather than wrapping the value. */
+    if (ma < 0 || (uint32_t)ma > UDB_BOARD_INA_INPUT_MAX_MA) {
+        return -1;
+    }
+    out->mv = mv;
+    out->ma = (uint32_t)ma;
+    out->mw = mw;
+    out->range = UDB_RANGE_HIGH;
+    return 0;
 }
 
 static int pico_gpio_config(void *ctx, udb_port_t port, uint8_t channel, udb_dir_t dir) {
@@ -306,6 +356,7 @@ void hal_pico_init(udb_hal_t *hal) {
     gpio_set_function(UDB_PIN_I2C0_SDA, GPIO_FUNC_I2C);
     gpio_set_function(UDB_PIN_I2C0_SCL, GPIO_FUNC_I2C);
     (void)pico_mcp_try_init();
+    (void)pico_input_ina_try_init();
 
     /* Outputs: latch the safe (off) level before enabling the driver. */
     gpio_init(UDB_PIN_TARGET_EN);

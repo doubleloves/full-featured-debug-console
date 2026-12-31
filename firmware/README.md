@@ -12,10 +12,11 @@ This directory contains the UDB-1 firmware groundwork for the **Full-Featured De
   (`udb_i2c`, `udb_ina226`, `udb_ina228`, `udb_mcp23017`), plus a
   caller-configured **board composition layer** (`udb_board`) mapping them to
   HAL-facing measurement and ctrl-GPIO semantics. A deterministic fake I2C bus
-  and 83 C unit tests cover this groundwork. **MCP23017 U57 is now wired** to
-  `hal_pico.c` through an I2C0 backend (J12 ctrl GPIO0-3, key pull-ups, safe
-  BOOT/PWR defaults); the INA226/INA228 measurement path and `udb_board` remain
-  unwired (see [I2C driver integration notes](#i2c-driver-integration-notes)).
+  and 83 C unit tests cover this groundwork. **MCP23017 U57 and the U33 INA226
+  PD/input monitor are now wired** to `hal_pico.c` through an I2C0 backend
+  (J12 ctrl GPIO0-3, key pull-ups, safe BOOT/PWR defaults, PD voltage/current/
+  power); target/ext INA226/INA228 measurements and `udb_board` remain unwired
+  (see [I2C driver integration notes](#i2c-driver-integration-notes)).
 
 Firmware version reported by `info`: `0.1.0` (protocol tag `UDB-CTL/1`).
 The protocol baseline is `docs/report_v0.5.html` §6.2–6.4, with the
@@ -112,10 +113,15 @@ and builds it inside `firmware/build/_deps/picotool` (needs network access once)
   SDK build linked `firmware.elf` without warnings. `udb_ina226.c`,
   `udb_ina228.c` and `udb_board.c` remain unreferenced. No hardware run; the
   ctrl GPIO path has not been validated on a board.
-- `firmware.elf`: 765 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
-  linked with debug info; `firmware.uf2`: 107 KB, 213 blocks, RP2040 family,
-  flash address `0x10000000`. `arm-none-eabi-size`: text 59572, data 0,
-  bss 11656 (the core state is static; no heap use in the core).
+- After wiring the U33 INA226 PD/input measurement (2026-12-31):
+  `hal_pico.c` references `udb_ina226.c`; `make -C firmware test` still passes
+  148 tests and the Pico SDK build linked `firmware.elf` without warnings.
+  `udb_ina228.c` and `udb_board.c` remain unreferenced. No hardware run;
+  neither the MCP23017 nor the U33 path has been validated on a board.
+- `firmware.elf`: 784 KB, `ELF 32-bit LSB executable, ARM, EABI5`, statically
+  linked with debug info; `firmware.uf2`: 110 KB, 219 blocks, RP2040 family,
+  flash address `0x10000000`. `arm-none-eabi-size`: text 60972, data 0,
+  bss 11684 (the core state is static; no heap use in the core).
 - Core 0 stack is raised from the 2 KiB Pico default to 3 KiB
   (`PICO_STACK_SIZE=0xC00`, `UDB_STACK_SIZE` overrides), verified in the map:
   `__StackBottom=0x20041400`, `__StackTop=0x20042000`.
@@ -176,8 +182,8 @@ core, and no external driver library.
 | Target enable | Drives `TARGET_EN` GPIO17 (active high, low at boot) | Simulated switch |
 | External enable / cycle | Drives `EXT_EN` GPIO18; cycle is off-wait-on | Simulated switch |
 | External range | Drives `EXT_RANGE_LOW` GPIO19; high/low selection is tracked | Simulated shunt: LOW clamps at 50 mA, HIGH at 5000 mA |
-| I2C bus / device drivers | **I2C0 backend live** (GPIO4/5, 100kHz, 5ms transaction timeout) for U57 MCP23017 at 0x20; `udb_ina226`/`udb_ina228` and the `udb_board` composition layer still compile but are not wired | Deterministic fake I2C bus with transaction log, INA226-style 16-bit model, INA228 mixed 16/24/40-bit model, MCP23017 port model and fault injection |
-| INA226/INA228 measurements | **Drivers/board not wired:** `udb_ina226`, `udb_ina228` and `udb_board` are host-tested, but `measure()` still fails → `measure.read` returns `E_HW`, telemetry channels are `null` | Protocol tests: simulated target/ext/pd readings (see below); driver/board tests: fake INA226/INA228 register values and calibration-driven scaling |
+| I2C bus / device drivers | **I2C0 backend live** (GPIO4/5, 100kHz, 5ms transaction timeout) for U57 MCP23017 at 0x20 and U33 INA226 at 0x41; `udb_ina228` and the `udb_board` composition layer still compile but are not wired | Deterministic fake I2C bus with transaction log, INA226-style 16-bit model, INA228 mixed 16/24/40-bit model, MCP23017 port model and fault injection |
+| INA226/INA228 measurements | **PD/input wired to U33 INA226** (0x41, 10mΩ, 5000mA max, AVG_16, 40ms first-conversion wait; lazy re-init on NACK/timeout; negative/over-range rejected). Target INA226 U11 and external INA228 U12/U13 are not placed yet → target/ext `measure.read` still returns `E_HW` and those telemetry channels are `null` | Protocol tests: simulated target/ext/pd readings (see below); driver/board tests: fake INA226/INA228 register values and calibration-driven scaling |
 | GPIO port `exp` (J14) | **Real RP2040 GPIO23–26**; high-Z inputs at boot, direction/read/write wired | Simulated with `@pin ctrl\|exp <ch> 0\|1` |
 | GPIO port `ctrl` (J12, MCP23017) | **Wired directly via U57 @0x20 port B GPB0–3** (IODIR/OLAT preserves other bits); keys GPA0–4 pull-ups enabled, GPB4–6 IN_C inputs, GPA6/GPA7/GPB7 BOOT0/BOOT1/PWR_EN driven low at init; lazily retried if target rail is off | Protocol tests: simulated; driver/board tests: fake MCP23017 model (IODIR/GPPU/OLAT/GPIO pin semantics) |
 | Serial | `"UDB1-" + RP2040 unique board id` | `UDB1-MOCK` |
@@ -197,8 +203,9 @@ range limits LOW = 50 mA, HIGH = 5000 mA. Reading an overloaded LOW range clamps
 like a real shunt/amplifier, which is what makes the auto-range tests realistic.
 
 Not yet wired into the RP2040 side (still a safe skeleton, not a working power
-instrument): the INA226/INA228 measurement path and `udb_board` layer above
-(the I2C0 backend is now live for U57 MCP23017; the INAs are not placed yet), target
+instrument): target INA226 U11 and external INA228 U12/U13 measurements and
+the `udb_board` layer above (U33 INA226 PD/input and U57 MCP23017 are wired
+directly in `hal_pico.c`), target
 voltage/current-limit DAC/PWM, eFuse/PTC/over-current response, fault
 latching/`fault` events,
 discharge timing, SOURCE=PD/5 V-only power budgeting, multiple USB CDC
@@ -243,7 +250,7 @@ TXU0304PW U68) for J12 BOOT0/BOOT1/PWR_EN and GPB0–3 (via TXU0104 U69) for
 J12 GPIO0–3; J12 GPIO inputs, PWR_GOOD, J14 SPI/I²C and J15 TRIG are not
 implemented in this revision.
 
-Still **not wired** in firmware: the INA226/INA228 measurement path and
+Still **not wired** in firmware: target/ext INA226/INA228 measurements and
 `udb_board`, target SWD/UART interfaces (TARGET_IO JTAG/SWD and TARGET_UART
 TX/RX level shifters are placed, but no target SWD/UART backend is
 implemented), the full J12/J14 control semantics (TARGET_CTRL is placed with
@@ -253,7 +260,7 @@ The pin map is recorded so those backends can use the same macros.
 
 ---
 
-## I2C drivers and MCP23017 integration
+## I2C drivers, MCP23017 and U33 integration
 
 The I2C driver groundwork adds register-level, host-testable drivers for three
 devices on the UDB-1 control I²C bus (INA226, INA228, MCP23017) and a
@@ -266,9 +273,16 @@ GPA6/GPA7 are BOOT0/BOOT1 outputs; port B GPB0–3 are J12 ctrl outputs,
 GPB4–6 are IN_C2–4 inputs, GPB7 is PWR_EN. BOOT0/BOOT1/PWR_EN are driven low at
 init; ctrl GPIO config/write/read go through `udb_mcp23017` and preserve the
 other latch bits. Keys/IN_C are configured but not yet exposed by the UDB-CTL
-protocol. The INA226/INA228 measurement path and `udb_board` are still **not
-wired**: U33 (0x41) is placed, target/ext INAs are not placed yet. No hardware
-validation has been performed.
+protocol.
+
+**U33 INA226 PD/input measurement is now wired** (2026-12-31): the same I2C0
+bus initializes U33 at 0x41 with `udb_ina226_default_config(10 mΩ, 5000 mA)`
+(AVG_16, 1.1ms conversions), waits 40ms for the first conversion, and maps bus
+voltage/current/power to `udb_channel_t PD` with `UDB_RANGE_HIGH`. Reverse
+current or current above 5000mA is rejected; a read error clears readiness for
+lazy re-probe. Target INA226 U11 and external INA228 U12/U13 are not placed
+yet, and `udb_board` is still not wired, so target/ext measurements remain
+`E_HW`. No hardware validation has been performed.
 
 ### Files and layering
 
@@ -292,8 +306,9 @@ validation has been performed.
   test so driver coverage appears in the normal `make test` report.
 
 All driver and board sources are part of the Pico SDK firmware target, so they
-are cross-compiled with `-Wall -Wextra -Werror`; because `hal_pico.c` does not
-call them yet, the linker drops them and the ELF/UF2 are unchanged.
+are cross-compiled with `-Wall -Wextra -Werror`. `hal_pico.c` now calls
+`udb_mcp23017.c` and `udb_ina226.c`; `udb_ina228.c` and `udb_board.c` are not
+referenced and are dropped by the linker.
 
 ### I2C bus abstraction (`udb_i2c.h`)
 
@@ -721,11 +736,12 @@ any of this.
 
 ### I2C driver integration notes
 
-**MCP23017 ctrl GPIO is wired; the measurement path is not.** `gpio` on port
-`ctrl` now uses U57 over I2C0 (details above), while `measure()` still returns
-unavailable (`measure.read` → `E_HW`, telemetry `null`). Existing UDB-CTL
-behaviour and the 63 protocol tests are unchanged; the driver/board tests still
-exercise `udb_board` on the fake bus.
+**MCP23017 ctrl GPIO and U33 PD measurement are wired; target/ext measurement
+is not.** `gpio` on port `ctrl` uses U57 over I2C0 and `measure()` on `PD`
+reads U33 (details above); `measure()` on target/ext still returns unavailable
+(`measure.read` → `E_HW`, telemetry `null`). Existing UDB-CTL behaviour and the
+63 protocol tests are unchanged; the driver/board tests still exercise
+`udb_board` on the fake bus.
 
 The design baseline and current schematic (2026-12-31) are:
 
@@ -1029,8 +1045,9 @@ cd firmware && PYTHONPATH=tests python3 -m unittest test_drivers -v   # needs dr
   path, INA226/INA228 measurement path and `udb_board` composition layer are
   not wired yet.
 - **I2C driver/board logic is host-tested against a fake bus only.** On RP2040
-  the MCP23017 U57 ctrl path is wired and builds, but has not been run on
-  hardware; measurements still return `E_HW` (telemetry channels `null`).
+  the MCP23017 U57 ctrl path and U33 INA226 PD measurement are wired and build,
+  but have not been run on hardware; target/ext measurements still return
+  `E_HW` (those telemetry channels are `null`).
   INA226/INA228 init
   assumes a powered device in its power-on state, does not issue a soft reset,
   does not wait for the first conversion and does not implement Mask/Enable or
